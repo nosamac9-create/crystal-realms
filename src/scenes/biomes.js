@@ -1,0 +1,189 @@
+import * as THREE from 'three';
+import { makeNoise2D, fbm, smooth } from '../engine/noise.js';
+import * as P from '../art/props.js';
+
+// One landscape theme per major (country). Colours are bright and daylight-led, each world with its own mood.
+export const BIOMES = {
+  forest: {
+    name: 'Enchanted Forest', majorId: 'se',
+    sky: { top: '#6fb7e8', horizon: '#ffd9c2', bottom: '#f6c9b8', sun: '#fff0c8', sunDir: [0.5, 0.35, -1] },
+    fog: ['#f6d8c6', 60, 230], hemi: ['#ffe9d6', '#5a7a3a', 1.15], sun: ['#fff1d6', 2.6],
+    ground: { low: '#4f9a4a', high: '#7cbf4a', path: '#b5703e', cliff: '#8a6a4a', accent: '#a3c94a' },
+    leaves: ['#3f9a6a', '#58b47a', '#2f8a6a', '#f2a33a', '#f6cf4a', '#e8703a'], bark: '#6e4529',
+    trees: ['forest', 'forest', 'round'], house: 'cottage', particles: { kind: 'leaves', color: '#f2a33a', color2: '#e8583a', count: 500 },
+    flowers: ['#ffd45a', '#ff8fb8', '#ffffff', '#8fd6ff'], grass: '#5fae4a', rock: '#9a8f80', mountains: ['#6a9a7a', '#8ab08a', '#a8c0a0'], water: null,
+  },
+  snow: {
+    name: 'Frostpeak Village', majorId: 'ai',
+    sky: { top: '#4a7fc8', horizon: '#ffd7b0', bottom: '#dfe9f8', sun: '#ffe2b0', sunDir: [-0.4, 0.18, -1] },
+    fog: ['#dbe6f6', 60, 230], hemi: ['#e6f0ff', '#8aa0c0', 1.25], sun: ['#ffe6c8', 2.3],
+    ground: { low: '#eef4fb', high: '#ffffff', path: '#c9b8a8', cliff: '#8a9ab8', accent: '#d6e6f8' },
+    leaves: ['#2f6b5a', '#3a7d66', '#285a4e'], bark: '#5a3a24', snowCap: '#ffffff',
+    trees: ['pine', 'pine'], house: 'longhouse', particles: { kind: 'snow', color: '#ffffff', count: 1100 },
+    flowers: ['#7ac0ff'], grass: null, rock: '#8a9ab8', mountains: ['#9ab0d8', '#b8c8e8', '#7f9ac8'], mountainSnow: '#ffffff', water: { frozen: true, y: 0.05 },
+  },
+  desert: {
+    name: 'Sunset Canyon', majorId: 'ds',
+    sky: { top: '#4a8ad0', horizon: '#ffc78a', bottom: '#f6b47a', sun: '#ffd28a', sunDir: [0.6, 0.12, -1] },
+    fog: ['#f7c99a', 65, 240], hemi: ['#fff0d8', '#c0784a', 1.15], sun: ['#ffd6a0', 2.8],
+    ground: { low: '#e8b47a', high: '#f2cc94', path: '#c98a5a', cliff: '#c0683a', accent: '#d99a5a' },
+    leaves: ['#7a9a4a', '#8aaa52', '#6a8a42'], bark: '#5a3a24',
+    trees: ['acacia', 'cactus', 'cactus'], house: 'adobe', particles: { kind: 'dust', color: '#ffe2b8', count: 400 },
+    flowers: ['#ff6fb0', '#ff9ac8', '#ffd45a'], grass: '#b8a050', rock: '#c0703a', mountains: ['#c0683a', '#d98a52', '#a85a32'], mesas: ['#b8562e', '#d9824a', '#e8a868', '#c96a3a'], water: null,
+  },
+  castle: {
+    name: 'Highland Keep', majorId: 'cs',
+    sky: { top: '#5a9ad8', horizon: '#e8f0e0', bottom: '#d8e4d0', sun: '#fff4d8', sunDir: [0.3, 0.4, -1] },
+    fog: ['#d8e6dc', 60, 235], hemi: ['#f2f6ea', '#4a6a3a', 1.15], sun: ['#fff2dc', 2.6],
+    ground: { low: '#5fa04a', high: '#8ac25a', path: '#a89a86', cliff: '#7a7a72', accent: '#e8d24a' },
+    leaves: ['#3f8a3a', '#5aa04a', '#e8a33a'], bark: '#5a4028',
+    trees: ['round', 'round', 'pine'], house: 'stone', particles: { kind: 'leaves', color: '#ffffff', color2: '#ffe48a', count: 260 },
+    flowers: ['#ffd45a', '#ffffff', '#b07aff'], grass: '#5a9a42', rock: '#8a8a82', mountains: ['#6a8a7a', '#7a9a8a', '#5a7a6a'], water: null, keep: true,
+  },
+  blossom: {
+    name: 'Blossom Hollow', majorId: 'cy',
+    sky: { top: '#5a6ac8', horizon: '#ffb8c8', bottom: '#f8c8d8', sun: '#ffe0e8', sunDir: [0.2, 0.2, -1], stars: 0.6 },
+    fog: ['#f4bcd0', 50, 210], hemi: ['#ffe6f0', '#5a8a7a', 1.1], sun: ['#ffd6e6', 2.2],
+    ground: { low: '#4aa07a', high: '#6ac08a', path: '#a06a7a', cliff: '#7a6a8a', accent: '#ff8fb8' },
+    leaves: ['#ff8fb8', '#ffb0cc', '#f26a9a', '#ffd0e0'], bark: '#6a4a5a', cap: '#3ab8b0',
+    trees: ['blossom', 'blossom', 'mushroom'], house: 'round', particles: { kind: 'petals', color: '#ffb0cc', color2: '#ff7aa8', count: 600 },
+    flowers: ['#ff7ac0', '#7ad6ff', '#ffe07a'], glowFlowers: true, grass: '#4a9a6a', rock: '#8a7a9a', mountains: ['#8a7ab8', '#a08ac8', '#7a6aa8'], water: null, bigTree: true,
+  },
+  lagoon: {
+    name: 'Coral Lagoon', majorId: 'cn',
+    sky: { top: '#3aa0e8', horizon: '#c8f0ff', bottom: '#bde8f0', sun: '#fff8d8', sunDir: [0.4, 0.45, -1] },
+    fog: ['#c6eef6', 70, 250], hemi: ['#f0fbff', '#3aa0a0', 1.2], sun: ['#fff6e0', 2.8],
+    ground: { low: '#f2dca8', high: '#7ccc6a', path: '#d8b880', cliff: '#c8a06a', accent: '#f6e8c0' },
+    leaves: ['#3ab05a', '#5ac86a', '#2a9a4a'], bark: '#8a6a42',
+    trees: ['palm', 'palm', 'round'], house: 'stilt', particles: { kind: 'spray', color: '#ffffff', count: 260 },
+    flowers: ['#ff6a6a', '#ffd45a', '#ff9ac8'], grass: '#6ac05a', rock: '#c8a06a', mountains: ['#4aa07a', '#5ab08a', '#3a906a'], water: { y: 0.45, deep: '#1aa0c8', shallow: '#6ff0e0' }, islands: true,
+  },
+};
+
+// Terrain shape per biome: a flattened play area with a path running south→north to the boss gate.
+export function terrainFns(biome, seed = 7) {
+  const B = BIOMES[biome];
+  const n = makeNoise2D(seed), n2 = makeNoise2D(seed + 11);
+  const pathX = (z) => Math.sin(z * 0.06) * 7 + Math.sin(z * 0.023 + 1) * 4;
+  const height = (x, z) => {
+    const d = Math.hypot(x, z * 0.85);
+    let h = fbm(n, x * 0.025, z * 0.025, 4) * 4.5 * (0.2 + 0.8 * smooth(10, 30, Math.hypot(x, z + 2)));
+    const rim = smooth(42, 78, d);
+    h += rim * (8 + fbm(n2, x * 0.03, z * 0.03, 3) * 10);
+    const pd = Math.abs(x - pathX(z));
+    h -= smooth(5, 0, pd) * 0.6 * (1 - rim);
+    if (biome === 'lagoon') {
+      // islands with channels: water around the central ring
+      const ring = Math.abs(d - 26);
+      h = 1.6 + fbm(n, x * 0.04, z * 0.04, 3) * 1.2 - smooth(5, 9, ring) * 0.0;
+      if (d > 50) h -= smooth(50, 64, d) * 4.5;
+      const sn = Math.abs(Math.sin(Math.atan2(z, x) * 3));
+      if (d > 15 && d < 46) h -= smooth(0.34, 0.12, sn) * 3.4 * smooth(15, 20, d);
+      h -= smooth(0.2, -0.9, fbm(n2, x * 0.05, z * 0.05, 2)) * 2.2 * smooth(14, 22, d) * smooth(3, 7, pd);
+      h += smooth(70, 90, d) * 10;
+    }
+    if (biome === 'snow') {
+      // frozen lake to the east
+      const ld = Math.hypot(x - 24, z - 6);
+      h -= smooth(13, 6, ld) * 1.2;
+    }
+    return h;
+  };
+  const C = (hex) => new THREE.Color(hex);
+  const g = B.ground, low = C(g.low), high = C(g.high), path = C(g.path), cliff = C(g.cliff), acc = C(g.accent);
+  const color = (out, x, z, h, slope) => {
+    const v = fbm(n2, x * 0.12, z * 0.12, 2);
+    out.copy(low).lerp(high, Math.min(1, Math.max(0, 0.5 + v * 0.8)));
+    if (Math.abs(v) > 0.55) out.lerp(acc, 0.35);
+    const pd = Math.abs(x - pathX(z));
+    if (pd < 2.6 && Math.hypot(x, z) < 62 && biome !== 'lagoon') out.lerp(path, 0.55 - pd * 0.12);
+    if (slope > 0.45) out.lerp(cliff, Math.min(1, (slope - 0.45) * 2.5));
+    if (biome === 'lagoon' && h < 1.0) out.copy(C('#f0dcaa'));
+    if (biome === 'snow' && h > 9) out.lerp(C('#ffffff'), 0.6);
+    out.offsetHSL(0, 0, (Math.sin(x * 12.9 + z * 78.2) * 0.5) * 0.03);
+  };
+  return { height, color, pathX };
+}
+
+// Tree builders by name
+export function treeGeo(type, seed, B) {
+  const pal = { bark: B.bark, leaves: B.leaves, snow: B.snowCap, cap: B.cap };
+  switch (type) {
+    case 'forest': return P.forestTree(seed, pal);
+    case 'pine': return P.pineTree(seed, pal);
+    case 'round': return P.roundTree(seed, pal);
+    case 'acacia': return P.acaciaTree(seed, pal);
+    case 'blossom': return P.blossomTree(seed, pal);
+    case 'mushroom': return P.giantMushroom(seed, pal);
+    case 'palm': return P.palmTree(seed, pal);
+    case 'cactus': return P.cactus(seed);
+    default: return P.roundTree(seed, pal);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Realistic look per world: sky/sun, fog, ground layers, vegetation.   */
+/* ------------------------------------------------------------------ */
+export const REAL = {
+  forest: {
+    sky: { elevation: 24, azimuth: 118, turbidity: 3.5, rayleigh: 1.3, mie: 0.005, clouds: 0.4, envIntensity: 0.9, groundColor: '#3d4a2a' },
+    sun: ['#ffe6c4', 3.3], hemi: ['#cfe0f0', '#4a5a2a', 0.3], fog: ['#8ea596', 0.0085], exposure: 1.0, grade: { sat: 1.18, contrast: 1.1 }, aerial: 0.75,
+    layers: { base: { map: 'grass2.jpg', normal: 'dirt_n.jpg', scale: 3.2, tint: '#d8f0a0', nStr: 0.5 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#d8c0a0' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.25, tint: '#f4dcc0', rough: 0.85, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a8a090' } },
+    trees: [['oak', 11, 14], ['ash', 11, 15], ['autumn', 10, 13], ['aspen', 12, 16]], bushes: ['bush', 'bush2'], grass: { tint: ['#88b050', '#5e8a3a'], dens: 1 }, flowers: [0, 2, 3],
+    rockTint: '#c8c0b0', mountains: { height: 110, snowLine: 0.85, base: 'grass2.jpg', tint: '#8a9a70' }, houseStyle: 'cottage',
+  },
+  snow: {
+    sky: { elevation: 6, azimuth: 250, turbidity: 2.6, rayleigh: 2.0, mie: 0.004, clouds: 0, envIntensity: 0.8, groundColor: '#c8d4e4' },
+    sun: ['#ffc890', 2.6], hemi: ['#b8ccf0', '#e0e8f4', 0.45], fog: ['#b8c4d8', 0.0068], exposure: 1.05, aerial: 0.78,
+    layers: { base: { map: 'snow.jpg', normal: 'snow_n.jpg', scale: 5, tint: '#f4f8ff', rough: 0.7, nStr: 0.8 }, alt: { map: 'snow.jpg', normal: 'rock_n.jpg', scale: 4, tint: '#dde6f2', rough: 0.8 }, path: { map: 'snow.jpg', normal: 'dirt_n.jpg', scale: 2.5, tint: '#c8c4c4', rough: 0.85, nStr: 0.8 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#8a90a0' } },
+    trees: [['pineSnow', 12, 17], ['pine', 13, 18], ['pineL', 15, 21]], bushes: [], grass: null, flowers: [],
+    rockTint: '#b0b8c8', mountains: { height: 140, snowLine: 0.1, base: 'snow.jpg', tint: '#f0f4fa' }, houseStyle: 'longhouse',
+  },
+  desert: {
+    sky: { elevation: 8, azimuth: 205, turbidity: 6, rayleigh: 2.6, mie: 0.008, mieG: 0.86, clouds: 0.18, envIntensity: 0.7, groundColor: '#b8784a' },
+    sun: ['#ffa860', 3.2], hemi: ['#f0c8a8', '#a0603a', 0.4], fog: ['#e0a880', 0.0036], exposure: 1.1, aerial: 0.5,
+    layers: { base: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#f0c49a', rough: 0.95, nStr: 0.6 }, alt: { map: 'cracked.jpg', normal: 'dirt_n.jpg', scale: 5, tint: '#e0b088' }, path: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 2.5, tint: '#c89870' }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 6, tint: '#d08860' } },
+    trees: [['dead', 7, 10], ['acacia', 6, 8]], cactus: true, bushes: [], grass: { tint: ['#e8d090', '#c0a868'], dens: 0.18 }, flowers: [],
+    rockTint: '#e0a070', mountains: { height: 75, snowLine: 2, base: 'sand.jpg', tint: '#d89870' }, houseStyle: 'adobe',
+  },
+  castle: {
+    sky: { elevation: 11, azimuth: 165, turbidity: 6, rayleigh: 1.6, mie: 0.007, clouds: 0.45, envIntensity: 0.85, groundColor: '#4a5a32' },
+    sun: ['#ffd6a0', 3.0], hemi: ['#c8d4e8', '#4a5a2a', 0.35], fog: ['#c8c8bc', 0.0036], exposure: 1.0, aerial: 0.55,
+    layers: { base: { map: 'grass.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#a8b080', nStr: 0.5 }, alt: { map: 'grass2.jpg', normal: 'dirt_n.jpg', scale: 3, tint: '#c8c090' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#f2e6d0', nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a09a90' } },
+    trees: [['oakL', 13, 17], ['ashL', 13, 17], ['pine', 13, 17]], bushes: ['bush', 'bush2'], grass: { tint: ['#8aa04a', '#62803a'], dens: 1 }, flowers: [0, 1, 2],
+    rockTint: '#c0b8a8', mountains: { height: 140, snowLine: 0.62, base: 'grass2.jpg', tint: '#8a8a70' }, houseStyle: 'stone',
+  },
+  blossom: {
+    sky: { elevation: 4, azimuth: 225, turbidity: 5, rayleigh: 2.4, mie: 0.007, clouds: 0, envIntensity: 0.75, groundColor: '#3a4a40' },
+    sun: ['#ffb8b0', 2.2], hemi: ['#c8b8e8', '#4a5a4a', 0.75], fog: ['#c8a8c0', 0.0075], exposure: 1.3, aerial: 0.9, grade: { sat: 1.1, contrast: 1.05 },
+    layers: { base: { map: 'grass2.jpg', normal: 'dirt_n.jpg', scale: 3.2, tint: '#c8e0c0', nStr: 0.5 }, alt: { map: 'grass.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#c8b8c8' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#f0dcd8', nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a898a8' } },
+    trees: [['blossom', 9, 12], ['blossom2', 9, 12], ['oak', 10, 13]], bushes: ['bushBlossom', 'bush'], grass: { tint: ['#88b080', '#609868'], dens: 0.9 }, flowers: [0, 2, 3], glowFlowers: 0.9,
+    rockTint: '#c0b0c0', mountains: { height: 70, snowLine: 0.8, base: 'grass2.jpg', tint: '#8a8098' }, houseStyle: 'round',
+  },
+  lagoon: {
+    sky: { elevation: 40, azimuth: 130, turbidity: 2.0, rayleigh: 1.1, mie: 0.004, clouds: 0.45, envIntensity: 0.8, groundColor: '#4a7a6a' },
+    sun: ['#fff2dc', 2.7], hemi: ['#c8e4ff', '#6aa08a', 0.25], fog: ['#8fc0d8', 0.0032], exposure: 0.92, grade: { sat: 1.2, contrast: 1.08 }, aerial: 0.4,
+    layers: { base: { map: 'grass.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#b8d080', nStr: 0.5 }, alt: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#fff0d0', rough: 0.9 }, path: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 3, tint: '#e8d0a8' }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 6, tint: '#c8b8a0' } },
+    palms: true, trees: [], bushes: ['bush', 'bush2'], grass: { tint: ['#8ab850', '#6a9a40'], dens: 0.35 }, flowers: [1, 3, 0],
+    water: { color: '#0f6f80' }, rockTint: '#d8c8b0', mountains: { height: 45, snowLine: 2, base: 'grass.jpg', tint: '#7aa070' }, houseStyle: 'stilt',
+  },
+};
+
+/* Ground layer weights for the splat terrain: r = alt patch, g = path, b = cliff */
+export function splatFn(biome, T, seed = 7) {
+  const n2 = makeNoise2D(seed + 11), n3 = makeNoise2D(seed + 29);
+  return (out, x, z, h, slope) => {
+    const v = fbm(n2, x * 0.06, z * 0.06, 3);
+    out[0] = smooth(0.05, 0.45, v + fbm(n3, x * 0.2, z * 0.2, 2) * 0.25);
+    const pd = Math.abs(x - T.pathX(z));
+    const pr = Math.hypot(x, z + 2);
+    out[1] = 0;
+    if (Math.hypot(x, z) < 64 && z < 46 && z > -50 && biome !== 'lagoon') out[1] = smooth(2.0, 0.9, pd + (fbm(n3, x * 0.3, z * 0.3, 2)) * 0.6);
+    if (pr < 7.6) out[1] = Math.max(out[1], smooth(7.6, 6.6, pr));
+    if (biome === 'lagoon') { out[0] = Math.max(out[0] * 0.4, smooth(1.6, 0.9, h)); out[1] = pr < 7.6 ? smooth(7.6, 6.6, pr) : 0; }
+    if (biome === 'snow') { out[0] = smooth(0.25, 0.6, v) * 0.6; }
+    if (biome === 'desert') out[0] = smooth(0.0, 0.5, v) * 0.8 + (slope > 0.2 ? 0.4 : 0);
+    out[2] = smooth(0.32, 0.6, slope);
+    out[3] = 0;
+  };
+}

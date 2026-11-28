@@ -1,0 +1,223 @@
+import gsap from 'gsap';
+import { Engine } from './engine/renderer.js';
+import { Input, mountJoystick } from './engine/input.js';
+import { createDistrict } from './scenes/district.js';
+import { createWorldMap } from './scenes/worldmap.js';
+import { createStudio } from './scenes/studio.js';
+import { createHouse } from './scenes/house.js';
+import { createEscapeRoom } from './scenes/escape.js';
+import { MAJORS, CHAPTERS, courseById, majorById } from './data/content.js';
+import * as St from './state.js';
+import { el, ui, toast, closeAll, anyModal } from './ui/dom.js';
+import { Hud } from './ui/hud.js';
+import * as Screens from './ui/screens.js';
+import * as Panels from './ui/panels.js';
+import * as Missions from './ui/missions.js';
+import { openPortal } from './portal/portal.js';
+
+/* Game controller: owns the engine and switches between modes (title, setup, map, district, house, escape room, portal). */
+export const G = {
+  engine: null, input: null, stage: null, hud: null, mode: null, course: null, ch: null, quests: [],
+  S: St.state, St,
+};
+
+export async function boot() {
+  G.engine = new Engine(document.getElementById('game'));
+  G.input = new Input(document.getElementById('game'));
+  window.G = G; window.GX = { district, worldMap, house, escapeRoom, portal, setup, title, openCourse, startMission, Panels, bossGate, closeAll };
+  // touch controls appear only on touch screens
+  if (G.input.isTouch) {
+    G.joy = mountJoystick(G.input, document.body); G.joy.style.display = 'none';
+    G.touchAct = el('<div class="touch-act" style="display:none"><button data-act="use" aria-label="Interact">Use</button><button data-act="jump" aria-label="Jump">Jump</button></div>');
+    G.touchAct.addEventListener('pointerdown', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'jump') G.input.jumpQueued = true; if (a === 'use') G.near?.action(); });
+    document.body.appendChild(G.touchAct);
+  }
+  setInterval(checkBreak, 30000);
+  const s = St.state();
+  if (!s.session) return title();
+  routeAfterLogin(s.session.role);
+}
+
+function routeAfterLogin(role) {
+  if (role === 'admin' || role === 'instructor') return portal(role);
+  if (!St.state().profile.setupDone) return setup();
+  const c = St.state().courses.ds201;
+  if (c) return district('ds201', c.current || 'c1');
+  return worldMap();
+}
+
+/* ---------------- transitions ---------------- */
+let cover;
+const TIPS = [
+  'Crystals dim when a concept hasn\'t been practised for a while — revisit them to keep them bright.',
+  'Hints cost nothing but a little XP. Use the wisp when you are stuck for more than a minute.',
+  'Main quests unlock the Boss Gate. Side quests strengthen the concepts the Tutor flags as weak.',
+  'Your placement result can be corrected: ace the next mission and the College adjusts your level.',
+  'Co-op rooms share one timer. Versus rooms race the same puzzle — speed and accuracy both count.',
+  'The Tutor Guide explains; the Hint wisp nudges. Ask the Tutor when a concept itself is unclear.',
+  'Every course you finish lights a beacon on the world map for your whole major.',
+];
+const STEPS = { district: ['Shaping the land', 'Raising the village', 'Planting the woods', 'Waking the villagers', 'Lighting the crystals'], map: ['Gathering the clouds', 'Raising the six countries', 'Charting the courses'], default: ['Preparing the scene', 'Placing the props', 'Almost there'] };
+// destination: { place, region, color, kind }
+async function fade(fn, label = '', dest = null) {
+  cover ??= document.body.appendChild(el(`<div class="loading" style="display:none"><div class="ld">
+    <svg class="ld-gem" viewBox="0 0 64 96" aria-hidden="true"><path d="M32 2 L60 34 L32 94 L4 34 Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 34 H60 M32 2 L20 34 L32 94 L44 34 Z" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".6"/></svg>
+    <p class="ld-region"></p><h1 class="ld-place"></h1>
+    <div class="ld-bar"><i></i></div><p class="ld-step"></p>
+    <p class="ld-tip"></p></div></div>`));
+  const d = dest || { place: label || 'Crystal Realms', kind: 'default' };
+  cover.style.setProperty('--ld', d.color || '#d6b26e');
+  cover.querySelector('.ld-region').textContent = d.region || '';
+  cover.querySelector('.ld-place').textContent = d.place;
+  cover.querySelector('.ld-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+  const bar = cover.querySelector('.ld-bar i'), step = cover.querySelector('.ld-step'); const steps = STEPS[d.kind] || STEPS.default;
+  let p = 0; bar.style.width = '0%'; step.textContent = steps[0];
+  const tick = setInterval(() => { p += (92 - p) * 0.06; bar.style.width = p.toFixed(1) + '%'; step.textContent = steps[Math.min(steps.length - 1, Math.floor((p / 92) * steps.length))]; }, 120);
+  cover.style.display = 'grid'; cover.style.opacity = 0;
+  await gsap.to(cover, { opacity: 1, duration: 0.3 });
+  closeAll();
+  try { await fn(); } catch (e) { console.error(e); toast('Something went wrong loading this area. Please try again.'); }
+  clearInterval(tick); bar.style.width = '100%'; step.textContent = 'Ready';
+  await new Promise((r) => setTimeout(r, 300));
+  await gsap.to(cover, { opacity: 0, duration: 0.45 });
+  cover.style.display = 'none';
+}
+function clearUI() { ui().innerHTML = ''; document.getElementById('labels').innerHTML = ''; G.hud = null; setTouch(false); }
+function setTouch(on) { if (G.joy) G.joy.style.display = on ? '' : 'none'; if (G.touchAct) G.touchAct.style.display = on ? '' : 'none'; }
+
+/* ---------------- modes ---------------- */
+export function title() {
+  return fade(async () => {
+    clearUI(); G.mode = 'title';
+    const studio = await createStudio({ mode: 'title', body: St.state().profile.body || 'm', engine: G.engine });
+    G.engine.setStage(studio); G.stage = studio;
+    Screens.auth({ onDone: (r) => routeAfterLogin(r.role), studio });
+  }, '');
+}
+export function setup() {
+  return fade(async () => {
+    clearUI(); G.mode = 'setup';
+    const studio = await createStudio({ mode: 'setup', body: St.state().profile.body || 'm', engine: G.engine });
+    G.engine.setStage(studio); G.stage = studio;
+    Screens.setup({ studio, onDone: () => { toast('Welcome to the College! Pick a course to begin.', { icon: 'spark' }); worldMap(St.state().profile.major); } });
+  }, '', { place: 'Choose your explorer', region: 'Welcome to the College' });
+}
+export function worldMap(focusId) {
+  return fade(async () => {
+    clearUI(); G.mode = 'map';
+    const S = St.state();
+    const map = await createWorldMap({ majors: MAJORS, myMajor: S.profile.major, labelsEl: document.getElementById('labels'), engine: G.engine });
+    G.engine.setStage(map, { bloom: 0.14, bloomThreshold: 0.95, bloomRadius: 0.3 }); G.stage = map;
+    G.input.onTap = null; // the map handles its own clicks/taps
+    Screens.mapUI({ map, focusId, onCourse: (courseId) => openCourse(courseId), onHome: () => G.course ? district(G.course, G.ch) : null });
+    if (focusId) setTimeout(() => map.focus(focusId), 300);
+  }, '', { place: 'The College', region: 'World map', kind: 'map' });
+}
+export async function openCourse(courseId) {
+  const S = St.state();
+  if (!St.canPlayCourse(courseId)) { Screens.viewOnlyCourse(courseId); return; }
+  if (!S.courses[courseId]) {
+    // first visit: Tutor Guide overview, then placement or start from the basics (UC-02)
+    Screens.courseIntro(courseId, {
+      onPlacement: () => Missions.placement(courseId, { onDone: () => { Panels.knowledge(courseId, { first: true, onClose: () => district(courseId, St.state().courses[courseId].current) }); } }),
+      onBasics: () => { St.state().courses[courseId] = { placementDone: false, unlocked: ['c1'], bossPassed: [], current: 'c1', levelCorrected: false }; St.save(); district(courseId, 'c1'); },
+    });
+    return;
+  }
+  district(courseId, S.courses[courseId].current || S.courses[courseId].unlocked.at(-1));
+}
+
+export function district(courseId, chId) {
+  const course = courseById(courseId);
+  const chs = CHAPTERS[courseId];
+  const ch = chs.find((c) => c.id === chId) || chs[0];
+  return fade(async () => {
+    clearUI(); G.mode = 'district'; G.course = courseId; G.ch = ch.id;
+    const S = St.state();
+    S.courses[courseId] ??= { placementDone: false, unlocked: ['c1'], bossPassed: [], current: 'c1', levelCorrected: false };
+    S.courses[courseId].current = ch.id; St.save();
+    const biome = majorById(course.home).biome;
+    const crystals = ch.concepts.map((c) => { const s = St.conceptState(c.id); return { ...c, m: s.m, dim: s.dim, locked: false }; });
+    G.quests = St.recommend(courseId);
+    const bossOpen = St.allRestored(courseId, ch.id) || S.courses[courseId].bossPassed.includes(ch.id);
+    const stage = await createDistrict({
+      engine: G.engine, input: G.input, biome, chapter: { ...ch, index: chs.indexOf(ch) }, crystals, quests: G.quests,
+      profile: { body: S.profile.body, equipped: S.house.equipped }, bossOpen, labelsEl: document.getElementById('labels'),
+      hooks: {
+        onNear: (n) => { G.near = n; G.hud?.prompt(n); },
+        onCrystal: (c) => Panels.crystalInfo(courseId, c),
+        onQuest: (q) => Panels.questDialog(q, { onAccept: () => startMission(q), onLater: () => { St.skipMission(q); toast('Okay — this quest will wait for you.'); } }),
+        onTutor: () => Panels.tutor(courseId),
+        onBoss: () => bossGate(courseId, ch.id),
+        onMap: () => worldMap(course.home),
+        onLibrary: () => Panels.library(courseId, { onPersonal: (m) => startMission({ ...m, personal: true, course: courseId, ch: ch.id }) }),
+      },
+    });
+    G.engine.setStage(stage); G.stage = stage;
+    G.hud = new Hud({ courseId, ch, stage });
+    setTouch(true);
+    G.input.enabled = true;
+    // narrative entry line from the Game Management Agent
+    setTimeout(() => toast(`${course.name} · ${ch.name}. Villagers with <b>!</b> have quests for you.`, { icon: 'quest', ms: 5200 }), 600);
+  }, '', { place: ch.name, region: `${course.name}, ${majorById(course.home).name}`, color: majorById(course.home).color, kind: 'district' });
+}
+
+export function startMission(q) {
+  if (q.ch && q.ch !== G.ch) {
+    // the quest lives in another district: travel there first
+    return district(G.course, q.ch).then(() => setTimeout(() => startMission({ ...q, ch: G.ch }), 400));
+  }
+  G.input.enabled = false; G.hud?.hide(true);
+  Missions.run({ ...q, course: G.course, ch: G.ch }, { stage: G.stage, onClose: afterMission });
+}
+export function afterMission(res) {
+  G.input.enabled = true; G.hud?.hide(false);
+  if (!res) return;
+  // reflect the learner-model update in the 3D world
+  for (const [cid, m] of Object.entries(res.after || {})) G.stage.refreshCrystal?.(cid, m, St.conceptState(cid).dim);
+  if (St.allRestored(G.course, G.ch)) { G.stage.openGate?.(); }
+  G.quests = St.recommend(G.course);
+  G.stage.setQuests?.(G.quests);
+  G.hud?.refresh(G.quests);
+  if (res.unlocked) setTimeout(() => toast(`New district unlocked: <b>${res.unlocked.name}</b>`, { icon: 'spark', ms: 6000 }), 800);
+  if (res.correction) setTimeout(() => Panels.levelCorrection(res.correction), 1200);
+}
+function bossGate(courseId, chId) {
+  const S = St.state();
+  const ch = CHAPTERS[courseId].find((c) => c.id === chId);
+  const open = St.allRestored(courseId, chId) || S.courses[courseId].bossPassed.includes(chId);
+  Panels.bossDialog(courseId, ch, open, { onEnter: () => startMission({ type: 'boss', concept: ch.concepts[0].id, ch: chId, kind: 'main', reason: 'Mixes every concept of this district.' }) });
+}
+
+export function house() {
+  return fade(async () => {
+    clearUI(); G.mode = 'house';
+    const S = St.state();
+    const stage = await createHouse({ body: S.profile.body, placed: S.house.placed, equipped: S.house.equipped, level: S.level, engine: G.engine });
+    G.engine.setStage(stage); G.stage = stage;
+    Panels.houseUI(stage, { onLeave: () => district(G.course || 'ds201', G.ch || 'c2') });
+  }, '', { place: 'Your house', region: 'Home' });
+}
+export function escapeRoom(opts) {
+  return fade(async () => {
+    clearUI(); G.mode = 'escape';
+    const stage = await createEscapeRoom({ body: St.state().profile.body, mate: opts.mate, mode: opts.mode, labelsEl: document.getElementById('labels'), engine: G.engine });
+    G.engine.setStage(stage, { bloom: 0.3, bloomThreshold: 0.85 }); G.stage = stage;
+    Panels.escapeUI(stage, { ...opts, onLeave: () => district(G.course || 'ds201', G.ch || 'c2') });
+  }, '', { place: opts.mode === 'versus' ? 'Versus room' : 'Co-op room', region: 'Escape room', color: '#7fd8e8' });
+}
+export function portal(role) {
+  return fade(async () => {
+    clearUI(); G.mode = 'portal'; G.stage && (G.engine.stage = null);
+    openPortal(role, { onSignOut: () => { St.logout(); title(); } });
+  }, role === 'admin' ? 'Opening the Admin portal' : 'Opening the Instructor portal');
+}
+export function logout() { St.logout(); title(); }
+
+/* ---------------- break reminder (FR6.10) ---------------- */
+function checkBreak() {
+  const S = St.state();
+  if (G.mode !== 'district' || S.breakShown) return;
+  if (St.minutesPlayed() >= 40) { S.breakShown = true; St.save(); Panels.breakReminder(); }
+}
+export { anyModal };

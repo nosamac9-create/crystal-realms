@@ -1,0 +1,22 @@
+import '@fontsource/cormorant-garamond/latin-500.css';
+import '@fontsource/cormorant-garamond/latin-600.css';
+import '@fontsource/cormorant-garamond/latin-700.css';
+import '@fontsource/alegreya-sans/latin-400.css';
+import '@fontsource/alegreya-sans/latin-500.css';
+import '@fontsource/alegreya-sans/latin-700.css';
+import '@fontsource/alegreya-sans/latin-800.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+import './ui/ui.css';
+import './ui/ui-real.css';
+import gsap from 'gsap';
+import { boot } from './app.js';
+// scene builds can stall a frame; keep tweens on real time so fades never hang
+gsap.ticker.lagSmoothing(0);
+import { resetAll } from './state.js';
+
+const q = new URLSearchParams(location.search);
+if (q.has('reset')) { resetAll(); history.replaceState(null, '', location.pathname); }
+if (q.has('lineup')) import('./dev/lineup.js').then((m) => m.lineup(q.get('lineup')));
+else document.fonts?.ready.then(() => boot());

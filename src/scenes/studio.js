@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import gsap from 'gsap';
+import { makeParticles } from '../engine/particles.js';
+import { makeNoise2D, fbm, smooth, rng } from '../engine/noise.js';
+import { REAL } from './biomes.js';
+import { RealTerrain, terrainMaterial, makeSkyRig, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
+import { MAT, lanterns } from '../art/buildings.js';
+import { preloadHumans, buildHuman, PLAYER_AVATAR, TUTOR_AVATAR } from '../art/human.js';
+import { makeTutorGuide, makeHintGuide } from '../art/npc.js';
+import { makeCrystal } from '../art/crystal.js';
+import { disposeScene } from '../engine/renderer.js';
+import { loadKits, scatter } from '../engine/kit.js';
+
+/* A sunlit forest glade behind the start screen and the character setup:
+   the explorer stands on an old stone dais at the edge of the college woods. */
+export async function createStudio({ mode = 'title', body = 'm', engine } = {}) {
+  const X = REAL.forest;
+  await Promise.all([preloadHumans([PLAYER_AVATAR.m, PLAYER_AVATAR.f, TUTOR_AVATAR]), loadKits()]);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 2400);
+  scene.fog = new THREE.FogExp2('#a9b8ae', 0.012);
+  const renderer = engine?.renderer || window.G?.engine?.renderer;
+  const sky = makeSkyRig(renderer, scene, { ...X.sky, elevation: 14, azimuth: 300, clouds: 0.35 });
+  scene.add(new THREE.HemisphereLight('#d8e4f0', '#4a5a2a', 0.35));
+  const sun = new THREE.DirectionalLight('#ffe0b0', 3.4); const sd = sky.userData.sunDir.clone(); sd.y = Math.max(sd.y, 0.25); sd.normalize();
+  sun.position.copy(sd).multiplyScalar(40); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun);
+
+  // glade ground
+  const n = makeNoise2D(41), n2 = makeNoise2D(9);
+  const pathX = (z) => Math.sin(z * 0.08) * 2.5 - 1;
+  const height = (x, z) => { const d = Math.hypot(x, z); return fbm(n, x * 0.05, z * 0.05, 3) * 1.6 * smooth(4, 14, d) + smooth(16, 40, d) * (4 + fbm(n2, x * 0.04, z * 0.04, 3) * 6); };
+  const terrain = new RealTerrain({ size: 120, seg: 120, height, material: terrainMaterial(X.layers),
+    splat: (o, x, z, h, slope) => { o[0] = smooth(0.1, 0.5, fbm(n2, x * 0.08, z * 0.08, 3)); o[1] = Math.max(smooth(3.2, 2.4, Math.hypot(x, z)), z < 0 ? smooth(1.6, 0.6, Math.abs(x - pathX(z))) * smooth(3, 4, -z) : 0); o[2] = smooth(0.32, 0.6, slope); o[3] = 0; } });
+  scene.add(terrain.mesh);
+  const H = (x, z) => terrain.heightAt(x, z);
+
+  // stone dais
+  const dais = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.75, 0.38, 40), MAT.stone('#c8c0b0')); dais.position.y = 0.12; dais.receiveShadow = dais.castShadow = true; scene.add(dais);
+  const step = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 2.1, 0.14, 40), MAT.stone('#aaa294')); step.position.y = 0.0; step.receiveShadow = true; scene.add(step);
+
+  // trees ring the glade
+  const R = rng(5); const items = [];
+  for (let i = 0; i < 60 && items.length < 34; i++) { const a = R() * Math.PI * 2, d = 9 + R() * 26, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 4 && Math.abs(x) < 9) continue; if (items.some((t) => Math.hypot(t.x - x, t.z - z) < 4)) continue; items.push({ x, y: H(x, z) - 0.2, z, ry: R() * 6, s: 0.85 + R() * 0.3 }); }
+  const kinds = ['CommonTree_1', 'CommonTree_3', 'TwistedTree_2', 'CommonTree_2']; const per = kinds.map(() => []); items.forEach((it, i) => per[i % kinds.length].push({ ...it, s: it.s * (kinds[i % kinds.length].startsWith('Twisted') ? 0.7 : 1.35) }));
+  kinds.forEach((k, j) => scene.add(scatter(k, per[j], 'college')));
+  const bush = []; for (let i = 0; i < 18; i++) { const a = R() * 6.28, d = 5 + R() * 12, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 3 && Math.abs(x) < 6) continue; bush.push({ x, y: H(x, z) - 0.1, z, ry: R() * 6, s: 0.7 + R() * 0.5 }); }
+  scene.add(scatter('Bush_Common_Flowers', bush.filter((_, i) => i % 2), 'college')); scene.add(scatter('Bush_Common', bush.filter((_, i) => !(i % 2)), 'college'));
+  { const f = []; for (let i = 0; i < 26; i++) { const a = R() * 6.28, d = 3 + R() * 10, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 2 && Math.abs(x) < 5) continue; f.push({ x, y: H(x, z) - 0.05, z, ry: R() * 6, s: 0.3 + R() * 0.12 }); } scene.add(scatter('Fern_1', f, 'college', { shadow: false })); }
+  const rocks = []; for (let i = 0; i < 14; i++) { const a = R() * 6.28, d = 4 + R() * 14, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 3 && Math.abs(x) < 5) continue; rocks.push({ x, y: H(x, z), z, ry: R() * 6, s: 0.4 + R() * 1.4, sy: 0.6 + R() * 0.3 }); }
+  [0, 1, 2].forEach((k) => scene.add(scatter('Rock_Medium_' + (k + 1), rocks.filter((_, i) => i % 3 === k).map((r) => ({ ...r, s: r.s * 0.5 })), 'college')));
+  const gp = []; for (let i = 0; i < 9000; i++) { const a = R() * 6.28, d = 2.3 + Math.sqrt(R()) * 22, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z < -3 && Math.abs(x - pathX(z)) < 1.3) continue; gp.push({ x, y: H(x, z) - 0.03, z, ry: R() * 6, s: 0.8 + R() * 0.6, v: R() }); }
+  scene.add(await makeGrass(gp, { tint: X.grass.tint }));
+  const fl = []; for (let i = 0; i < 240; i++) { const a = R() * 6.28, d = 2.6 + R() * 16, x = Math.cos(a) * d, z = Math.sin(a) * d; fl.push({ x, y: H(x, z) - 0.02, z, ry: R() * 6, s: 0.7 + R() * 0.5, k: [0, 2, 3][i % 3] }); }
+  scene.add(makeFlowers(fl));
+  scene.add(lanterns([{ x: -3.2, y: H(-3.2, -4), z: -4, ry: 0 }, { x: 2.6, y: H(2.6, -7), z: -7, ry: Math.PI }]));
+
+  const crystal = makeCrystal(82, { scale: 1.25 }); crystal.position.set(-3.6, H(-3.6, -2.4), -2.4); scene.add(crystal);
+  const parts = makeParticles({ kind: 'leaves', color: '#c88a3a', color2: '#a8582a', count: 160, box: [40, 18, 40], size: 0.35 }); scene.add(parts);
+  const motes = makeParticles({ kind: 'fireflies', color: '#fff2c0', count: 90, box: [30, 8, 30], size: 0.22 }); scene.add(motes);
+
+  let hero = buildHuman({ avatar: PLAYER_AVATAR[body] || PLAYER_AVATAR.m }); hero.position.y = 0.31; scene.add(hero);
+  const tutor = makeTutorGuide(); tutor.position.set(3.2, H(3.2, -2.6), -2.6); tutor.rotation.y = -0.5; scene.add(tutor);
+  const hint = makeHintGuide(); scene.add(hint);
+  await texturesReady();
+
+  // camera framing: subject offset to one side so the panel has room
+  const offX = mode === 'title' ? 2.0 : 1.7;
+  camera.position.set(offX, 1.75, mode === 'title' ? 7.2 : 6.4);
+  const look = new THREE.Vector3(offX, 1.25, 0);
+  gsap.from(camera.position, { z: 16, y: 4, duration: 2.2, ease: 'power3.out' });
+  let spin = 0, drag = 0;
+  const stage = {
+    scene, camera, exposure: 1.0, grade: { sat: 1.15, contrast: 1.07, vignette: 0.42 },
+    setBody(b) { scene.remove(hero); hero = buildHuman({ avatar: PLAYER_AVATAR[b] || PLAYER_AVATAR.m }); hero.position.y = 0.31; hero.rotation.y = spin; scene.add(hero); hero.userData.anim.play('wave', 2.4); },
+    rotate(dx) { drag += dx * 0.01; },
+    cheer() { hero.userData.anim.play('cheer', 2.6); },
+    update(dt, t) {
+      sky.userData.tick(t); wind.uTime.value = t;
+      parts.userData.tick(t, new THREE.Vector3(0, 5, 0)); motes.userData.tick(t, new THREE.Vector3(0, 1.5, 0));
+      spin += drag; drag *= 0.85;
+      if (mode === 'title') spin = Math.sin(t * 0.25) * 0.35 + 0.1;
+      hero.rotation.y = spin;
+      hero.userData.anim.update(dt, { speed: 0 });
+      if (mode === 'title' && Math.floor(t) % 9 === 0 && !hero.userData.anim.oneShot && t % 1 < dt * 1.5) hero.userData.anim.play('wave', 2.6);
+      crystal.userData.tick(t); tutor.userData.tick(t, dt);
+      hint.position.set(0.9 + Math.cos(t * 0.9) * 0.5, 2.15 + Math.sin(t * 2) * 0.12, Math.sin(t * 0.9) * 0.6 - 0.3); hint.userData.tick(t);
+      // portrait screens: centre the explorer in the upper half, above the bottom sheet
+      if (innerHeight > innerWidth * 1.05 && mode !== 'title') { camera.position.x += (0 - camera.position.x) * Math.min(1, dt * 4); camera.position.z += (8.6 - camera.position.z) * Math.min(1, dt * 4); camera.lookAt(0, 0.35, 0); }
+      else camera.lookAt(look);
+    },
+    dispose() { sky.userData.dispose?.(); disposeScene(scene); },
+  };
+  return stage;
+}

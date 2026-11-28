@@ -1,0 +1,26 @@
+{
+  "name": "crystal-realms-g13",
+  "version": "3.0.0",
+  "description": "Crystal Realms (G13) - stylized 3D adaptive learning game, frontend prototype",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "assets:chars": "python3 tools/build_chars.py",
+    "assets:kits": "python3 tools/build_kits.py",
+    "assets:textures": "python3 tools/gen_textures.py"
+  },
+  "author": "",
+  "license": "UNLICENSED (project code); third-party assets keep their own licences - see docs/THIRD_PARTY.md",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/alegreya-sans": "^5.3.0",
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "gsap": "^3.15.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
+}

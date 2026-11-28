@@ -1,0 +1,88 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+
+// Final colour grade (display space): gentle contrast, saturation, warm/cool split and vignette.
+export const Grade = {
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.12 }, contrast: { value: 1.06 }, vignette: { value: 0.32 }, lift: { value: new THREE.Vector3(0.0, 0.0, 0.01) }, gain: { value: new THREE.Vector3(1.02, 1.0, 0.98) } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, contrast, vignette; uniform vec3 lift, gain; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb;
+      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(l), col, sat);
+      col = (col - 0.5) * contrast + 0.5;
+      col = col * gain + lift * (1.0 - col);
+      vec2 d = vUv - 0.5; col *= 1.0 - vignette * pow(dot(d, d) * 2.2, 1.4);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a); }`,
+};
+
+// One renderer for the whole game. Scenes ("stages") plug in a scene, camera and update().
+export class Engine {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const lowPower = /iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
+    const qp = new URLSearchParams(location.search).get('q');
+    this.quality = qp === 'low' || qp === 'high' ? qp : lowPower ? 'low' : 'high';
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.5 : 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.clock = new THREE.Clock();
+    this.stage = null;
+    this.paused = false;
+    this.composer = null;
+    this.size = new THREE.Vector2();
+    addEventListener('resize', () => this.resize());
+    this.resize();
+    const loop = () => {
+      requestAnimationFrame(loop);
+      const dt = Math.min(this.clock.getDelta(), 0.05);
+      const t = this.clock.elapsedTime;
+      const st = this.stage;
+      if (!st) return;
+      if (!this.paused) st.update?.(dt, t);
+      if (this.composer) this.composer.render(dt); else this.renderer.render(st.scene, st.camera);
+    };
+    requestAnimationFrame(loop);
+  }
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.size.set(w, h);
+    if (this.stage) {
+      this.stage.camera.aspect = w / h;
+      this.stage.camera.updateProjectionMatrix();
+      this.composer?.setSize(w, h);
+      this.stage.resize?.(w, h);
+    }
+  }
+  setStage(stage, { bloom = 0.16, bloomRadius = 0.4, bloomThreshold = 0.92 } = {}) {
+    this.renderer.toneMappingExposure = stage.exposure ?? 1.0;
+    if (this.stage && this.stage !== stage) this.stage.dispose?.();
+    this.stage = stage;
+    const { scene, camera } = stage;
+    const composer = new EffectComposer(this.renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    if (bloom > 0) composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), bloom, bloomRadius, bloomThreshold));
+    composer.addPass(new OutputPass());
+    this.grade = new ShaderPass(Grade); composer.addPass(this.grade);
+    if (stage.grade) Object.entries(stage.grade).forEach(([k, v]) => { if (this.grade.uniforms[k]) { if (Array.isArray(v)) this.grade.uniforms[k].value.set(...v); else this.grade.uniforms[k].value = v; } });
+    this.composer?.dispose?.();
+    this.composer = composer;
+    this.resize();
+  }
+}
+
+export function disposeScene(scene) {
+  scene.traverse((o) => {
+    o.geometry?.dispose?.();
+    const m = o.material;
+    (Array.isArray(m) ? m : m ? [m] : []).forEach((mm) => { for (const k in mm) if (mm[k]?.isTexture) mm[k].dispose(); mm.dispose(); });
+  });
+}
