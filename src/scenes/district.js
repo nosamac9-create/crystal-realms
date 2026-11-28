@@ -11,6 +11,7 @@ import { makeVillager, makeTutorGuide, makeHintGuide, makeMonster, villagerIds }
 import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, kitHouse, scatter, THEMES } from '../engine/kit.js';
+import { GFX } from '../engine/quality.js';
 
 /* A walkable district: one chapter of a course, dressed in its country's landscape. */
 export async function createDistrict({ engine, input, biome, chapter, crystals, quests, profile, bossOpen, labelsEl, hooks }) {
@@ -30,8 +31,12 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   const hemi = new THREE.HemisphereLight(X.hemi[0], X.hemi[1], X.hemi[2]); scene.add(hemi);
   const sun = new THREE.DirectionalLight(X.sun[0], X.sun[1]);
   const sd = sky.userData.sunDir.clone(); if (sd.y < 0.12) sd.y = 0.12; sd.normalize();
-  sun.castShadow = true; sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
-  const sc = sun.shadow.camera; sc.left = sc.bottom = -30; sc.right = sc.top = 30; sc.near = 1; sc.far = 200; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 3;
+  sun.castShadow = true; sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap);
+  // The sun follows the player (see update), so the frustum only has to cover what's
+  // on screen — tighter extents + a bigger map give ~3x the texel density of before.
+  const ext = low ? 30 : 22;
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = 1; sc.far = 200;
+  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3;
   scene.add(sun, sun.target);
 
   // terrain
@@ -428,7 +433,7 @@ function addSign(grp, text, hd = 2.2) {
   for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(20,10,4,${0.08 + Math.random() * 0.1})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const y = Math.random() * 256; g.moveTo(0, y); g.bezierCurveTo(300, y + 8, 700, y - 8, 1024, y + 4); g.stroke(); }
   g.strokeStyle = '#c9a45a'; g.lineWidth = 6; g.strokeRect(18, 18, 988, 220);
   g.fillStyle = '#e8cf8a'; g.font = '600 120px "Cormorant Garamond", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 134);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = GFX.aniso;
   const m = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 0.08), [MAT.timber('#4a3424'), MAT.timber('#4a3424'), MAT.timber('#4a3424'), MAT.timber('#4a3424'), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), MAT.timber('#4a3424')]);
   m.position.set(0, 3.2, hd + 0.12); m.castShadow = true; grp.add(m);
 }

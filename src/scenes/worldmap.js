@@ -8,6 +8,7 @@ import { realKeep, realMesa, MAT } from '../art/buildings.js';
 import { loadKits, kitHouse, scatter, THEMES } from '../engine/kit.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
+import { GFX } from '../engine/quality.js';
 
 /* The College of Computer Science and Engineering as a world map: six floating countries above a sea of clouds. */
 export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine }) {
@@ -22,7 +23,7 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
   scene.add(new THREE.HemisphereLight('#d8e4f4', '#9aa4b0', 0.4));
   const sd = sky.userData.sunDir.clone(); sd.y = Math.max(0.35, sd.y); sd.normalize();
   const sun = new THREE.DirectionalLight('#ffe6c4', 3.2); sun.position.copy(sd).multiplyScalar(160); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 400 }); sun.shadow.bias = -0.0006; scene.add(sun);
+  sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap); Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 400 }); sun.shadow.bias = -0.0006; scene.add(sun);
 
   // sea of clouds: soft billboards lit warm on top
   const cloudT = tex('cloud.png', { repeat: false });

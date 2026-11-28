@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fetchGlb } from './gltfjson.js';
 import { rng } from './noise.js';
+import { GFX } from './quality.js';
 
 /* ================================================================== */
 /* Realistic nature kit: textures, splat terrain, physical sky,        */
@@ -22,7 +23,8 @@ export function tex(name, { srgb = true, repeat = true } = {}) {
   const t = loader.load(BASE + name, () => { done(); pending.delete(p); }, undefined, () => { done(); pending.delete(p); });
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
+  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.anisotropy = GFX.aniso;
   texCache.set(key, t);
   return t;
 }
@@ -292,7 +294,7 @@ export function palmGeometry(seed, height = 8) {
 export function palmInstances(variants, items) {
   const grp = new THREE.Group();
   const bark = matCache.get('palmbark') || (() => { const mm = new THREE.MeshStandardMaterial({ map: tex('bark_willow.jpg'), normalMap: tex('bark_willow_n.jpg', { srgb: false }), color: '#f0e0c8', roughness: 0.9 }); matCache.set('palmbark', mm); return mm; })();
-  const leaf = matCache.get('palmleaf') || (() => { const mm = new THREE.MeshStandardMaterial({ map: tex('palm_frond.png', { repeat: false }), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.65 }); addWind(mm, { amount: 0.004, stiff: 0.25, flutter: 0.04 }); matCache.set('palmleaf', mm); return mm; })();
+  const leaf = matCache.get('palmleaf') || (() => { const mm = new THREE.MeshStandardMaterial({ map: tex('palm_frond.png', { repeat: false }), alphaTest: 0.45, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.65 }); addWind(mm, { amount: 0.004, stiff: 0.25, flutter: 0.04 }); matCache.set('palmleaf', mm); return mm; })();
   const per = variants.map(() => []); items.forEach((it, i) => per[i % variants.length].push(it));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
   variants.forEach((v, k) => { const list = per[k]; if (!list.length) return; for (const [geo, mat] of [[v.branches, bark], [v.leaves, leaf]]) { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((it, i) => { m.compose(p.set(it.x, it.y, it.z), q.setFromEuler(e.set(0, it.ry || 0, 0)), s.setScalar(it.s || 1)); im.setMatrixAt(i, m); }); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im); } });
@@ -325,7 +327,7 @@ export async function grassAsset() { if (!grassSrc) grassSrc = glb('grass.gltf.j
 export async function makeGrass(points, { tint = ['#7aa04a', '#5f8a3a'], size = 0.32, height = 0.36 } = {}) {
   const src = await grassAsset();
   if (!src.userData.upNormals) { const nn = src.geometry.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); src.userData.upNormals = true; }
-  const mat = new THREE.MeshStandardMaterial({ map: (() => { const t = tex('grass_blade.png', { repeat: false }); t.flipY = false; t.needsUpdate = true; return t; })(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ map: (() => { const t = tex('grass_blade.png', { repeat: false }); t.flipY = false; t.needsUpdate = true; return t; })(), alphaTest: 0.5, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
   addWind(mat, { amount: 0.35, stiff: 1 });
   const im = new THREE.InstancedMesh(src.geometry, mat, points.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
@@ -347,7 +349,7 @@ export function makeFlowers(points, { glow = 0 } = {}) {
     const b = a.clone(); b.rotateY(Math.PI / 2);
     quads.push(mergeGeometries([a, b]));
   }
-  const mat = new THREE.MeshStandardMaterial({ map: tex('flowers.png', { repeat: false }), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 });
+  const mat = new THREE.MeshStandardMaterial({ map: tex('flowers.png', { repeat: false }), alphaTest: 0.5, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.7 });
   if (glow) { mat.emissive = new THREE.Color('#ffffff'); mat.emissiveMap = mat.map; mat.emissiveIntensity = glow; }
   addWind(mat, { amount: 0.6, stiff: 1 });
   const grp = new THREE.Group();

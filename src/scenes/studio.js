@@ -10,6 +10,7 @@ import { makeTutorGuide, makeHintGuide } from '../art/npc.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, scatter } from '../engine/kit.js';
+import { GFX } from '../engine/quality.js';
 
 /* A sunlit forest glade behind the start screen and the character setup:
    the explorer stands on an old stone dais at the edge of the college woods. */
@@ -23,8 +24,8 @@ export async function createStudio({ mode = 'title', body = 'm', engine } = {}) 
   const sky = makeSkyRig(renderer, scene, { ...X.sky, elevation: 14, azimuth: 300, clouds: 0.35 });
   scene.add(new THREE.HemisphereLight('#d8e4f0', '#4a5a2a', 0.35));
   const sun = new THREE.DirectionalLight('#ffe0b0', 3.4); const sd = sky.userData.sunDir.clone(); sd.y = Math.max(sd.y, 0.25); sd.normalize();
-  sun.position.copy(sd).multiplyScalar(40); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun);
+  sun.position.copy(sd).multiplyScalar(40); sun.castShadow = true; sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap);
+  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 }); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.025; scene.add(sun);
 
   // glade ground
   const n = makeNoise2D(41), n2 = makeNoise2D(9);

@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { fetchGlb } from '../engine/gltfjson.js';
+import { GFX } from '../engine/quality.js';
 
 /* ==================================================================
    Crystal Realms characters — stylized, hand-designed explorers.
@@ -22,7 +23,7 @@ const cache = { glb: new Map(), tex: new Map(), heads: new Map(), hair: new Map(
 
 function tex(name, srgb = true) {
   const k = name + srgb; if (cache.tex.has(k)) return cache.tex.get(k);
-  const p = new Promise((res) => texLoader.load(TEX + name, (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; res(t); }, undefined, () => res(null)));
+  const p = new Promise((res) => texLoader.load(TEX + name, (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = GFX.aniso; res(t); }, undefined, () => res(null)));
   cache.tex.set(k, p); return p;
 }
 function part(name) { if (!cache.glb.has(name)) cache.glb.set(name, fetchGlb(BASE + name + '.gltf.json').then((ab) => loader.parseAsync(ab, BASE))); return cache.glb.get(name); }

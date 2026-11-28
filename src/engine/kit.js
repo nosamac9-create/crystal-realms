@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fetchGlb } from './gltfjson.js';
 import { addWind } from './nature.js';
+import { GFX } from './quality.js';
 
 /* ==================================================================
    Stylized world kit — CC0 Quaternius "Medieval Village MegaKit" and
@@ -17,7 +18,9 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const tl = new THREE.TextureLoader(); const texCache = new Map();
 function tex(n, srgb = true) {
   const k = n + srgb; if (texCache.has(k)) return texCache.get(k);
-  const t = tl.load(BASE + 'tex/' + n); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  const t = tl.load(BASE + 'tex/' + n); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = GFX.aniso;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   texCache.set(k, t); return t;
 }
 const pieces = new Map(); let ready = null;
@@ -101,7 +104,7 @@ function villageMat(name, th) {
     case 'MI_RedBrick': m = new THREE.MeshStandardMaterial({ map: tex('T_RedBrick_BaseColor.jpg'), normalMap: tex('T_Brick_Normal.png', false), roughness: 0.9 }); break;
     case 'MI_UnevenBrick': m = new THREE.MeshStandardMaterial({ map: tex('T_UnevenBrick_BaseColor.jpg'), normalMap: tex('T_UnevenBrick_Normal.png', false), roughness: 0.92 }); if (th.snow) addSnow(m, 0.4); break;
     case 'MI_MetalOrnaments': m = new THREE.MeshStandardMaterial({ map: tex('T_MetalOrnaments_BaseColor.jpg'), metalness: 0.7, roughness: 0.45 }); break;
-    case 'MI_Vine': m = new THREE.MeshStandardMaterial({ map: tex('T_VineLeaf.png'), alphaTest: 0.5, side: THREE.DoubleSide, color: '#5a8a3a', roughness: 0.8 }); addWind(m, { amount: 0.002, flutter: 0.02 }); break;
+    case 'MI_Vine': m = new THREE.MeshStandardMaterial({ map: tex('T_VineLeaf.png'), alphaTest: 0.5, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, color: '#5a8a3a', roughness: 0.8 }); addWind(m, { amount: 0.002, flutter: 0.02 }); break;
     case 'MI_WindowGlass': m = new THREE.MeshStandardMaterial({ color: '#3a2a1e', emissive: '#ffb25a', emissiveIntensity: th.glow, roughness: 0.25, metalness: 0.1 }); break;
     default: m = new THREE.MeshStandardMaterial({ color: '#999', roughness: 0.9 });
   }
@@ -113,7 +116,7 @@ function natureMat(name, th, o = {}) {
   let m;
   if (/^Leaves|^Flowers|^Grass/.test(name)) {
     const file = leafFile || { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_C.png', Leaves_Pine: 'Leaf_Pine_C.png', Leaves: 'Leaves.png', Flowers: 'Flowers.png', Grass: 'Grass.png' }[name];
-    m = new THREE.MeshStandardMaterial({ map: tex(file), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.88, color: tint, envMapIntensity: 0.45 });
+    m = new THREE.MeshStandardMaterial({ map: tex(file), alphaTest: 0.45, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.88, color: tint, envMapIntensity: 0.45 });
     addWind(m, { amount: /Grass|Flowers/.test(name) ? 0.05 : 0.0012, stiff: 1, flutter: /Leaves_/.test(name) ? 0.04 : 0 });
     if (th.snow && /Pine|NormalTree/.test(name)) addSnow(m, 0.55);
   } else if (/^Bark/.test(name)) {

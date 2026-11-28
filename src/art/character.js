@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toon, shadowAll } from './toon.js';
+import { GFX } from '../engine/quality.js';
 
 /* ------------------------------------------------------------------ */
 /* Face textures: big expressive eyes painted on a canvas, cached.      */
@@ -48,7 +49,7 @@ function faceTexture(expr, { iris = '#2e8f8a', lash = '#2a1a14', blush = 0.35, b
   else if (expr === 'sad') { g.moveTo(232, 306); g.quadraticCurveTo(256, 288, 280, 306); g.stroke(); }
   else { g.moveTo(234, 292); g.quadraticCurveTo(256, 308, 278, 292); g.stroke(); }
   const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = GFX.aniso;
   faceCache.set(key, tex);
   return tex;
 }

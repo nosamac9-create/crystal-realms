@@ -4,6 +4,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { GFX } from './quality.js';
 
 // Final colour grade (display space): gentle contrast, saturation, warm/cool split and vignette.
 export const Grade = {
@@ -23,11 +25,28 @@ export const Grade = {
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
-    const lowPower = /iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
+    // iPadOS Safari reports a "Macintosh" UA, so a Mac with touch points is really a tablet.
+    const ua = navigator.userAgent;
+    const tabletMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+    const desktopMac = /Macintosh/.test(ua) && !tabletMac;
+    const cores = navigator.hardwareConcurrency || 8;
+    const lowPower = !desktopMac && (tabletMac || /iPad|iPhone|Android|Mobile/i.test(ua) || cores <= 4);
     const qp = new URLSearchParams(location.search).get('q');
     this.quality = qp === 'low' || qp === 'high' ? qp : lowPower ? 'low' : 'high';
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.5 : 2));
+    const high = this.quality === 'high';
+    // antialias:false on purpose — every stage renders through the composer, whose render
+    // target carries the MSAA samples; a multisampled default framebuffer would never be read.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    // Render at the panel's real resolution. Retina Macs need 2; on the low tier we still
+    // stay at 1.5 rather than dropping to native, because alpha-tested foliage needs the samples.
+    this.renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : Math.max(1.5, Math.min(devicePixelRatio, 1.5)));
+    const gl = this.renderer.getContext();
+    const maxSamples = gl.getParameter(gl.MAX_SAMPLES) || 0;
+    GFX.tier = this.quality;
+    GFX.samples = Math.min(high ? 4 : 2, maxSamples);
+    GFX.msaa = GFX.samples > 1;
+    GFX.aniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
+    GFX.shadowMap = high ? 4096 : 1024;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -67,10 +86,19 @@ export class Engine {
     if (this.stage && this.stage !== stage) this.stage.dispose?.();
     this.stage = stage;
     const { scene, camera } = stage;
-    const composer = new EffectComposer(this.renderer);
+    // EffectComposer's own target has no MSAA, which is why kit edges and roof lines looked
+    // jagged. Hand it a multisampled target instead: RenderPass always draws into renderTarget1
+    // (it does not swap), so only that one needs the samples — renderTarget2 is a ping-pong
+    // buffer for the shader passes and would just waste memory at 4x.
+    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: GFX.samples });
+    const composer = new EffectComposer(this.renderer, rt);
+    composer.renderTarget2.samples = 0;
     composer.addPass(new RenderPass(scene, camera));
     if (bloom > 0) composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), bloom, bloomRadius, bloomThreshold));
     composer.addPass(new OutputPass());
+    // Fallback for GPUs that report no multisampled render targets; SMAA works on the
+    // tone-mapped image, so it goes after OutputPass.
+    if (!GFX.msaa) composer.addPass(new SMAAPass(innerWidth, innerHeight));
     this.grade = new ShaderPass(Grade); composer.addPass(this.grade);
     if (stage.grade) Object.entries(stage.grade).forEach(([k, v]) => { if (this.grade.uniforms[k]) { if (Array.isArray(v)) this.grade.uniforms[k].value.set(...v); else this.grade.uniforms[k].value = v; } });
     this.composer?.dispose?.();
