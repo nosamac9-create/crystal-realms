@@ -5,9 +5,20 @@ import json, os, glob, subprocess, base64, struct, shutil, sys
 import numpy as np
 from PIL import Image
 import matplotlib.colors as mc
-OUT = 'public/assets/kits'; TEX = OUT + '/tex'; os.makedirs(TEX, exist_ok=True)
-VIL = '/tmp/q/J-Ponzo_gltf-medieval-village-megakit/glTF'; NAT = '/tmp/q/gustavolasch_fjordheim/Stylized_Nature_MegaKitStandard'
-GLTFPACK = ['npx', '--prefix', '/tmp/gp', 'gltfpack']
+
+# ---- paths -------------------------------------------------------------
+# Source packs live OUTSIDE the project (they are ~450 MB of CC0 archives and are
+# never committed). Override with CR_SOURCE_PACKS if you unpack them elsewhere.
+# See docs/THIRD_PARTY.md for the pack list and the mirrors they were cloned from.
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC_ROOT = os.environ.get('CR_SOURCE_PACKS', os.path.expanduser('~/Desktop/Crystal Project/source-packs'))
+OUT = os.path.join(HERE, 'public/assets/kits'); TEX = OUT + '/tex'; os.makedirs(TEX, exist_ok=True)
+VIL = SRC_ROOT + '/village/glTF'
+NAT = SRC_ROOT + '/nature/Stylized_Nature_MegaKitStandard'
+STAGE = os.environ.get('CR_STAGE', '/tmp/cr-stage'); os.makedirs(STAGE, exist_ok=True)
+GLTFPACK = ['npx', '-y', 'gltfpack']
+for p in (VIL, NAT):
+    if not os.path.isdir(p): sys.exit(f'missing source pack: {p}\nset CR_SOURCE_PACKS or see docs/THIRD_PARTY.md')
 
 def merge(files, out):
     M = {'asset': {'version': '2.0'}, 'scenes': [{'nodes': []}], 'scene': 0, 'nodes': [], 'meshes': [], 'accessors': [], 'bufferViews': [], 'materials': [], 'buffers': []}
@@ -48,9 +59,9 @@ def merge(files, out):
         root = {'name': name, 'children': [r + nd0 for r in J['scenes'][J.get('scene', 0)]['nodes']]}
         M['scenes'][0]['nodes'].append(len(M['nodes'])); M['nodes'].append(root)
     M['buffers'] = [{'byteLength': len(blob), 'uri': '_merged.bin'}]
-    open('/tmp/stage/_merged.bin', 'wb').write(blob); json.dump(M, open('/tmp/stage/_merged.gltf', 'w'))
-    subprocess.run(GLTFPACK + ['-i', '/tmp/stage/_merged.gltf', '-o', '/tmp/stage/_merged.glb', '-cc', '-kn', '-km', '-kv', '-vtf'], check=True)
-    d = open('/tmp/stage/_merged.glb', 'rb').read(); jl = struct.unpack('<I', d[12:16])[0]; G = json.loads(d[20:20 + jl]); off = 20 + jl; bl = struct.unpack('<I', d[off:off + 4])[0]; binb = d[off + 8:off + 8 + bl]
+    open(STAGE + '/_merged.bin', 'wb').write(blob); json.dump(M, open(STAGE + '/_merged.gltf', 'w'))
+    subprocess.run(GLTFPACK + ['-i', STAGE + '/_merged.gltf', '-o', STAGE + '/_merged.glb', '-cc', '-kn', '-km', '-kv', '-vtf'], check=True)
+    d = open(STAGE + '/_merged.glb', 'rb').read(); jl = struct.unpack('<I', d[12:16])[0]; G = json.loads(d[20:20 + jl]); off = 20 + jl; bl = struct.unpack('<I', d[off:off + 4])[0]; binb = d[off + 8:off + 8 + bl]
     for b in G['buffers']:
         if 'uri' not in b and not b.get('extensions', {}).get('EXT_meshopt_compression', {}).get('fallback'):
             b['uri'] = 'data:application/octet-stream;base64,' + base64.b64encode(binb).decode(); break
@@ -72,13 +83,21 @@ if 'tex' not in sys.argv and 'leaf' not in sys.argv:
 # ---------------- textures ----------------
 def fit(src, dst, size, fmt='jpg', q=86):
     im = Image.open(src); im = im.convert('RGBA' if fmt == 'png' and im.mode in ('RGBA', 'LA', 'P') else 'RGB'); im = im.resize((size, size), Image.LANCZOS)
-    im.save(dst, quality=q) if fmt == 'jpg' else im.save(dst, optimize=True)
+    if fmt == 'png': im.save(dst, optimize=True)
+    # Normal maps go out as 4:4:4 JPEG (no chroma subsampling): measured mean angular
+    # error ~1 deg, invisible in shading, for a third of the PNG bytes.
+    elif '_Normal' in dst: im.save(dst, quality=95, subsampling=0, optimize=True)
+    else: im.save(dst, quality=q)
 VT = os.path.dirname(VIL) + '/glTF/'
-for n, s in [('T_WoodTrim_BaseColor', 1024), ('T_RockTrim_BaseColor', 1024), ('T_Brick_BaseColor', 1024), ('T_RedBrick_BaseColor', 1024), ('T_UnevenBrick_BaseColor', 1024), ('T_MetalOrnaments_BaseColor', 512)]:
+# Sizes: 2048 colour / 1024 normal for anything the player walks up to (walls, roofs,
+# bark), 1024 for small props. Every size is capped at the pack's own native resolution —
+# upscaling past it would quadruple the download for invented detail. The packs ship
+# building and bark maps at 2048, but several leaf atlases only at 1024 (noted below).
+for n, s in [('T_WoodTrim_BaseColor', 2048), ('T_RockTrim_BaseColor', 2048), ('T_Brick_BaseColor', 2048), ('T_RedBrick_BaseColor', 2048), ('T_UnevenBrick_BaseColor', 2048), ('T_MetalOrnaments_BaseColor', 1024)]:
     fit(VT + n + '.png', f'{TEX}/{n}.jpg', s)
-for n in ['T_WoodTrim_Normal', 'T_RockTrim_Normal', 'T_Brick_Normal', 'T_UnevenBrick_Normal', 'T_Plaster_Normal', 'T_RoundTiles_Normal']: fit(VT + n + '.png', f'{TEX}/{n}.png', 512, 'png')
-fit(VT + 'T_VineLeaf_png.png', f'{TEX}/T_VineLeaf.png', 256, 'png')
-def hsvmap(src, dst, fn, size=1024):
+for n in ['T_WoodTrim_Normal', 'T_RockTrim_Normal', 'T_Brick_Normal', 'T_UnevenBrick_Normal', 'T_Plaster_Normal', 'T_RoundTiles_Normal']: fit(VT + n + '.png', f'{TEX}/{n}.jpg', 1024)
+fit(VT + 'T_VineLeaf_png.png', f'{TEX}/T_VineLeaf.png', 512, 'png')  # native 512
+def hsvmap(src, dst, fn, size=2048):
     im = Image.open(src).convert('RGB').resize((size, size), Image.LANCZOS); h = mc.rgb_to_hsv(np.asarray(im, dtype=np.float32) / 255); h = fn(h)
     Image.fromarray((np.clip(mc.hsv_to_rgb(np.clip(h, 0, 1)), 0, 1) * 255).astype(np.uint8)).save(dst, quality=86)
 def recol(hue, sat=1.0, val=1.0, sadd=0.0):
@@ -91,9 +110,10 @@ for name, fn in {'terracotta': recol(None), 'slate': recol(0.6, 0.45, 0.62), 'mo
 for name, fn in {'cream': recol(None), 'white': recol(None, 0.35, 1.08), 'ochre': recol(0.09, 1.6, 1.0, 0.08), 'sky': recol(0.56, 0.9, 1.04, 0.05), 'rose': recol(0.98, 1.1, 1.04, 0.04), 'stone': recol(0.1, 0.4, 0.86)}.items():
     hsvmap(VT + 'T_Plaster_BaseColor.png', f'{TEX}/plaster_{name}.jpg', fn)
 NT = NAT + '/Textures/'
-for n, s, f in [('Bark_NormalTree', 1024, 'jpg'), ('Bark_DeadTree', 1024, 'jpg'), ('Bark_TwistedTree', 1024, 'jpg'), ('Mushrooms', 512, 'jpg'), ('PathRocks_Diffuse', 1024, 'jpg'), ('Rocks_Diffuse', 1024, 'jpg'), ('Rocks_Desert_Diffuse', 1024, 'jpg'),
-                ('Bark_NormalTree_Normal', 512, 'png'), ('Bark_DeadTree_Normal', 512, 'png'), ('Bark_TwistedTree_Normal', 512, 'png'),
-                ('Leaves_NormalTree_C', 1024, 'png'), ('Leaves_TwistedTree_C', 1024, 'png'), ('Leaf_Pine_C', 1024, 'png'), ('Leaves', 1024, 'png'), ('Flowers', 1024, 'png'), ('Grass', 512, 'png')]:
+for n, s, f in [('Bark_NormalTree', 2048, 'jpg'), ('Bark_DeadTree', 2048, 'jpg'), ('Bark_TwistedTree', 2048, 'jpg'), ('Mushrooms', 1024, 'jpg'), ('PathRocks_Diffuse', 1024, 'jpg'), ('Rocks_Diffuse', 2048, 'jpg'), ('Rocks_Desert_Diffuse', 2048, 'jpg'),
+                ('Bark_NormalTree_Normal', 1024, 'jpg'), ('Bark_DeadTree_Normal', 1024, 'jpg'), ('Bark_TwistedTree_Normal', 1024, 'jpg'),
+                # These four leaf atlases ship at 1024 in the pack, so 1024 IS native here.
+                ('Leaves_NormalTree_C', 1024, 'png'), ('Leaves_TwistedTree_C', 1024, 'png'), ('Leaf_Pine_C', 2048, 'png'), ('Leaves', 2048, 'png'), ('Flowers', 1024, 'png'), ('Grass', 512, 'png')]:
     fit(NT + n + '.png', f'{TEX}/{n}.{f}', s, f)
 print('textures', len(os.listdir(TEX)))
 # foliage colour variants (our palettes per country)

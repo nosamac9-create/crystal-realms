@@ -96,13 +96,13 @@ function villageMat(name, th) {
   const k = name + JSON.stringify([th.roof, th.plaster, th.snow, th.glow]); if (matCache.has(k)) return matCache.get(k);
   let m;
   switch (name) {
-    case 'MI_RoundTiles': m = new THREE.MeshStandardMaterial({ map: tex(`roof_${th.roof}.jpg`), normalMap: tex('T_RoundTiles_Normal.png', false), roughness: 0.82 }); if (th.snow) addSnow(m, 0.5); break;
-    case 'MI_Plaster': m = new THREE.MeshStandardMaterial({ map: tex(`plaster_${th.plaster}.jpg`), normalMap: tex('T_Plaster_Normal.png', false), roughness: 0.9 }); break;
-    case 'MI_WoodTrim': case 'MI_WoodTrim_Wear': m = new THREE.MeshStandardMaterial({ map: tex('T_WoodTrim_BaseColor.jpg'), normalMap: tex('T_WoodTrim_Normal.png', false), roughness: 0.8, color: name === 'MI_WoodTrim_Wear' ? '#d8c8b8' : '#ffffff' }); if (th.snow) addSnow(m, 0.35); break;
-    case 'MI_RockTrim': m = new THREE.MeshStandardMaterial({ map: tex('T_RockTrim_BaseColor.jpg'), normalMap: tex('T_RockTrim_Normal.png', false), roughness: 0.9 }); if (th.snow) addSnow(m, 0.4); break;
-    case 'MI_Brick': m = new THREE.MeshStandardMaterial({ map: tex('T_Brick_BaseColor.jpg'), normalMap: tex('T_Brick_Normal.png', false), roughness: 0.9 }); break;
-    case 'MI_RedBrick': m = new THREE.MeshStandardMaterial({ map: tex('T_RedBrick_BaseColor.jpg'), normalMap: tex('T_Brick_Normal.png', false), roughness: 0.9 }); break;
-    case 'MI_UnevenBrick': m = new THREE.MeshStandardMaterial({ map: tex('T_UnevenBrick_BaseColor.jpg'), normalMap: tex('T_UnevenBrick_Normal.png', false), roughness: 0.92 }); if (th.snow) addSnow(m, 0.4); break;
+    case 'MI_RoundTiles': m = new THREE.MeshStandardMaterial({ map: tex(`roof_${th.roof}.jpg`), normalMap: tex('T_RoundTiles_Normal.jpg', false), roughness: 0.82 }); if (th.snow) addSnow(m, 0.5); break;
+    case 'MI_Plaster': m = new THREE.MeshStandardMaterial({ map: tex(`plaster_${th.plaster}.jpg`), normalMap: tex('T_Plaster_Normal.jpg', false), roughness: 0.9 }); break;
+    case 'MI_WoodTrim': case 'MI_WoodTrim_Wear': m = new THREE.MeshStandardMaterial({ map: tex('T_WoodTrim_BaseColor.jpg'), normalMap: tex('T_WoodTrim_Normal.jpg', false), roughness: 0.8, color: name === 'MI_WoodTrim_Wear' ? '#d8c8b8' : '#ffffff' }); if (th.snow) addSnow(m, 0.35); break;
+    case 'MI_RockTrim': m = new THREE.MeshStandardMaterial({ map: tex('T_RockTrim_BaseColor.jpg'), normalMap: tex('T_RockTrim_Normal.jpg', false), roughness: 0.9 }); if (th.snow) addSnow(m, 0.4); break;
+    case 'MI_Brick': m = new THREE.MeshStandardMaterial({ map: tex('T_Brick_BaseColor.jpg'), normalMap: tex('T_Brick_Normal.jpg', false), roughness: 0.9 }); break;
+    case 'MI_RedBrick': m = new THREE.MeshStandardMaterial({ map: tex('T_RedBrick_BaseColor.jpg'), normalMap: tex('T_Brick_Normal.jpg', false), roughness: 0.9 }); break;
+    case 'MI_UnevenBrick': m = new THREE.MeshStandardMaterial({ map: tex('T_UnevenBrick_BaseColor.jpg'), normalMap: tex('T_UnevenBrick_Normal.jpg', false), roughness: 0.92 }); if (th.snow) addSnow(m, 0.4); break;
     case 'MI_MetalOrnaments': m = new THREE.MeshStandardMaterial({ map: tex('T_MetalOrnaments_BaseColor.jpg'), metalness: 0.7, roughness: 0.45 }); break;
     case 'MI_Vine': m = new THREE.MeshStandardMaterial({ map: tex('T_VineLeaf.png'), alphaTest: 0.5, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, color: '#5a8a3a', roughness: 0.8 }); addWind(m, { amount: 0.002, flutter: 0.02 }); break;
     case 'MI_WindowGlass': m = new THREE.MeshStandardMaterial({ color: '#3a2a1e', emissive: '#ffb25a', emissiveIntensity: th.glow, roughness: 0.25, metalness: 0.1 }); break;
@@ -120,7 +120,7 @@ function natureMat(name, th, o = {}) {
     addWind(m, { amount: /Grass|Flowers/.test(name) ? 0.05 : 0.0012, stiff: 1, flutter: /Leaves_/.test(name) ? 0.04 : 0 });
     if (th.snow && /Pine|NormalTree/.test(name)) addSnow(m, 0.55);
   } else if (/^Bark/.test(name)) {
-    m = new THREE.MeshStandardMaterial({ map: tex(name + '.jpg'), normalMap: tex(name + '_Normal.png', false), roughness: 0.9, color: tint }); addWind(m, { amount: 0.0007, stiff: 1 });
+    m = new THREE.MeshStandardMaterial({ map: tex(name + '.jpg'), normalMap: tex(name + '_Normal.jpg', false), roughness: 0.9, color: tint }); addWind(m, { amount: 0.0007, stiff: 1 });
     if (th.snow) addSnow(m, 0.3);
   } else if (name === 'Rocks') { m = new THREE.MeshStandardMaterial({ map: tex(th === THEMES.desert ? 'Rocks_Desert_Diffuse.jpg' : 'Rocks_Diffuse.jpg'), roughness: 0.92, color: new THREE.Color(tint).multiplyScalar(th === THEMES.desert ? 1.1 : 1.8) }); if (th.snow) addSnow(m, 0.5); }
   else if (name === 'PathRocks') m = new THREE.MeshStandardMaterial({ map: tex('PathRocks_Diffuse.jpg'), roughness: 0.92, color: new THREE.Color(tint).multiplyScalar(1.7) });

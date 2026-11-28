@@ -128,7 +128,7 @@ export const REAL = {
   forest: {
     sky: { elevation: 24, azimuth: 118, turbidity: 3.5, rayleigh: 1.3, mie: 0.005, clouds: 0.4, envIntensity: 0.9, groundColor: '#3d4a2a' },
     sun: ['#ffe6c4', 3.3], hemi: ['#cfe0f0', '#4a5a2a', 0.3], fog: ['#8ea596', 0.0085], exposure: 1.0, grade: { sat: 1.18, contrast: 1.1 }, aerial: 0.75,
-    layers: { base: { map: 'grass2.jpg', normal: 'dirt_n.jpg', scale: 3.2, tint: '#d8f0a0', nStr: 0.5 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#d8c0a0' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.25, tint: '#f4dcc0', rough: 0.85, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a8a090' } },
+    layers: { base: { map: 'grass2.jpg', normal: 'grass_n.jpg', scale: 3.2, tint: '#d8f0a0', nStr: 0.5 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#d8c0a0' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.25, tint: '#f4dcc0', rough: 0.85, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a8a090' } },
     trees: [['oak', 11, 14], ['ash', 11, 15], ['autumn', 10, 13], ['aspen', 12, 16]], bushes: ['bush', 'bush2'], grass: { tint: ['#88b050', '#5e8a3a'], dens: 1 }, flowers: [0, 2, 3],
     rockTint: '#c8c0b0', mountains: { height: 110, snowLine: 0.85, base: 'grass2.jpg', tint: '#8a9a70' }, houseStyle: 'cottage',
   },
@@ -149,21 +149,21 @@ export const REAL = {
   castle: {
     sky: { elevation: 11, azimuth: 165, turbidity: 6, rayleigh: 1.6, mie: 0.007, clouds: 0.45, envIntensity: 0.85, groundColor: '#4a5a32' },
     sun: ['#ffd6a0', 3.0], hemi: ['#c8d4e8', '#4a5a2a', 0.35], fog: ['#c8c8bc', 0.0036], exposure: 1.0, aerial: 0.55,
-    layers: { base: { map: 'grass.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#a8b080', nStr: 0.5 }, alt: { map: 'grass2.jpg', normal: 'dirt_n.jpg', scale: 3, tint: '#c8c090' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#f2e6d0', nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a09a90' } },
+    layers: { base: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 4, tint: '#a8b080', nStr: 0.5 }, alt: { map: 'grass2.jpg', normal: 'grass_n.jpg', scale: 3, tint: '#c8c090' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#f2e6d0', nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a09a90' } },
     trees: [['oakL', 13, 17], ['ashL', 13, 17], ['pine', 13, 17]], bushes: ['bush', 'bush2'], grass: { tint: ['#8aa04a', '#62803a'], dens: 1 }, flowers: [0, 1, 2],
     rockTint: '#c0b8a8', mountains: { height: 140, snowLine: 0.62, base: 'grass2.jpg', tint: '#8a8a70' }, houseStyle: 'stone',
   },
   blossom: {
     sky: { elevation: 4, azimuth: 225, turbidity: 5, rayleigh: 2.4, mie: 0.007, clouds: 0, envIntensity: 0.75, groundColor: '#3a4a40' },
     sun: ['#ffb8b0', 2.2], hemi: ['#c8b8e8', '#4a5a4a', 0.75], fog: ['#c8a8c0', 0.0075], exposure: 1.3, aerial: 0.9, grade: { sat: 1.1, contrast: 1.05 },
-    layers: { base: { map: 'grass2.jpg', normal: 'dirt_n.jpg', scale: 3.2, tint: '#c8e0c0', nStr: 0.5 }, alt: { map: 'grass.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#c8b8c8' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#f0dcd8', nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a898a8' } },
+    layers: { base: { map: 'grass2.jpg', normal: 'grass_n.jpg', scale: 3.2, tint: '#c8e0c0', nStr: 0.5 }, alt: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 3.5, tint: '#c8b8c8' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#f0dcd8', nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a898a8' } },
     trees: [['blossom', 9, 12], ['blossom2', 9, 12], ['oak', 10, 13]], bushes: ['bushBlossom', 'bush'], grass: { tint: ['#88b080', '#609868'], dens: 0.9 }, flowers: [0, 2, 3], glowFlowers: 0.9,
     rockTint: '#c0b0c0', mountains: { height: 70, snowLine: 0.8, base: 'grass2.jpg', tint: '#8a8098' }, houseStyle: 'round',
   },
   lagoon: {
     sky: { elevation: 40, azimuth: 130, turbidity: 2.0, rayleigh: 1.1, mie: 0.004, clouds: 0.45, envIntensity: 0.8, groundColor: '#4a7a6a' },
     sun: ['#fff2dc', 2.7], hemi: ['#c8e4ff', '#6aa08a', 0.25], fog: ['#8fc0d8', 0.0032], exposure: 0.92, grade: { sat: 1.2, contrast: 1.08 }, aerial: 0.4,
-    layers: { base: { map: 'grass.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#b8d080', nStr: 0.5 }, alt: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#fff0d0', rough: 0.9 }, path: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 3, tint: '#e8d0a8' }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 6, tint: '#c8b8a0' } },
+    layers: { base: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 4, tint: '#b8d080', nStr: 0.5 }, alt: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#fff0d0', rough: 0.9 }, path: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 3, tint: '#e8d0a8' }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 6, tint: '#c8b8a0' } },
     palms: true, trees: [], bushes: ['bush', 'bush2'], grass: { tint: ['#8ab850', '#6a9a40'], dens: 0.35 }, flowers: [1, 3, 0],
     water: { color: '#0f6f80' }, rockTint: '#d8c8b0', mountains: { height: 45, snowLine: 2, base: 'grass.jpg', tint: '#7aa070' }, houseStyle: 'stilt',
   },

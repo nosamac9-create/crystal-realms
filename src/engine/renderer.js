@@ -37,9 +37,9 @@ export class Engine {
     // antialias:false on purpose — every stage renders through the composer, whose render
     // target carries the MSAA samples; a multisampled default framebuffer would never be read.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-    // Render at the panel's real resolution. Retina Macs need 2; on the low tier we still
-    // stay at 1.5 rather than dropping to native, because alpha-tested foliage needs the samples.
-    this.renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : Math.max(1.5, Math.min(devicePixelRatio, 1.5)));
+    // Render at the panel's real resolution. Retina Macs need 2; the low tier caps at 1.5
+    // and never supersamples a display that is already 1x.
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 2 : 1.5));
     const gl = this.renderer.getContext();
     const maxSamples = gl.getParameter(gl.MAX_SAMPLES) || 0;
     GFX.tier = this.quality;
