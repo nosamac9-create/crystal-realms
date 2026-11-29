@@ -9,7 +9,7 @@ import { GFX } from './quality.js';
 
 // Final colour grade (display space): gentle contrast, saturation, warm/cool split and vignette.
 export const Grade = {
-  uniforms: { tDiffuse: { value: null }, sat: { value: 1.12 }, contrast: { value: 1.06 }, vignette: { value: 0.32 }, lift: { value: new THREE.Vector3(0.0, 0.0, 0.01) }, gain: { value: new THREE.Vector3(1.02, 1.0, 0.98) } },
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.14 }, contrast: { value: 1.05 }, vignette: { value: 0.34 }, lift: { value: new THREE.Vector3(0.0, 0.012, 0.022) }, gain: { value: new THREE.Vector3(1.05, 1.005, 0.95) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, contrast, vignette; uniform vec3 lift, gain; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb;
@@ -70,14 +70,17 @@ export class Engine {
     GFX.samples = aa === 'smaa' ? 0 : Math.min(high ? 4 : 2, maxSamples);
     GFX.msaa = GFX.samples > 1;   // gates alphaToCoverage, which REQUIRES real MSAA
     GFX.aniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
-    GFX.shadowMap = high ? 4096 : 1024;
+    GFX.shadowMap = high ? 2048 : 1024;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
-    // PCFSoftShadowMap was removed in three r187 — setting it only logs a warning and
-    // silently falls back to this anyway.
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // PCFSoftShadowMap was removed in r187, so soft shadows come from VSM instead: it
+    // stores depth moments and blurs the shadow map itself, which gives a genuine
+    // penumbra (shadow.radius / blurSamples) rather than PCF's fixed 2x2 tap.
+    // VSM blurs the whole map twice per frame, so 2048 + a real penumbra is a better
+    // trade here than 4096 with hard edges.
+    this.renderer.shadowMap.type = THREE.VSMShadowMap;
     this.clock = new THREE.Clock();
     this.stage = null;
     this.paused = false;
@@ -107,7 +110,7 @@ export class Engine {
       this.stage.resize?.(w, h);
     }
   }
-  setStage(stage, { bloom = 0.16, bloomRadius = 0.4, bloomThreshold = 0.92 } = {}) {
+  setStage(stage, { bloom = 0.26, bloomRadius = 0.9, bloomThreshold = 0.80 } = {}) {
     this.renderer.toneMappingExposure = stage.exposure ?? 1.0;
     if (this.stage && this.stage !== stage) this.stage.dispose?.();
     this.stage = stage;
@@ -128,6 +131,11 @@ export class Engine {
     if (GFX.msaa && (composer.renderTarget1.samples < 2 || composer.renderTarget2.samples < 2))
       console.warn('[gfx] composer targets disagree on MSAA samples — alpha-tested foliage will render black', composer.renderTarget1.samples, composer.renderTarget2.samples);
     composer.addPass(new RenderPass(scene, camera));
+    // No SSAO pass here. GTAOPass was tried and removed: these scenes run a 0.1-2400
+    // camera depth range, and its depth-reconstructed AO came out as a screen-aligned
+    // rectangle of noise rather than contact shading (verified by inspecting its raw AO
+    // output). Grounding is done in the material instead — see addRootShade() in
+    // nature.js, which darkens the base of vegetation where it meets the terrain.
     if (bloom > 0) composer.addPass(sanitizeBloom(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), bloom, bloomRadius, bloomThreshold)));
     composer.addPass(new OutputPass());
     // SMAA is the default antialiasing. It works on the tone-mapped image, so it goes

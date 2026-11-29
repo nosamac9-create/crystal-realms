@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softShadow } from '../engine/quality.js';
 import gsap from 'gsap';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { preloadHumans, buildHuman, PLAYER_AVATAR } from '../art/human.js';
@@ -90,7 +91,7 @@ export async function createHouse({ body, placed, equipped, level, engine }) {
   const pm = new THREE.PMREMGenerator(renderer); const envRT = pm.fromScene(new RoomEnvironment(), 0.04); scene.environment = envRT.texture; scene.environmentIntensity = 0.35; pm.dispose();
   const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 200);
   scene.add(new THREE.HemisphereLight('#ffe8d0', '#5a4030', 0.35));
-  const sun = new THREE.DirectionalLight('#ffe2b8', 3.2); sun.position.set(-9, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); sun.shadow.bias = -0.0005; scene.add(sun);
+  const sun = new THREE.DirectionalLight('#ffe2b8', 3.2); sun.position.set(-9, 7, 3); softShadow(sun, { radius: 3, normalBias: 0.03 }); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); scene.add(sun);
   const fire = new THREE.PointLight('#ff9a4a', 10, 9, 1.6); fire.position.set(3.4, 0.9, -3.0); scene.add(fire);
   const lampFill = new THREE.PointLight('#ffd8a8', 4, 12, 1.8); lampFill.position.set(0, 3.6, 1.5); scene.add(lampFill);
   // room shell

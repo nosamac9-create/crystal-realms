@@ -252,6 +252,60 @@ export function makeIce({ size = 40, y = 0, x = 0, z = 0, radius = 13 }) {
 /* Wind (shared uniform)                                                 */
 /* ------------------------------------------------------------------ */
 export const wind = { uTime: { value: 0 }, uStrength: { value: 1 } };
+// Subsurface-style backlight: when the sun is behind a leaf, light bleeds through it.
+// Cheap stand-in for transmission — a wrapped back-facing term added to direct diffuse,
+// which is what makes foliage read as thin and alive at golden hour rather than flat.
+// Contact shading at the base of a plant or prop: darkens the lowest `height` metres
+// of the model in object space, so vegetation reads as rooted in the ground instead of
+// resting on it. This replaces a screen-space AO pass — far cheaper, and it does not
+// depend on depth-buffer precision, which these 0.1-2400 cameras do not have.
+export function addRootShade(mat, { height = 0.6, amount = 0.38, color = '#2d3a22' } = {}) {
+  const prev = mat.onBeforeCompile;
+  const c = new THREE.Color(color);
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    sh.uniforms.uRootCol = { value: c };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vRootY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRootY = position.y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vRootY; uniform vec3 uRootCol;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float rootK = (1.0 - smoothstep(0.0, ${height.toFixed(3)}, max(vRootY, 0.0))) * ${amount.toFixed(3)};
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uRootCol * 2.0, rootK); }`);
+  };
+  const key = mat.customProgramCacheKey?.() || '';
+  mat.customProgramCacheKey = () => key + 'root' + height + amount + color;
+  return mat;
+}
+
+export function addTranslucency(mat, { amount = 0.9, color = '#9fd06a', power = 2.5 } = {}) {
+  const prev = mat.onBeforeCompile;
+  const c = new THREE.Color(color);
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    sh.uniforms.uSSS = { value: amount };
+    sh.uniforms.uSSSColor = { value: c };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uSSS; uniform vec3 uSSSColor;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        {
+          // directionalLights[].direction points from the surface toward the light, and
+          // vViewPosition points from the surface toward the camera, both in view space.
+          vec3 sssL = normalize(directionalLights[0].direction);
+          float sssBack = max(0.0, dot(normalize(vViewPosition), -sssL));
+          float sssWrap = max(0.0, dot(normal, sssL) * 0.5 + 0.5);
+          reflectedLight.directDiffuse += directionalLights[0].color * uSSSColor
+            * (pow(sssBack, ${power.toFixed(1)}) * sssWrap * uSSS) * diffuseColor.rgb;
+        }
+        #endif`);
+  };
+  const key = mat.customProgramCacheKey?.() || '';
+  mat.customProgramCacheKey = () => key + 'sss' + amount + power + color;
+  return mat;
+}
+
 export function addWind(mat, { amount = 0.06, stiff = 1.0, flutter = 0 } = {}) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
@@ -304,7 +358,7 @@ export function palmGeometry(seed, height = 8) {
 export function palmInstances(variants, items) {
   const grp = new THREE.Group();
   const bark = matCache.get('palmbark') || (() => { const mm = new THREE.MeshStandardMaterial({ map: tex('bark_willow.jpg'), normalMap: tex('bark_willow_n.jpg', { srgb: false }), color: '#f0e0c8', roughness: 0.9 }); matCache.set('palmbark', mm); return mm; })();
-  const leaf = matCache.get('palmleaf') || (() => { const mm = new THREE.MeshStandardMaterial({ map: tex('palm_frond.png', { repeat: false }), alphaTest: 0.45, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.65 }); addWind(mm, { amount: 0.004, stiff: 0.25, flutter: 0.04 }); matCache.set('palmleaf', mm); return mm; })();
+  const leaf = matCache.get('palmleaf') || (() => { const mm = new THREE.MeshStandardMaterial({ map: tex('palm_frond.png', { repeat: false }), alphaTest: 0.45, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.65 }); addTranslucency(mm, { amount: 0.7, color: '#b8d978' }); addWind(mm, { amount: 0.007, stiff: 0.25, flutter: 0.06 }); matCache.set('palmleaf', mm); return mm; })();
   const per = variants.map(() => []); items.forEach((it, i) => per[i % variants.length].push(it));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
   variants.forEach((v, k) => { const list = per[k]; if (!list.length) return; for (const [geo, mat] of [[v.branches, bark], [v.leaves, leaf]]) { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((it, i) => { m.compose(p.set(it.x, it.y, it.z), q.setFromEuler(e.set(0, it.ry || 0, 0)), s.setScalar(it.s || 1)); im.setMatrixAt(i, m); }); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im); } });
@@ -338,6 +392,8 @@ export async function makeGrass(points, { tint = ['#7aa04a', '#5f8a3a'], size = 
   const src = await grassAsset();
   if (!src.userData.upNormals) { const nn = src.geometry.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); src.userData.upNormals = true; }
   const mat = new THREE.MeshStandardMaterial({ map: (() => { const t = tex('grass_blade.png', { repeat: false }); t.flipY = false; t.needsUpdate = true; return t; })(), alphaTest: 0.5, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
+  addTranslucency(mat, { amount: 1.1, color: '#a8d86a' });
+  addRootShade(mat, { height: 0.28, amount: 0.42 });
   addWind(mat, { amount: 0.35, stiff: 1 });
   const im = new THREE.InstancedMesh(src.geometry, mat, points.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
@@ -360,6 +416,8 @@ export function makeFlowers(points, { glow = 0 } = {}) {
     quads.push(mergeGeometries([a, b]));
   }
   const mat = new THREE.MeshStandardMaterial({ map: tex('flowers.png', { repeat: false }), alphaTest: 0.5, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.7 });
+  addTranslucency(mat, { amount: 0.9, color: '#ffd9a0', power: 2.0 });
+  addRootShade(mat, { height: 0.22, amount: 0.34 });
   if (glow) { mat.emissive = new THREE.Color('#ffffff'); mat.emissiveMap = mat.map; mat.emissiveIntensity = glow; }
   addWind(mat, { amount: 0.6, stiff: 1 });
   const grp = new THREE.Group();

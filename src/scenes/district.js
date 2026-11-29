@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { makeParticles } from '../engine/particles.js';
+import { lightShafts } from '../engine/atmosphere.js';
 import { createPhysics } from '../engine/physics.js';
 import { rng, makeNoise2D } from '../engine/noise.js';
 import { BIOMES, REAL, terrainFns, splatFn } from './biomes.js';
@@ -11,7 +12,7 @@ import { makeVillager, makeTutorGuide, makeHintGuide, makeMonster, villagerIds }
 import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, kitHouse, scatter, THEMES } from '../engine/kit.js';
-import { GFX } from '../engine/quality.js';
+import { GFX, softShadow } from '../engine/quality.js';
 
 /* A walkable district: one chapter of a course, dressed in its country's landscape. */
 export async function createDistrict({ engine, input, biome, chapter, crystals, quests, profile, bossOpen, labelsEl, hooks }) {
@@ -31,11 +32,10 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   const hemi = new THREE.HemisphereLight(X.hemi[0], X.hemi[1], X.hemi[2]); scene.add(hemi);
   const sun = new THREE.DirectionalLight(X.sun[0], X.sun[1]);
   const sd = sky.userData.sunDir.clone(); if (sd.y < 0.12) sd.y = 0.12; sd.normalize();
-  sun.castShadow = true; sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap);
-  // Shadow settings reverted to the pre-Stage-1 values while the black-region bug on
-  // macOS is unresolved; revisit the tighter frustum in the lighting pass.
-  const sc = sun.shadow.camera; sc.left = sc.bottom = -30; sc.right = sc.top = 30; sc.near = 1; sc.far = 200;
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 3;
+  softShadow(sun, { radius: low ? 2 : 3.5, samples: low ? 4 : 8, normalBias: 0.05 });
+  // The sun follows the player, so the frustum only has to cover what is on screen.
+  const ext = low ? 30 : 24;
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = 1; sc.far = 200;
   scene.add(sun, sun.target);
 
   // terrain
@@ -218,6 +218,17 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   scene.add(parts);
   const flies = biome === 'forest' || biome === 'blossom' ? makeParticles({ kind: 'fireflies', color: '#fff2a0', count: 140, box: [60, 10, 60], size: 0.3 }) : null;
   if (flies) scene.add(flies);
+  // pollen catching the low sun, and mist pooling low over the ground
+  const pollen = makeParticles({ kind: 'pollen', color: '#ffe9b8', color2: '#fff6dc', count: low ? 70 : 170, box: [60, 14, 60], size: 0.17, seed: 21 });
+  scene.add(pollen);
+  const mistCfg = X.mist || { color: '#c0d0c4', opacity: 0.28, height: 1.6 };
+  const mist = makeParticles({ kind: 'mist', color: mistCfg.color, count: low ? 40 : 90, box: [110, 5, 110], size: 5.2, seed: 33 });
+  mist.material.uniforms.size.value *= 1.0; mist.material.opacity = 1;
+  scene.add(mist);
+  // light shafts, leaning along the sun
+  const shaftCfg = X.shafts || { color: '#ffd9a0', count: 6, opacity: 0.09 };
+  const shafts = lightShafts({ sunDir: sd, color: shaftCfg.color, count: low ? 2 : Math.max(4, shaftCfg.count - 2), opacity: shaftCfg.opacity * 1.2, radius: 18, height: 20, seed: 5 + chapter.index });
+  scene.add(shafts);
 
   /* ---------- characters ---------- */
   await humansP;
@@ -316,7 +327,10 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       // ambient life
       sky.userData.tick(t); wind.uTime.value = t;
       parts.userData.tick(t, player.position); flies?.userData.tick(t, player.position);
-      scene.traverse((o) => { if (o.userData.tick && o !== sky && o !== clouds && o !== parts && o !== flies && o.userData.kind !== 'anim') o.userData.tick(t, dt); });
+      pollen.userData.tick(t, player.position);
+      mist.userData.tick(t, tmp.set(player.position.x, H(player.position.x, player.position.z) + (mistCfg.height || 1.6), player.position.z));
+      shafts.userData.tick(t, camera, player.position);
+      scene.traverse((o) => { if (o.userData.tick && o !== sky && o !== clouds && o !== parts && o !== flies && o !== pollen && o !== mist && o !== shafts && o.userData.kind !== 'anim') o.userData.tick(t, dt); });
       hint.position.lerp(tmp.copy(player.position).add(new THREE.Vector3(Math.cos(t * 0.8) * 1.1, 2.2 + Math.sin(t * 2) * 0.12, Math.sin(t * 0.8) * 1.1)), Math.min(1, dt * 3));
       villagers.forEach(({ v }) => v.userData.anim.update(dt, { speed: 0, talking: false }));
       ambient.forEach((a) => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softShadow } from '../engine/quality.js';
 import gsap from 'gsap';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { preloadHumans, buildHuman, PLAYER_AVATAR, MATE_AVATAR } from '../art/human.js';
@@ -28,7 +29,7 @@ export async function createEscapeRoom({ body, mate, mode, engine }) {
   const pm = new THREE.PMREMGenerator(renderer); const envRT = pm.fromScene(new RoomEnvironment(), 0.04); scene.environment = envRT.texture; scene.environmentIntensity = 0.18; pm.dispose();
   const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 200);
   scene.add(new THREE.HemisphereLight('#ffe2c0', '#2a2018', 0.35));
-  const key = new THREE.DirectionalLight('#ffd8a8', 0.8); key.position.set(4, 10, 6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -10, right: 10, top: 25, bottom: -25 }); scene.add(key);
+  const key = new THREE.DirectionalLight('#ffd8a8', 0.8); key.position.set(4, 10, 6); softShadow(key, { radius: 3, normalBias: 0.03 }); Object.assign(key.shadow.camera, { left: -10, right: 10, top: 25, bottom: -25 }); scene.add(key);
   const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.4, 42), MAT.stone('#8a8074')); floor.position.set(0, -0.2, -12); floor.receiveShadow = true; scene.add(floor);
   for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7, 42), MAT.brick('#b8a898')); w.position.set(sx * 6.2, 3.5, -12); w.receiveShadow = true; scene.add(w); }
   const ceil = new THREE.Mesh(new THREE.BoxGeometry(13, 0.4, 42), MAT.stone('#6a6258')); ceil.position.set(0, 7, -12); scene.add(ceil);

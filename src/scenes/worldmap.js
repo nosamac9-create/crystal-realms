@@ -8,7 +8,7 @@ import { realKeep, realMesa, MAT } from '../art/buildings.js';
 import { loadKits, kitHouse, scatter, THEMES } from '../engine/kit.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
-import { GFX } from '../engine/quality.js';
+import { GFX, softShadow } from '../engine/quality.js';
 
 /* The College of Computer Science and Engineering as a world map: six floating countries above a sea of clouds. */
 export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine }) {
@@ -23,7 +23,7 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
   scene.add(new THREE.HemisphereLight('#d8e4f4', '#9aa4b0', 0.4));
   const sd = sky.userData.sunDir.clone(); sd.y = Math.max(0.35, sd.y); sd.normalize();
   const sun = new THREE.DirectionalLight('#ffe6c4', 3.2); sun.position.copy(sd).multiplyScalar(160); sun.castShadow = true;
-  sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap); Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 400 }); sun.shadow.bias = -0.0006; scene.add(sun);
+  softShadow(sun, { radius: 2, normalBias: 0.12 }); Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 400 }); scene.add(sun);
 
   // sea of clouds: soft billboards lit warm on top
   const cloudT = tex('cloud.png', { repeat: false });
@@ -93,7 +93,10 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('click', onClick); canvas.addEventListener('pointermove', onMove);
   const tmp = new THREE.Vector3();
   const stage = {
-    scene, camera, pick, exposure: 1.0, grade: { sat: 1.12, contrast: 1.06, vignette: 0.36 },
+    scene, camera, pick, exposure: 0.98,
+    // The map is a bright haze already; the global lifted-shadow grade washes it out,
+    // so it keeps its own near-zero lift and a little more contrast.
+    grade: { sat: 1.16, contrast: 1.13, vignette: 0.4, lift: [0.0, 0.002, 0.008], gain: [1.03, 1.0, 0.98] },
     focus(id) {
       const g = islands.find((x) => x.userData.id === id); focus = g; intro.kill();
       const dir = g.position.clone().setY(0).normalize();

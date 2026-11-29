@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fetchGlb } from './gltfjson.js';
-import { addWind } from './nature.js';
+import { addWind, addTranslucency, addRootShade } from './nature.js';
 import { GFX } from './quality.js';
 
 /* ==================================================================
@@ -91,6 +91,7 @@ export const THEMES = {
   college: { roof: 'slate', plaster: 'cream', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 0.8, trees: ['CommonTree_1', 'CommonTree_3', 'TwistedTree_2'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_C.png' }, under: ['Bush_Common_Flowers', 'Fern_1'] },
 };
 
+const WHITE = new THREE.Color(1, 1, 1);
 const matCache = new Map();
 function villageMat(name, th) {
   const k = name + JSON.stringify([th.roof, th.plaster, th.snow, th.glow]); if (matCache.has(k)) return matCache.get(k);
@@ -104,7 +105,7 @@ function villageMat(name, th) {
     case 'MI_RedBrick': m = new THREE.MeshStandardMaterial({ map: tex('T_RedBrick_BaseColor.jpg'), normalMap: tex('T_Brick_Normal.jpg', false), roughness: 0.9 }); break;
     case 'MI_UnevenBrick': m = new THREE.MeshStandardMaterial({ map: tex('T_UnevenBrick_BaseColor.jpg'), normalMap: tex('T_UnevenBrick_Normal.jpg', false), roughness: 0.92 }); if (th.snow) addSnow(m, 0.4); break;
     case 'MI_MetalOrnaments': m = new THREE.MeshStandardMaterial({ map: tex('T_MetalOrnaments_BaseColor.jpg'), metalness: 0.7, roughness: 0.45 }); break;
-    case 'MI_Vine': m = new THREE.MeshStandardMaterial({ map: tex('T_VineLeaf.png'), alphaTest: 0.5, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, color: '#5a8a3a', roughness: 0.8 }); addWind(m, { amount: 0.002, flutter: 0.02 }); break;
+    case 'MI_Vine': m = new THREE.MeshStandardMaterial({ map: tex('T_VineLeaf.png'), alphaTest: 0.5, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, color: '#5a8a3a', roughness: 0.8 }); addTranslucency(m, { amount: 0.8 }); addWind(m, { amount: 0.003, flutter: 0.035 }); break;
     case 'MI_WindowGlass': m = new THREE.MeshStandardMaterial({ color: '#3a2a1e', emissive: '#ffb25a', emissiveIntensity: th.glow, roughness: 0.25, metalness: 0.1 }); break;
     default: m = new THREE.MeshStandardMaterial({ color: '#999', roughness: 0.9 });
   }
@@ -117,7 +118,9 @@ function natureMat(name, th, o = {}) {
   if (/^Leaves|^Flowers|^Grass/.test(name)) {
     const file = leafFile || { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_C.png', Leaves_Pine: 'Leaf_Pine_C.png', Leaves: 'Leaves.png', Flowers: 'Flowers.png', Grass: 'Grass.png' }[name];
     m = new THREE.MeshStandardMaterial({ map: tex(file), alphaTest: 0.45, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.88, color: tint, envMapIntensity: 0.45 });
-    addWind(m, { amount: /Grass|Flowers/.test(name) ? 0.05 : 0.0012, stiff: 1, flutter: /Leaves_/.test(name) ? 0.04 : 0 });
+    addTranslucency(m, { amount: /Grass|Flowers/.test(name) ? 1.0 : 0.85, color: th.sssColor || '#a9d472' });
+    addRootShade(m, /Grass|Flowers|Clover/.test(name) ? { height: 0.3, amount: 0.4 } : { height: 0.8, amount: 0.34 });
+    addWind(m, { amount: /Grass|Flowers/.test(name) ? 0.075 : 0.0020, stiff: 1, flutter: /Leaves_/.test(name) ? 0.065 : 0 });
     if (th.snow && /Pine|NormalTree/.test(name)) addSnow(m, 0.55);
   } else if (/^Bark/.test(name)) {
     m = new THREE.MeshStandardMaterial({ map: tex(name + '.jpg'), normalMap: tex(name + '_Normal.jpg', false), roughness: 0.9, color: tint }); addWind(m, { amount: 0.0007, stiff: 1 });
@@ -182,6 +185,19 @@ export function scatter(name, items, theme = 'forest', { tint, shadow = true, gl
     const mat = /^MI_/.test(part.mat) ? villageMat(part.mat, th) : natureMat(part.mat, th, { tint, glow });
     const im = new THREE.InstancedMesh(part.geo, mat, items.length);
     items.forEach((it, i) => { m4.compose(p.set(it.x, it.y, it.z), q.setFromEuler(e.set(it.rx || 0, it.ry || 0, 0)), s.setScalar(it.s || 1)); im.setMatrixAt(i, m4); });
+    // Per-instance colour jitter so a stand of trees is not one flat green. three
+    // multiplies diffuse by instanceColor automatically once the attribute exists.
+    if (/Leaves|Grass|Flowers|Plant|Fern|Bush|Clover/.test(part.mat) || /Leaves|Bush|Fern|Plant|Grass|Clover/.test(name)) {
+      const col = new Float32Array(items.length * 3), c = new THREE.Color();
+      for (let i = 0; i < items.length; i++) {
+        const h = Math.sin((items[i].x * 12.9898 + items[i].z * 78.233 + i) * 0.5) * 0.5 + 0.5;  // stable per position
+        c.setHSL(0.33 + (h - 0.5) * 0.045, 0.5 + (h - 0.5) * 0.25, 0.5 + (h - 0.5) * 0.17);
+        // keep it a tint, not a recolour: pull most of the way back toward white
+        c.lerp(WHITE, 0.62);
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      im.instanceColor = new THREE.InstancedBufferAttribute(col, 3);
+    }
     im.castShadow = shadow && !/Grass|Flowers/.test(part.mat); im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
   }
   return grp;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { makeParticles } from '../engine/particles.js';
+import { lightShafts } from '../engine/atmosphere.js';
 import { makeNoise2D, fbm, smooth, rng } from '../engine/noise.js';
 import { REAL } from './biomes.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
@@ -10,7 +11,7 @@ import { makeTutorGuide, makeHintGuide } from '../art/npc.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, scatter } from '../engine/kit.js';
-import { GFX } from '../engine/quality.js';
+import { GFX, softShadow } from '../engine/quality.js';
 
 /* A sunlit forest glade behind the start screen and the character setup:
    the explorer stands on an old stone dais at the edge of the college woods. */
@@ -24,8 +25,8 @@ export async function createStudio({ mode = 'title', body = 'm', engine } = {}) 
   const sky = makeSkyRig(renderer, scene, { ...X.sky, elevation: 14, azimuth: 300, clouds: 0.35 });
   scene.add(new THREE.HemisphereLight('#d8e4f0', '#4a5a2a', 0.35));
   const sun = new THREE.DirectionalLight('#ffe0b0', 3.4); const sd = sky.userData.sunDir.clone(); sd.y = Math.max(sd.y, 0.25); sd.normalize();
-  sun.position.copy(sd).multiplyScalar(40); sun.castShadow = true; sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap);
-  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun);
+  sun.position.copy(sd).multiplyScalar(40); softShadow(sun, { radius: 3.5 });
+  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 }); scene.add(sun);
 
   // glade ground
   const n = makeNoise2D(41), n2 = makeNoise2D(9);
@@ -59,6 +60,9 @@ export async function createStudio({ mode = 'title', body = 'm', engine } = {}) 
   const crystal = makeCrystal(82, { scale: 1.25 }); crystal.position.set(-3.6, H(-3.6, -2.4), -2.4); scene.add(crystal);
   const parts = makeParticles({ kind: 'leaves', color: '#c88a3a', color2: '#a8582a', count: 160, box: [40, 18, 40], size: 0.35 }); scene.add(parts);
   const motes = makeParticles({ kind: 'fireflies', color: '#fff2c0', count: 90, box: [30, 8, 30], size: 0.22 }); scene.add(motes);
+  const pollen = makeParticles({ kind: 'pollen', color: '#ffe9b8', color2: '#fff6dc', count: 150, box: [26, 10, 26], size: 0.15, seed: 21 }); scene.add(pollen);
+  const mist = makeParticles({ kind: 'mist', color: '#bcd0bf', count: 55, box: [60, 4, 60], size: 4.0, seed: 33 }); scene.add(mist);
+  const shafts = lightShafts({ sunDir: sd, color: '#ffd9a0', count: 5, opacity: 0.14, radius: 13, height: 17, seed: 4 }); scene.add(shafts);
 
   let hero = buildHuman({ avatar: PLAYER_AVATAR[body] || PLAYER_AVATAR.m }); hero.position.y = 0.31; scene.add(hero);
   const tutor = makeTutorGuide(); tutor.position.set(3.2, H(3.2, -2.6), -2.6); tutor.rotation.y = -0.5; scene.add(tutor);
@@ -79,6 +83,8 @@ export async function createStudio({ mode = 'title', body = 'm', engine } = {}) 
     update(dt, t) {
       sky.userData.tick(t); wind.uTime.value = t;
       parts.userData.tick(t, new THREE.Vector3(0, 5, 0)); motes.userData.tick(t, new THREE.Vector3(0, 1.5, 0));
+      pollen.userData.tick(t, new THREE.Vector3(0, 2.2, 0)); mist.userData.tick(t, new THREE.Vector3(0, 0.8, 0));
+      shafts.userData.tick(t, camera, new THREE.Vector3(0, 0, 0));
       spin += drag; drag *= 0.85;
       if (mode === 'title') spin = Math.sin(t * 0.25) * 0.35 + 0.1;
       hero.rotation.y = spin;
