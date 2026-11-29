@@ -21,6 +21,26 @@ export const Grade = {
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a); }`,
 };
 
+// Drop non-finite texels at the entrance to the bloom pyramid.
+//
+// Bloom is an amplifier for NaN: UnrealBloomPass blurs its input across five mip levels
+// and blends the result back over the whole scene, so a single NaN pixel contaminates
+// everything its blur reaches, and OutputPass then tone-maps NaN to black. That is how
+// ~700 bad terrain pixels (0.02% of the frame, invisible without post-processing) turned
+// into a mostly-black screen. The terrain shader that produced them is fixed, but this
+// keeps any future stray NaN a local speck instead of a black screen.
+function sanitizeBloom(pass) {
+  const sh = pass.materialHighPassFilter;
+  const marker = 'float v = luminance( texel.xyz );';
+  if (sh.fragmentShader.includes(marker)) {
+    sh.fragmentShader = sh.fragmentShader.replace(marker, 'if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 );\n\t\t\t' + marker);
+    sh.needsUpdate = true;
+  } else {
+    console.warn('[gfx] bloom high-pass shader changed shape; NaN guard not applied');
+  }
+  return pass;
+}
+
 // One renderer for the whole game. Scenes ("stages") plug in a scene, camera and update().
 export class Engine {
   constructor(canvas) {
@@ -43,28 +63,21 @@ export class Engine {
     const gl = this.renderer.getContext();
     const maxSamples = gl.getParameter(gl.MAX_SAMPLES) || 0;
     GFX.tier = this.quality;
-    // Antialiasing strategy. A multisampled composer target gives the best edges in
-    // theory, but on at least one macOS/Metal machine it renders large tile-aligned
-    // black regions over most of the frame — a driver-level failure to resolve the
-    // multisampled half-float target, not something we can work around in content.
-    // So the default is a post-process SMAA pass: the composer target is then exactly
-    // the plain one the pre-Stage-1 build used, which rendered correctly.
-    // ?aa=msaa re-enables the multisampled path for testing on other machines.
+    // Multisampled composer target for geometry edges; ?aa=smaa forces the post-process
+    // SMAA path instead, which is also the automatic fallback when the GPU reports no
+    // multisampled render targets.
     const aa = new URLSearchParams(location.search).get('aa');
-    GFX.samples = aa === 'msaa' ? Math.min(high ? 4 : 2, maxSamples) : 0;
+    GFX.samples = aa === 'smaa' ? 0 : Math.min(high ? 4 : 2, maxSamples);
     GFX.msaa = GFX.samples > 1;   // gates alphaToCoverage, which REQUIRES real MSAA
     GFX.aniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
-    // Shadow map size is back to the pre-Stage-1 value. Raising it to 4096 (and halving
-    // the depth bias to match the finer texels) coincided with large black regions whose
-    // outline matched the shadow camera's footprint — i.e. everything inside the frustum
-    // coming back fully shadowed. ?shadow=4096 re-tries the larger map.
-    const sm = parseInt(new URLSearchParams(location.search).get('shadow'), 10);
-    GFX.shadowMap = Number.isFinite(sm) ? sm : (high ? 2048 : 1024);
+    GFX.shadowMap = high ? 4096 : 1024;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCFSoftShadowMap was removed in three r187 — setting it only logs a warning and
+    // silently falls back to this anyway.
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.clock = new THREE.Clock();
     this.stage = null;
     this.paused = false;
@@ -99,16 +112,13 @@ export class Engine {
     if (this.stage && this.stage !== stage) this.stage.dispose?.();
     this.stage = stage;
     const { scene, camera } = stage;
-    // Default path (GFX.samples === 0): let EffectComposer build its own plain target,
-    // byte-for-byte the configuration the pre-Stage-1 build used and rendered correctly.
-    // Antialiasing is done by the SMAA pass below instead.
-    //
-    // ?aa=msaa takes the multisampled path. If you use it, note that BOTH ping-pong
-    // targets must carry the same sample count: EffectComposer draws the scene into
-    // `readBuffer`, and render() never resets readBuffer/writeBuffer between frames, so
-    // with an odd number of swapping passes (we have three — bloom, output, grade) the
-    // two buffers trade places every frame. clone() copies `samples`, so passing one
-    // target with samples is enough; the guard below catches it if that ever changes.
+    // BOTH ping-pong targets must carry the same sample count: EffectComposer draws the
+    // scene into `readBuffer`, and render() never resets readBuffer/writeBuffer between
+    // frames, so with an odd number of swapping passes the two buffers trade places every
+    // frame. clone() copies `samples`, so passing one target with samples is enough; the
+    // guard below catches it if that ever changes. When samples is 0 (?aa=smaa, or a GPU
+    // with no multisampled targets) EffectComposer allocates its own plain target and the
+    // SMAA pass below does the antialiasing instead.
     let rt;
     if (GFX.samples > 0) {
       const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -118,7 +128,7 @@ export class Engine {
     if (GFX.msaa && (composer.renderTarget1.samples < 2 || composer.renderTarget2.samples < 2))
       console.warn('[gfx] composer targets disagree on MSAA samples — alpha-tested foliage will render black', composer.renderTarget1.samples, composer.renderTarget2.samples);
     composer.addPass(new RenderPass(scene, camera));
-    if (bloom > 0) composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), bloom, bloomRadius, bloomThreshold));
+    if (bloom > 0) composer.addPass(sanitizeBloom(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), bloom, bloomRadius, bloomThreshold)));
     composer.addPass(new OutputPass());
     // SMAA is the default antialiasing. It works on the tone-mapped image, so it goes
     // after OutputPass. Skipped when real MSAA is active.

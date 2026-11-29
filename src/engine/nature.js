@@ -75,15 +75,20 @@ export function terrainMaterial(layers, { macro = 0.18, aerial = null, fogDensit
         varying vec4 vSplat; varying vec3 vWPos; varying vec3 vWN;
         ${NOISE}
         vec4 W; float macroV;
+        // normalize() of a zero-length vector is NaN, and a handful of NaN pixels is enough
+        // to destroy the whole frame: UnrealBloomPass blurs them across five mip levels and
+        // blends the result back over the scene, so ~700 bad pixels turn into a black screen.
+        // Every normalize below that can see a degenerate input goes through this.
+        vec3 sNorm(vec3 v, vec3 fb){ float l = dot(v, v); return l > 1e-10 ? v * inversesqrt(l) : fb; }
         vec3 antiTile(sampler2D t, vec2 p){ vec3 a = texture2D(t, p).rgb; vec3 b = texture2D(t, p*0.31 + vec2(0.37,0.71)).rgb; return mix(a, b, smoothstep(0.3,0.7,macroV)*0.55); }
-        vec3 triTex(sampler2D t, vec3 p, vec3 n, float s){ vec3 bw = pow(abs(n), vec3(4.)); bw /= dot(bw, vec3(1.));
+        vec3 triTex(sampler2D t, vec3 p, vec3 n, float s){ vec3 bw = pow(abs(n), vec3(4.)); bw /= max(dot(bw, vec3(1.)), 1e-5);
           return texture2D(t, p.zy*s).rgb*bw.x + texture2D(t, p.xz*s).rgb*bw.y + texture2D(t, p.xy*s).rgb*bw.z; }
       `)
       .replace('#include <map_fragment>', `
         macroV = n_fbm(vWPos.xz*0.035);
         vec2 P = vWPos.xz;
         vec3 cA = antiTile(tA, P*sc.x)*tintA, cB = antiTile(tB, P*sc.y)*tintB, cC = antiTile(tC, P*sc.z)*tintC;
-        vec3 wn = normalize(vWN);
+        vec3 wn = sNorm(vWN, vec3(0.,1.,0.));
         vec3 cD = triTex(tD, vWPos, wn, sc.w)*tintD;
         vec4 s = clamp(vSplat, 0., 1.);
         float bn = n_noise(P*0.9)*0.35 + n_noise(P*3.7)*0.15;
@@ -111,17 +116,22 @@ export function terrainMaterial(layers, { macro = 0.18, aerial = null, fogDensit
         #endif`)
       .replace('#include <normal_fragment_maps>', `
         {
-          vec3 wnn = normalize(vWN);
+          vec3 wnn = sNorm(vWN, vec3(0.,1.,0.));
           vec3 tn = (texture2D(nA, P*sc.x).xyz*2.-1.)*vec3(nStr.x,nStr.x,1.);
           tn = mix(tn, (texture2D(nB, P*sc.y).xyz*2.-1.)*vec3(nStr.y,nStr.y,1.), W.y);
           tn = mix(tn, (texture2D(nC, P*sc.z).xyz*2.-1.)*vec3(nStr.z,nStr.z,1.), W.z);
-          vec3 bw = pow(abs(wnn), vec3(4.)); bw /= dot(bw, vec3(1.));
+          vec3 bw = pow(abs(wnn), vec3(4.)); bw /= max(dot(bw, vec3(1.)), 1e-5);
           vec3 tD1 = texture2D(nD, vWPos.zy*sc.w).xyz*2.-1., tD2 = texture2D(nD, vWPos.xz*sc.w).xyz*2.-1., tD3 = texture2D(nD, vWPos.xy*sc.w).xyz*2.-1.;
-          vec3 cliffN = normalize(vec3(0., tD1.y, tD1.x)*bw.x + vec3(tD2.x, 0., tD2.y)*bw.y + vec3(tD3.x, tD3.y, 0.)*bw.z)*nStr.w;
-          vec3 T = normalize(vec3(1.,0.,0.) - wnn*wnn.x); vec3 Bt = normalize(cross(wnn, T));
-          vec3 pn = normalize(T*tn.x - Bt*tn.y + wnn*max(tn.z,0.2));
-          pn = normalize(mix(pn, normalize(wnn + cliffN*0.6), W.w));
-          normal = normalize((viewMatrix * vec4(pn, 0.)).xyz);
+          // On flat ground bw is (0,1,0), so this collapses to vec3(tD2.x, 0, tD2.y) — the
+          // cliff normal map's tangent slope alone. The painterly maps have large perfectly
+          // flat plate interiors, so that vector can be (near) zero.
+          vec3 cliffN = sNorm(vec3(0., tD1.y, tD1.x)*bw.x + vec3(tD2.x, 0., tD2.y)*bw.y + vec3(tD3.x, tD3.y, 0.)*bw.z, vec3(0.))*nStr.w;
+          // Degenerate when the surface normal points along +-X.
+          vec3 T = sNorm(vec3(1.,0.,0.) - wnn*wnn.x, vec3(0.,0.,1.));
+          vec3 Bt = sNorm(cross(wnn, T), vec3(0.,0.,1.));
+          vec3 pn = sNorm(T*tn.x - Bt*tn.y + wnn*max(tn.z,0.2), wnn);
+          pn = sNorm(mix(pn, sNorm(wnn + cliffN*0.6, wnn), W.w), wnn);
+          normal = sNorm((viewMatrix * vec4(pn, 0.)).xyz, vec3(0.,0.,1.));
         }
       `);
   };
@@ -436,7 +446,7 @@ export function triMaterial({ map, normal, scale = 2, tint = '#ffffff', rough = 
         uniform sampler2D triMap; uniform sampler2D triNor; uniform float triS; uniform float triN;
         varying vec3 vTP; varying vec3 vTN; varying vec3 vVX; varying vec3 vVY; varying vec3 vVZ;`)
       .replace('#include <map_fragment>', `
-        vec3 tn0 = normalize(vTN); vec3 tbw = pow(abs(tn0), vec3(5.)); tbw /= dot(tbw, vec3(1.));
+        vec3 tn0 = normalize(vTN); vec3 tbw = pow(abs(tn0), vec3(5.)); tbw /= max(dot(tbw, vec3(1.)), 1e-5);
         vec2 uvX = vTP.zy*triS, uvY = vTP.xz*triS, uvZ = vTP.xy*triS;
         vec3 tcol = texture2D(triMap, uvX).rgb*tbw.x + texture2D(triMap, uvY).rgb*tbw.y + texture2D(triMap, uvZ).rgb*tbw.z;
         diffuseColor.rgb *= tcol;`)
