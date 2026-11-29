@@ -70,18 +70,75 @@ export const TUTOR_AVATAR = 'tutor';
 export const VILLAGER_POOL = [];
 
 /* ------------------------------------------------------------------ */
-/* Materials                                                            */
+/* Materials and character shading                                      */
+/* ------------------------------------------------------------------ */
+// Soft wrap lighting + a warm subsurface tint for skin. Lambert falls to black
+// right at the terminator, which makes faces look like plastic; wrapping the
+// falloff past 90 degrees and tinting what it adds is the cheap stand-in for
+// light scattering under skin. Only the difference against plain lambert is
+// added, so lit areas are untouched and nothing is double-counted.
+function addSkinShading(mat, { wrap = 0.45, tint = '#d98a6a', amount = 0.55 } = {}) {
+  const prev = mat.onBeforeCompile;
+  const c = new THREE.Color(tint);
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    sh.uniforms.uSkinTint = { value: c };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSkinTint;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        {
+          vec3 skL = normalize(directionalLights[0].direction);
+          float ndl = dot(normal, skL);
+          float wrapped = max(0.0, (ndl + ${wrap.toFixed(3)}) / ${(1 + wrap).toFixed(3)});
+          float extra = max(0.0, wrapped - max(0.0, ndl)) * ${amount.toFixed(3)};
+          reflectedLight.directDiffuse += directionalLights[0].color * uSkinTint * extra * diffuseColor.rgb;
+        }
+        #endif`);
+  };
+  const key = mat.customProgramCacheKey?.() || '';
+  mat.customProgramCacheKey = () => key + 'skin' + wrap + amount + tint;
+  return mat;
+}
+
+// Soft rim light so characters separate from the background. Mostly driven by the
+// key light, so it reads as the sun catching an edge rather than as a permanent
+// outline, with a small constant term to keep silhouettes legible in shadow.
+function addRimLight(mat, { amount = 0.5, power = 2.6, color = '#ffd9a8', ambient = 0.18 } = {}) {
+  const prev = mat.onBeforeCompile;
+  const c = new THREE.Color(color);
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    sh.uniforms.uRimCol = { value: c };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimCol;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        {
+          float rim = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
+          rim = pow(rim, ${power.toFixed(2)});
+          float key = ${ambient.toFixed(3)};
+          #if NUM_DIR_LIGHTS > 0
+            key += (1.0 - ${ambient.toFixed(3)}) * max(0.0, dot(normal, normalize(directionalLights[0].direction)) * 0.5 + 0.5);
+          #endif
+          reflectedLight.indirectDiffuse += uRimCol * (rim * key * ${amount.toFixed(3)});
+        }`);
+  };
+  const key = mat.customProgramCacheKey?.() || '';
+  mat.customProgramCacheKey = () => key + 'rim' + amount + power + color + ambient;
+  return mat;
+}
+
 /* ------------------------------------------------------------------ */
 const matCache = new Map();
 async function material(srcName, d) {
   const sex = d.sex;
   let key, make;
-  if (/Ranger/.test(srcName)) { const p = d.pal.Ranger || 'ranger_wayfarer'; key = 'R' + p; make = async () => new THREE.MeshStandardMaterial({ map: await tex(p + '.jpg'), normalMap: await tex('T_Ranger_Normal.jpg', false), roughnessMap: await tex('T_Ranger_ORM.jpg', false), metalnessMap: await tex('T_Ranger_ORM.jpg', false), aoMap: null, roughness: 1, metalness: 1 }); }
-  else if (/Peasant/.test(srcName)) { const p = d.pal.Peasant || 'peasant_base'; key = 'P' + p; make = async () => new THREE.MeshStandardMaterial({ map: await tex(p + '.jpg'), normalMap: await tex('T_Peasant_Normal.jpg', false), roughnessMap: await tex('T_Peasant_ORM.jpg', false), metalnessMap: await tex('T_Peasant_ORM.jpg', false), roughness: 1, metalness: 1 }); }
-  else if (/Regular/.test(srcName)) { key = 'S' + sex + d.skin; make = async () => new THREE.MeshStandardMaterial({ map: await tex(`skin_${sex}_${d.skin}.jpg`), normalMap: await tex(sex === 'f' ? 'T_Regular_Female_Normal.jpg' : 'T_Regular_Male_Normal.jpg', false), roughness: 0.62 }); }
-  else if (/Superhero/i.test(srcName)) { key = 'H' + sex + d.skin; make = async () => new THREE.MeshStandardMaterial({ map: await tex(`head_${sex}_${d.skin}.jpg`), normalMap: await tex(sex === 'f' ? 'T_Superhero_Female_Normal.jpg' : 'T_Superhero_Male_Normal.jpg', false), roughness: 0.55 }); }
+  if (/Ranger/.test(srcName)) { const p = d.pal.Ranger || 'ranger_wayfarer'; key = 'R' + p; make = async () => Promise.resolve(new THREE.MeshStandardMaterial({ map: await tex(p + '.jpg'), normalMap: await tex('T_Ranger_Normal.jpg', false), roughnessMap: await tex('T_Ranger_ORM.jpg', false), metalnessMap: await tex('T_Ranger_ORM.jpg', false), aoMap: null, roughness: 1, metalness: 1 })).then((m) => addRimLight(m, { amount: 0.42 })); }
+  else if (/Peasant/.test(srcName)) { const p = d.pal.Peasant || 'peasant_base'; key = 'P' + p; make = async () => Promise.resolve(new THREE.MeshStandardMaterial({ map: await tex(p + '.jpg'), normalMap: await tex('T_Peasant_Normal.jpg', false), roughnessMap: await tex('T_Peasant_ORM.jpg', false), metalnessMap: await tex('T_Peasant_ORM.jpg', false), roughness: 1, metalness: 1 })).then((m) => addRimLight(m, { amount: 0.42 })); }
+  else if (/Regular/.test(srcName)) { key = 'S' + sex + d.skin; make = async () => addRimLight(addSkinShading(new THREE.MeshStandardMaterial({ map: await tex(`skin_${sex}_${d.skin}.jpg`), normalMap: await tex(sex === 'f' ? 'T_Regular_Female_Normal.jpg' : 'T_Regular_Male_Normal.jpg', false), roughness: 0.62 })), { amount: 0.45 }); }
+  else if (/Superhero/i.test(srcName)) { key = 'H' + sex + d.skin; make = async () => addRimLight(addSkinShading(new THREE.MeshStandardMaterial({ map: await tex(`head_${sex}_${d.skin}.jpg`), normalMap: await tex(sex === 'f' ? 'T_Superhero_Female_Normal.jpg' : 'T_Superhero_Male_Normal.jpg', false), roughness: 0.55 }), { amount: 0.62 }), { amount: 0.5 }); }
   else if (/Eye/.test(srcName)) { key = 'E'; make = async () => new THREE.MeshPhysicalMaterial({ map: await tex('T_Eye_Brown.jpg'), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }); }
-  else if (/Hair/.test(srcName)) { const n = /Hair_2/.test(srcName) ? 2 : 1; key = 'Hair' + n + d.hairColor; make = async () => new THREE.MeshStandardMaterial({ map: await tex(`T_Hair_${n}_BaseColor.jpg`), normalMap: await tex(`T_Hair_${n}_Normal.png`, false), color: new THREE.Color(d.hairColor).multiplyScalar(1.9), roughness: 0.5, side: THREE.DoubleSide }); }
+  else if (/Hair/.test(srcName)) { const n = /Hair_2/.test(srcName) ? 2 : 1; key = 'Hair' + n + d.hairColor; make = async () => addRimLight(new THREE.MeshStandardMaterial({ map: await tex(`T_Hair_${n}_BaseColor.jpg`), normalMap: await tex(`T_Hair_${n}_Normal.jpg`, false), color: new THREE.Color(d.hairColor).multiplyScalar(1.9), roughness: 0.5, side: THREE.DoubleSide }), { amount: 0.55, power: 2.2 }); }
   else { key = 'X' + srcName; make = async () => new THREE.MeshStandardMaterial({ color: '#888', roughness: 0.8 }); }
   if (!matCache.has(key)) matCache.set(key, make());
   return matCache.get(key);
