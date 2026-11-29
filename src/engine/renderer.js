@@ -87,12 +87,24 @@ export class Engine {
     this.stage = stage;
     const { scene, camera } = stage;
     // EffectComposer's own target has no MSAA, which is why kit edges and roof lines looked
-    // jagged. Hand it a multisampled target instead: RenderPass always draws into renderTarget1
-    // (it does not swap), so only that one needs the samples — renderTarget2 is a ping-pong
-    // buffer for the shader passes and would just waste memory at 4x.
-    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: GFX.samples });
+    // jagged. Hand it a multisampled target instead.
+    //
+    // BOTH ping-pong targets must carry the same sample count. EffectComposer renders the
+    // scene into `readBuffer`, and render() never resets readBuffer/writeBuffer between
+    // frames — so with an odd number of swapping passes (we have three: bloom, output,
+    // grade) the two buffers trade places every frame. Giving only one of them samples
+    // meant the scene landed in an unsampled target on every other frame, which turned all
+    // alpha-tested foliage into solid black cards: with ALPHA_TO_COVERAGE defined three.js
+    // drops the `discard` and lets sample coverage do the cut-out, so on a 1-sample target
+    // the transparent texels survive and write their (black) RGB.
+    const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const rt = new THREE.WebGLRenderTarget(db.x, db.y, { type: THREE.HalfFloatType, samples: GFX.samples });
     const composer = new EffectComposer(this.renderer, rt);
-    composer.renderTarget2.samples = 0;
+    // Both buffers must agree, or alpha-tested foliage renders as solid black cards on
+    // whichever frames land in the unsampled one. clone() copies `samples`, so this only
+    // trips if someone changes the targets by hand again.
+    if (GFX.msaa && (composer.renderTarget1.samples < 2 || composer.renderTarget2.samples < 2))
+      console.warn('[gfx] composer targets disagree on MSAA samples — foliage will render black', composer.renderTarget1.samples, composer.renderTarget2.samples);
     composer.addPass(new RenderPass(scene, camera));
     if (bloom > 0) composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), bloom, bloomRadius, bloomThreshold));
     composer.addPass(new OutputPass());
