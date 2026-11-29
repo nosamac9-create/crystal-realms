@@ -5,8 +5,8 @@
    Mutated in place: importers hold the same object, never a copy. */
 export const GFX = {
   tier: 'high',      // 'high' | 'low'
-  samples: 4,        // MSAA samples on the composer render target (0 = none)
-  msaa: true,        // samples > 0: alphaToCoverage is only valid when this is true
+  samples: 0,        // MSAA samples on the composer render target (0 = none, use SMAA)
+  msaa: false,       // samples > 1: alphaToCoverage is only valid when this is true
   aniso: 8,          // texture anisotropy, clamped to the GPU maximum
   shadowMap: 4096,   // directional shadow map resolution
 };

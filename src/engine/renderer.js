@@ -43,8 +43,16 @@ export class Engine {
     const gl = this.renderer.getContext();
     const maxSamples = gl.getParameter(gl.MAX_SAMPLES) || 0;
     GFX.tier = this.quality;
-    GFX.samples = Math.min(high ? 4 : 2, maxSamples);
-    GFX.msaa = GFX.samples > 1;
+    // Antialiasing strategy. A multisampled composer target gives the best edges in
+    // theory, but on at least one macOS/Metal machine it renders large tile-aligned
+    // black regions over most of the frame — a driver-level failure to resolve the
+    // multisampled half-float target, not something we can work around in content.
+    // So the default is a post-process SMAA pass: the composer target is then exactly
+    // the plain one the pre-Stage-1 build used, which rendered correctly.
+    // ?aa=msaa re-enables the multisampled path for testing on other machines.
+    const aa = new URLSearchParams(location.search).get('aa');
+    GFX.samples = aa === 'msaa' ? Math.min(high ? 4 : 2, maxSamples) : 0;
+    GFX.msaa = GFX.samples > 1;   // gates alphaToCoverage, which REQUIRES real MSAA
     GFX.aniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
     GFX.shadowMap = high ? 4096 : 1024;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -86,30 +94,29 @@ export class Engine {
     if (this.stage && this.stage !== stage) this.stage.dispose?.();
     this.stage = stage;
     const { scene, camera } = stage;
-    // EffectComposer's own target has no MSAA, which is why kit edges and roof lines looked
-    // jagged. Hand it a multisampled target instead.
+    // Default path (GFX.samples === 0): let EffectComposer build its own plain target,
+    // byte-for-byte the configuration the pre-Stage-1 build used and rendered correctly.
+    // Antialiasing is done by the SMAA pass below instead.
     //
-    // BOTH ping-pong targets must carry the same sample count. EffectComposer renders the
-    // scene into `readBuffer`, and render() never resets readBuffer/writeBuffer between
-    // frames — so with an odd number of swapping passes (we have three: bloom, output,
-    // grade) the two buffers trade places every frame. Giving only one of them samples
-    // meant the scene landed in an unsampled target on every other frame, which turned all
-    // alpha-tested foliage into solid black cards: with ALPHA_TO_COVERAGE defined three.js
-    // drops the `discard` and lets sample coverage do the cut-out, so on a 1-sample target
-    // the transparent texels survive and write their (black) RGB.
-    const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(db.x, db.y, { type: THREE.HalfFloatType, samples: GFX.samples });
+    // ?aa=msaa takes the multisampled path. If you use it, note that BOTH ping-pong
+    // targets must carry the same sample count: EffectComposer draws the scene into
+    // `readBuffer`, and render() never resets readBuffer/writeBuffer between frames, so
+    // with an odd number of swapping passes (we have three — bloom, output, grade) the
+    // two buffers trade places every frame. clone() copies `samples`, so passing one
+    // target with samples is enough; the guard below catches it if that ever changes.
+    let rt;
+    if (GFX.samples > 0) {
+      const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+      rt = new THREE.WebGLRenderTarget(db.x, db.y, { type: THREE.HalfFloatType, samples: GFX.samples });
+    }
     const composer = new EffectComposer(this.renderer, rt);
-    // Both buffers must agree, or alpha-tested foliage renders as solid black cards on
-    // whichever frames land in the unsampled one. clone() copies `samples`, so this only
-    // trips if someone changes the targets by hand again.
     if (GFX.msaa && (composer.renderTarget1.samples < 2 || composer.renderTarget2.samples < 2))
-      console.warn('[gfx] composer targets disagree on MSAA samples — foliage will render black', composer.renderTarget1.samples, composer.renderTarget2.samples);
+      console.warn('[gfx] composer targets disagree on MSAA samples — alpha-tested foliage will render black', composer.renderTarget1.samples, composer.renderTarget2.samples);
     composer.addPass(new RenderPass(scene, camera));
     if (bloom > 0) composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), bloom, bloomRadius, bloomThreshold));
     composer.addPass(new OutputPass());
-    // Fallback for GPUs that report no multisampled render targets; SMAA works on the
-    // tone-mapped image, so it goes after OutputPass.
+    // SMAA is the default antialiasing. It works on the tone-mapped image, so it goes
+    // after OutputPass. Skipped when real MSAA is active.
     if (!GFX.msaa) composer.addPass(new SMAAPass(innerWidth, innerHeight));
     this.grade = new ShaderPass(Grade); composer.addPass(this.grade);
     if (stage.grade) Object.entries(stage.grade).forEach(([k, v]) => { if (this.grade.uniforms[k]) { if (Array.isArray(v)) this.grade.uniforms[k].value.set(...v); else this.grade.uniforms[k].value = v; } });
