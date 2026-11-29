@@ -5,7 +5,7 @@ import { rng, makeNoise2D, fbm, smooth } from '../engine/noise.js';
 import { BIOMES, REAL } from './biomes.js';
 import { terrainMaterial, makeSkyRig, palmGeometry, palmInstances, cactusGeometry, tex, texturesReady, wind } from '../engine/nature.js';
 import { realKeep, realMesa, MAT } from '../art/buildings.js';
-import { loadKits, kitHouse, scatter, THEMES } from '../engine/kit.js';
+import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/kit.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { GFX, softShadow } from '../engine/quality.js';
@@ -184,5 +184,16 @@ function makeIsland(biome, size, seed) {
   else { const kinds = THEMES[biome].trees; const per = kinds.map(() => []); items.forEach((it, i) => per[i % kinds.length].push({ ...it, s: it.s * (kinds[i % kinds.length].startsWith('Twisted') ? 0.26 : kinds[i % kinds.length].startsWith('Dead') ? 0.24 : 0.5) })); kinds.forEach((kind, k) => g.add(scatter(kind, per[k], biome))); }
   if (X.cactus) { const cg = cactusGeometry(seed); const cm = new THREE.MeshStandardMaterial({ color: '#58784a', roughness: 0.75 }); for (let k = 0; k < 6; k++) { const s = place(0.8); if (!s) continue; const c = new THREE.Mesh(cg, cm); c.scale.setScalar(0.55); c.position.set(s[0], H(s[0], s[1]) - 0.1, s[1]); c.castShadow = true; g.add(c); } }
   if (B.bigTree) g.add(scatter('TwistedTree_2', [{ x: -3, y: H(-3, -4) - 0.2, z: -4, ry: 0, s: 0.55 }], biome));
+  // Clumped ground cover so the islands read as lush from the map camera rather than
+  // as bare caps with trees stuck in them. Small counts — six of these are on screen
+  // at once, and they are only ever seen from a distance.
+  if (biome !== 'snow' && biome !== 'desert') {
+    const COVER = ['Grass_Common_Short', 'Clover_1', 'Bush_Common', 'Fern_1'];
+    const lists = COVER.map(() => []);
+    clusterPoints({ rand: R, clumps: 8, per: [3, 6], spread: 1.6, inner: 3, outer: size - 3,
+      accept: (x, z) => Math.hypot(x, z) < size - 2.2 && !(lagoon && Math.hypot(x - size * 0.3, z - size * 0.25) < size * 0.35) })
+      .forEach((p, i) => { const k = i % COVER.length; lists[k].push({ x: p.x, y: H(p.x, p.z) - 0.05, z: p.z, ry: R() * 6, s: (/Bush/.test(COVER[k]) ? 0.3 : 0.22) * (0.7 + R() * 0.5) }); });
+    COVER.forEach((n, k) => g.add(scatter(n, lists[k], biome, { shadow: false })));
+  }
   return g;
 }

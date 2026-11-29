@@ -10,7 +10,7 @@ import { preloadHumans, buildHuman, PLAYER_AVATAR, TUTOR_AVATAR } from '../art/h
 import { makeTutorGuide, makeHintGuide } from '../art/npc.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
-import { loadKits, scatter } from '../engine/kit.js';
+import { loadKits, scatter, clusterPoints } from '../engine/kit.js';
 import { GFX, softShadow } from '../engine/quality.js';
 
 /* A sunlit forest glade behind the start screen and the character setup:
@@ -46,11 +46,26 @@ export async function createStudio({ mode = 'title', body = 'm', engine } = {}) 
   for (let i = 0; i < 60 && items.length < 34; i++) { const a = R() * Math.PI * 2, d = 9 + R() * 26, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 4 && Math.abs(x) < 9) continue; if (items.some((t) => Math.hypot(t.x - x, t.z - z) < 4)) continue; items.push({ x, y: H(x, z) - 0.2, z, ry: R() * 6, s: 0.85 + R() * 0.3 }); }
   const kinds = ['CommonTree_1', 'CommonTree_3', 'TwistedTree_2', 'CommonTree_2']; const per = kinds.map(() => []); items.forEach((it, i) => per[i % kinds.length].push({ ...it, s: it.s * (kinds[i % kinds.length].startsWith('Twisted') ? 0.7 : 1.35) }));
   kinds.forEach((k, j) => scene.add(scatter(k, per[j], 'college')));
-  const bush = []; for (let i = 0; i < 18; i++) { const a = R() * 6.28, d = 5 + R() * 12, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 3 && Math.abs(x) < 6) continue; bush.push({ x, y: H(x, z) - 0.1, z, ry: R() * 6, s: 0.7 + R() * 0.5 }); }
+  const bush = clusterPoints({ rand: R, clumps: 9, per: [2, 4], spread: 1.8, inner: 5, outer: 17, accept: (x, z) => !(z > 3 && Math.abs(x) < 6) })
+    .map((p) => ({ x: p.x, y: H(p.x, p.z) - 0.1, z: p.z, ry: R() * 6, s: 0.6 + (1 - p.t) * 0.4 + R() * 0.35 }));
   scene.add(scatter('Bush_Common_Flowers', bush.filter((_, i) => i % 2), 'college')); scene.add(scatter('Bush_Common', bush.filter((_, i) => !(i % 2)), 'college'));
-  { const f = []; for (let i = 0; i < 26; i++) { const a = R() * 6.28, d = 3 + R() * 10, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 2 && Math.abs(x) < 5) continue; f.push({ x, y: H(x, z) - 0.05, z, ry: R() * 6, s: 0.3 + R() * 0.12 }); } scene.add(scatter('Fern_1', f, 'college', { shadow: false })); }
+  // layered ground cover in clumps, so the glade floor is busy rather than bare
+  { const ok = (x, z) => !(z > 2 && Math.abs(x) < 5) && Math.hypot(x, z) > 2.4;
+    const COVER = ['Fern_1', 'Grass_Common_Short', 'Grass_Common_Tall', 'Clover_1', 'Plant_1', 'Grass_Wispy_Tall', 'Mushroom_Laetiporus'];
+    const lists = COVER.map(() => []);
+    const scaleOf = (n) => (/Fern/.test(n) ? 0.34 : /Mushroom/.test(n) ? 0.6 : /Clover/.test(n) ? 0.5 : /Plant/.test(n) ? 0.38 : 0.5);
+    clusterPoints({ rand: R, clumps: 22, per: [5, 12], spread: 2.4, inner: 3, outer: 20, accept: ok })
+      .forEach((p, i) => { const k = i % COVER.length; lists[k].push({ x: p.x, y: H(p.x, p.z) - 0.05, z: p.z, ry: R() * 6, s: scaleOf(COVER[k]) * (0.7 + (1 - p.t) * 0.4 + R() * 0.3) }); });
+    COVER.forEach((n, k) => scene.add(scatter(n, lists[k], 'college', { shadow: /Mushroom/.test(n) })));
+  }
+  // a fallen trunk at the glade edge, and pebbles along the path
+  { scene.add(scatter('DeadTree_2', [{ x: -7.5, y: H(-7.5, 5.5) + 0.3, z: 5.5, rx: Math.PI / 2, ry: 1.1, s: 0.42 }], 'college'));
+    const pb = [[], []];
+    for (let z = 6; z > -16; z -= 0.9) { if (R() < 0.45) continue; const side = R() < 0.5 ? -1 : 1; const x = pathX(z) + side * (1.5 + R() * 1.2); pb[Math.floor(R() * 2)].push({ x, y: H(x, z) - 0.03, z, ry: R() * 6, rx: (R() - 0.5) * 0.3, s: 0.22 + R() * 0.35 }); }
+    ['Pebble_Round_1', 'Pebble_Square_2'].forEach((n, k) => scene.add(scatter(n, pb[k], 'college', { shadow: false })));
+  }
   const rocks = []; for (let i = 0; i < 14; i++) { const a = R() * 6.28, d = 4 + R() * 14, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 3 && Math.abs(x) < 5) continue; rocks.push({ x, y: H(x, z), z, ry: R() * 6, s: 0.4 + R() * 1.4, sy: 0.6 + R() * 0.3 }); }
-  [0, 1, 2].forEach((k) => scene.add(scatter('Rock_Medium_' + (k + 1), rocks.filter((_, i) => i % 3 === k).map((r) => ({ ...r, s: r.s * 0.5 })), 'college')));
+  [0, 1, 2].forEach((k) => scene.add(scatter('Rock_Medium_' + (k + 1), rocks.filter((_, i) => i % 3 === k).map((r) => ({ ...r, s: r.s * 0.5 })), 'college', { tint: X.rockTint })));
   const gp = []; for (let i = 0; i < 9000; i++) { const a = R() * 6.28, d = 2.3 + Math.sqrt(R()) * 22, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z < -3 && Math.abs(x - pathX(z)) < 1.3) continue; gp.push({ x, y: H(x, z) - 0.03, z, ry: R() * 6, s: 0.8 + R() * 0.6, v: R() }); }
   scene.add(await makeGrass(gp, { tint: X.grass.tint }));
   const fl = []; for (let i = 0; i < 240; i++) { const a = R() * 6.28, d = 2.6 + R() * 16, x = Math.cos(a) * d, z = Math.sin(a) * d; fl.push({ x, y: H(x, z) - 0.02, z, ry: R() * 6, s: 0.7 + R() * 0.5, k: [0, 2, 3][i % 3] }); }

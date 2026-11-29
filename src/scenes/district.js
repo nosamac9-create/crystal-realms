@@ -11,7 +11,7 @@ import { preloadHumans, buildHuman, PLAYER_AVATAR, TUTOR_AVATAR, VILLAGER_POOL }
 import { makeVillager, makeTutorGuide, makeHintGuide, makeMonster, villagerIds } from '../art/npc.js';
 import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
-import { loadKits, kitHouse, scatter, THEMES } from '../engine/kit.js';
+import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/kit.js';
 import { GFX, softShadow } from '../engine/quality.js';
 
 /* A walkable district: one chapter of a course, dressed in its country's landscape. */
@@ -170,25 +170,82 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
     const items = []; for (let i = 0; i < 40; i++) { const a = R() * 6.28, d = 12 + R() * 50, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 1)) continue; items.push({ x, y: H(x, z) - 0.1, z, ry: R() * 6 }); block(x, z, 1); if (d < 50) physics.addCylinder(x, H(x, z), z, 0.4, 2); }
     geos.forEach((g, k) => { const list = items.filter((_, i) => i % 3 === k); const im = new THREE.InstancedMesh(g, cm, list.length); const m4 = new THREE.Matrix4(); list.forEach((it, i) => { m4.makeRotationY(it.ry); m4.setPosition(it.x, it.y, it.z); im.setMatrixAt(i, m4); }); im.castShadow = im.receiveShadow = true; scene.add(im); });
   }
-  // undergrowth: ferns, bushes, mushrooms, flowering plants (kit pieces, per-country mix)
+  // Undergrowth. Grown in clumps rather than sprinkled evenly, and layered: the kit's
+  // per-country mix plus a shared ground-cover layer (grass tufts, clover, small plants)
+  // that fills the gaps between them. Everything stays inside ~52 units of the plaza, so
+  // the density costs nothing at distance.
   {
-    const TH = THEMES[biome]; const items = TH.under.map(() => []);
-    const scaleOf = (n) => (/Fern/.test(n) ? 0.32 : /Pine/.test(n) ? 0.35 : /Mushroom/.test(n) ? 0.9 : /Flower/.test(n) ? 0.42 : /Plant_1_Big/.test(n) ? 0.5 : /Grass/.test(n) ? 0.5 : /Rock/.test(n) ? 0.6 : 0.75);
-    for (let i = 0; i < (low ? 40 : 80); i++) { const a = R() * 6.28, d = 8 + R() * 46, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 0.8) || wet(x, z)) continue; const k = i % TH.under.length; items[k].push({ x, y: H(x, z) - 0.05, z, ry: R() * 6.28, s: scaleOf(TH.under[k]) * (0.75 + R() * 0.5) }); }
-    TH.under.forEach((n, k) => scene.add(scatter(n, items[k], biome, { shadow: /Bush|Rock|Mushroom/.test(n) })));
+    const TH = THEMES[biome];
+    const UNDER = TH.under.concat(TH.cover || (biome === 'desert' ? ['Grass_Wispy_Short', 'Plant_7'] : biome === 'snow' ? ['Rock_Medium_2'] : ['Grass_Common_Short', 'Grass_Common_Tall', 'Clover_1', 'Plant_1', 'Grass_Wispy_Tall']));
+    const items = UNDER.map(() => []);
+    const scaleOf = (n) => (/Fern/.test(n) ? 0.32 : /Pine/.test(n) ? 0.35 : /Mushroom/.test(n) ? 0.9 : /Flower/.test(n) ? 0.42 : /Plant_1_Big/.test(n) ? 0.5 : /Plant/.test(n) ? 0.38 : /Clover/.test(n) ? 0.5 : /Grass/.test(n) ? 0.5 : /Rock/.test(n) ? 0.6 : 0.75);
+    const ok = (x, z) => free(x, z, 0.8) && !wet(x, z);
+    const pts = clusterPoints({ rand: R, clumps: low ? 15 : 30, per: low ? [4, 9] : [7, 15], spread: 3.6, inner: 7, outer: 48, accept: ok });
+    pts.forEach((p, i) => {
+      const k = i % UNDER.length;
+      // middle of a clump grows taller than its fringe
+      items[k].push({ x: p.x, y: H(p.x, p.z) - 0.05, z: p.z, ry: R() * 6.28, s: scaleOf(UNDER[k]) * (0.6 + (1 - p.t) * 0.5 + R() * 0.35) });
+    });
+    UNDER.forEach((n, k) => scene.add(scatter(n, items[k], biome, { shadow: /Bush|Rock|Mushroom/.test(n) })));
+  }
+
+  // Hero trees: a few oversized trees close to the path, to frame the walk. Placed off
+  // to alternating sides so the path reads as a corridor through the wood.
+  if (!X.palms && biome !== 'desert') {
+    const TH = THEMES[biome]; const heroes = TH.trees.map(() => []);
+    let side = 1;
+    for (let z = 28; z > -40; z -= 9 + R() * 5) {
+      side = -side;
+      const x = T.pathX(z) + side * (6.5 + R() * 3.5);
+      if (!free(x, z, 3)) continue;
+      const k = Math.floor(R() * TH.trees.length);
+      heroes[k].push({ x, y: H(x, z) - 0.3, z, ry: R() * 6.28, s: (TH.trees[k].startsWith('Twisted') ? 1.1 : 1.9) + R() * 0.35 });
+      block(x, z, 3); physics.addCylinder(x, H(x, z), z, 0.7, 3);
+    }
+    TH.trees.forEach((n, k) => scene.add(scatter(n, heroes[k], biome)));
+  }
+
+  // Fallen logs: dead-tree pieces laid on their side. The kit has no log, but a dead
+  // trunk rotated onto X reads as one, and reuses geometry already in the bundle.
+  {
+    const logs = [];
+    for (let i = 0; i < (low ? 3 : 7); i++) {
+      const a = R() * 6.28, d = 14 + R() * 34, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!free(x, z, 2.5) || wet(x, z)) continue;
+      logs.push({ x, y: H(x, z) + 0.35, z, rx: Math.PI / 2 + (R() - 0.5) * 0.15, ry: R() * 6.28, s: 0.5 + R() * 0.3 });
+      block(x, z, 2.2);
+    }
+    const bySpecies = [[], []]; logs.forEach((l, i) => bySpecies[i % 2].push(l));
+    ['DeadTree_2', 'DeadTree_4'].forEach((n, k) => scene.add(scatter(n, bySpecies[k], biome)));
   }
   // forest: rings of softly glowing mushrooms under the trees
   if (biome === 'forest') { const ms = []; treeItems.filter((t) => t.d < 45).forEach((t, i) => { if (i % 2) return; for (let k = 0; k < 4; k++) { const a = R() * 6.28, r = 1.2 + R() * 1.4; ms.push({ x: t.x + Math.cos(a) * r, y: H(t.x + Math.cos(a) * r, t.z + Math.sin(a) * r) - 0.02, z: t.z + Math.sin(a) * r, ry: R() * 6, s: 0.45 + R() * 0.5 }); } }); scene.add(scatter('Mushroom_Common', ms, biome, { shadow: false, glow: 0.55 })); }
   // rocks (kit boulders)
   const rItems = [[], [], []];
-  for (let i = 0, n = 0; i < 70 && n < 42; i++) { const a = R() * 6.28, d = 9 + R() * 62, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 0.6)) continue; const s = 0.25 + Math.pow(R(), 2) * 1.1; rItems[n % 3].push({ x, y: H(x, z) - 0.15 * s, z, ry: R() * 6, rx: (R() - 0.5) * 0.2, s }); n++; if (s > 0.6 && d < 50) physics.addCylinder(x, H(x, z), z, s * 1.3, s * 0.8); }
+  { // boulders come in outcrops, with smaller stones gathered around the big ones
+    const pts = clusterPoints({ rand: R, clumps: low ? 7 : 13, per: [2, 5], spread: 2.6, inner: 9, outer: 62, accept: (x, z) => free(x, z, 0.6) });
+    pts.forEach((p, n) => {
+      const s = (0.25 + Math.pow(R(), 2) * 1.1) * (1 - p.t * 0.45);
+      rItems[n % 3].push({ x: p.x, y: H(p.x, p.z) - 0.15 * s, z: p.z, ry: R() * 6, rx: (R() - 0.5) * 0.2, s });
+      if (s > 0.6 && p.d < 50) physics.addCylinder(p.x, H(p.x, p.z), p.z, s * 1.3, s * 0.8);
+    });
+  }
   rItems.forEach((list, k) => scene.add(scatter('Rock_Medium_' + (k + 1), list, biome, { tint: X.rockTint })));
   // stepping stones along the path
   { const st = []; for (let z = 30; z > -44; z -= 1.3) { if (R() < 0.6) continue; const side = R() < 0.5 ? -1 : 1, x = T.pathX(z) + side * (2.2 + R() * 0.8); st.push({ x, y: H(x, z) - 0.02, z, ry: R() * 6, s: 0.6 + R() * 0.4 }); }
     const per = [[], [], []]; st.forEach((p, i) => per[i % 3].push(p)); ['RockPath_Round_Small_1', 'RockPath_Round_Small_2', 'RockPath_Round_Small_3'].forEach((n, k) => scene.add(scatter(n, per[k], biome, { shadow: false, tint: '#d8cbb8' }))); }
+  // loose pebbles gathering along the path verges
+  { const pb = [[], [], []];
+    for (let z = 32; z > -46; z -= 0.8) {
+      if (R() < 0.45) continue;
+      const side = R() < 0.5 ? -1 : 1, x = T.pathX(z) + side * (2.6 + R() * 1.9);
+      pb[Math.floor(R() * 3)].push({ x, y: H(x, z) - 0.03, z, ry: R() * 6, rx: (R() - 0.5) * 0.3, s: 0.25 + R() * 0.45 });
+    }
+    ['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2'].forEach((n, k) => scene.add(scatter(n, pb[k], biome, { shadow: false, tint: X.rockTint })));
+  }
   // grass + flowers
   if (X.grass) {
-    const pts = []; const cnt = Math.round((low ? 9000 : 20000) * X.grass.dens);
+    const pts = []; const cnt = Math.round((low ? 7000 : 15000) * X.grass.dens);
     for (let i = 0; i < cnt * 2 && pts.length < cnt; i++) {
       const a = R() * 6.28, d = 3 + Math.sqrt(R()) * 52, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.abs(x - T.pathX(z)) < 2.4 && Math.hypot(x, z) < 64) continue; if (Math.hypot(x, z + 2) < 7.8) continue; if (wet(x, z)) continue;

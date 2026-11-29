@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fetchGlb } from './gltfjson.js';
-import { addWind, addTranslucency, addRootShade } from './nature.js';
+import { addWind, addTranslucency, addRootShade, addMoss } from './nature.js';
 import { GFX } from './quality.js';
 
 /* ==================================================================
@@ -82,13 +82,13 @@ export function addSnow(mat, amount = 0.6) {
 /* Country themes                                                       */
 /* ------------------------------------------------------------------ */
 export const THEMES = {
-  forest:  { roof: 'moss', plaster: 'cream', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 0.7, trees: ['CommonTree_1', 'CommonTree_2', 'CommonTree_5', 'TwistedTree_3'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_deep.png' }, under: ['Fern_1', 'Bush_Common', 'Fern_1', 'Mushroom_Laetiporus', 'Plant_1_Big', 'Bush_Common_Flowers'] },
+  forest:  { moss: 0.3, roof: 'moss', plaster: 'cream', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 0.7, trees: ['CommonTree_1', 'CommonTree_2', 'CommonTree_5', 'TwistedTree_3'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_deep.png' }, under: ['Fern_1', 'Bush_Common', 'Fern_1', 'Mushroom_Laetiporus', 'Plant_1_Big', 'Bush_Common_Flowers'] },
   snow:    { roof: 'slate', plaster: 'white', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 1.6, snow: true, trees: ['Pine_1', 'Pine_2', 'Pine_3', 'Pine_4', 'Pine_5'], leaves: {}, under: ['Pine_3', 'Rock_Medium_1'] },
   desert:  { roof: 'terracotta', plaster: 'ochre', base: null, grid: false, corner: 'Corner_Exterior_Brick', glow: 0.8, floors: 1, trees: ['DeadTree_1', 'DeadTree_3', 'CommonTree_5'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_dry.png' }, under: ['Rock_Medium_2', 'Plant_7_Big', 'Grass_Wispy_Short'] },
-  castle:  { roof: 'wine', plaster: 'stone', base: 'UnevenBrick', allStone: true, grid: false, corner: 'Corner_Exterior_Brick', glow: 0.8, trees: ['CommonTree_3', 'CommonTree_4', 'Pine_4', 'CommonTree_2'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png' }, under: ['Bush_Common', 'Rock_Medium_3', 'Flower_4_Group'] },
-  blossom: { roof: 'coral', plaster: 'white', base: null, grid: true, corner: 'Corner_Exterior_Wood', glow: 0.8, trees: ['TwistedTree_1', 'TwistedTree_4', 'CommonTree_1', 'CommonTree_2'], leaves: { Leaves_TwistedTree: 'Leaves_TwistedTree_blossom.png', Leaves_NormalTree: 'Leaves_NormalTree_blossom.png' }, under: ['Bush_Common_Flowers', 'Flower_3_Group', 'Flower_4_Group', 'Clover_2'] },
-  lagoon:  { roof: 'teal', plaster: 'white', base: null, grid: false, corner: 'Corner_Exterior_Wood', glow: 0.7, floors: 1, trees: ['CommonTree_5', 'CommonTree_1'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png' }, under: ['Plant_1_Big', 'Fern_1', 'Clover_1'] },
-  college: { roof: 'slate', plaster: 'cream', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 0.8, trees: ['CommonTree_1', 'CommonTree_3', 'TwistedTree_2'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_C.png' }, under: ['Bush_Common_Flowers', 'Fern_1'] },
+  castle:  { moss: 0.26, roof: 'wine', plaster: 'stone', base: 'UnevenBrick', allStone: true, grid: false, corner: 'Corner_Exterior_Brick', glow: 0.8, trees: ['CommonTree_3', 'CommonTree_4', 'Pine_4', 'CommonTree_2'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png' }, under: ['Bush_Common', 'Rock_Medium_3', 'Flower_4_Group'] },
+  blossom: { moss: 0.22, roof: 'coral', plaster: 'white', base: null, grid: true, corner: 'Corner_Exterior_Wood', glow: 0.8, trees: ['TwistedTree_1', 'TwistedTree_4', 'CommonTree_1', 'CommonTree_2'], leaves: { Leaves_TwistedTree: 'Leaves_TwistedTree_blossom.png', Leaves_NormalTree: 'Leaves_NormalTree_blossom.png' }, under: ['Bush_Common_Flowers', 'Flower_3_Group', 'Flower_4_Group', 'Clover_2'] },
+  lagoon:  { moss: 0.26, roof: 'teal', plaster: 'white', base: null, grid: false, corner: 'Corner_Exterior_Wood', glow: 0.7, floors: 1, trees: ['CommonTree_5', 'CommonTree_1'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png' }, under: ['Plant_1_Big', 'Fern_1', 'Clover_1'] },
+  college: { moss: 0.28, roof: 'slate', plaster: 'cream', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 0.8, trees: ['CommonTree_1', 'CommonTree_3', 'TwistedTree_2'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_C.png' }, under: ['Bush_Common_Flowers', 'Fern_1'] },
 };
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -113,7 +113,7 @@ function villageMat(name, th) {
 }
 function natureMat(name, th, o = {}) {
   const leafFile = th.leaves?.[name]; const tint = o.tint || '#ffffff';
-  const k = name + leafFile + th.snow + tint + (o.glow || 0); if (matCache.has(k)) return matCache.get(k);
+  const k = name + leafFile + th.snow + th.moss + tint + (o.glow || 0); if (matCache.has(k)) return matCache.get(k);
   let m;
   if (/^Leaves|^Flowers|^Grass/.test(name)) {
     const file = leafFile || { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_C.png', Leaves_Pine: 'Leaf_Pine_C.png', Leaves: 'Leaves.png', Flowers: 'Flowers.png', Grass: 'Grass.png' }[name];
@@ -124,9 +124,9 @@ function natureMat(name, th, o = {}) {
     if (th.snow && /Pine|NormalTree/.test(name)) addSnow(m, 0.55);
   } else if (/^Bark/.test(name)) {
     m = new THREE.MeshStandardMaterial({ map: tex(name + '.jpg'), normalMap: tex(name + '_Normal.jpg', false), roughness: 0.9, color: tint }); addWind(m, { amount: 0.0007, stiff: 1 });
-    if (th.snow) addSnow(m, 0.3);
-  } else if (name === 'Rocks') { m = new THREE.MeshStandardMaterial({ map: tex(th === THEMES.desert ? 'Rocks_Desert_Diffuse.jpg' : 'Rocks_Diffuse.jpg'), roughness: 0.92, color: new THREE.Color(tint).multiplyScalar(th === THEMES.desert ? 1.1 : 1.8) }); if (th.snow) addSnow(m, 0.5); }
-  else if (name === 'PathRocks') m = new THREE.MeshStandardMaterial({ map: tex('PathRocks_Diffuse.jpg'), roughness: 0.92, color: new THREE.Color(tint).multiplyScalar(1.7) });
+    if (th.snow) addSnow(m, 0.3); else if (th.moss) addRootShade(m, { height: 1.1, amount: 0.3, color: th.mossColor || '#425c2a' });
+  } else if (name === 'Rocks') { m = new THREE.MeshStandardMaterial({ map: tex(th === THEMES.desert ? 'Rocks_Desert_Diffuse.jpg' : 'Rocks_Diffuse.jpg'), roughness: 0.92, color: new THREE.Color(tint).multiplyScalar(th === THEMES.desert ? 1.0 : 1.25) }); if (th.snow) addSnow(m, 0.5); else if (th.moss) addMoss(m, { amount: th.moss, color: th.mossColor || '#5c7f3a' }); }
+  else if (name === 'PathRocks') { m = new THREE.MeshStandardMaterial({ map: tex('PathRocks_Diffuse.jpg'), roughness: 0.92, color: new THREE.Color(tint).multiplyScalar(1.2) }); if (th.moss) addMoss(m, { amount: th.moss * 0.7, color: th.mossColor || '#5c7f3a' }); }
   else if (name === 'Mushrooms') { m = new THREE.MeshStandardMaterial({ map: tex('Mushrooms.jpg'), roughness: 0.7 }); if (o.glow) { m.emissive = new THREE.Color('#7ff0e0'); m.emissiveMap = m.map; m.emissiveIntensity = o.glow; } }
   else m = new THREE.MeshStandardMaterial({ color: '#888' });
   matCache.set(k, m); return m;
@@ -178,6 +178,28 @@ export function kitHouse({ W = 4, D = 6, floors = 2, theme = 'forest', seed = 1,
 /* Scattering                                                           */
 /* ------------------------------------------------------------------ */
 // items: [{x,y,z,ry,s}] — one InstancedMesh per material of the piece
+// Seed points in clumps rather than evenly. Real undergrowth grows in patches, and an
+// even scatter is the single biggest reason a dense forest still reads as sparse: the
+// eye sees the regularity before it sees the quantity.
+// Returns {x, z, t} where t is 0 at the clump centre and 1 at its edge, so callers can
+// make the middle of a patch taller/denser than its fringe.
+export function clusterPoints({ rand, clumps = 16, per = [5, 12], spread = 3.5, inner = 8, outer = 50, accept }) {
+  const out = [];
+  for (let c = 0; c < clumps; c++) {
+    const a = rand() * Math.PI * 2, d = inner + Math.pow(rand(), 0.7) * (outer - inner);
+    const cx = Math.cos(a) * d, cz = Math.sin(a) * d;
+    if (accept && !accept(cx, cz)) continue;
+    const n = per[0] + Math.floor(rand() * (per[1] - per[0] + 1));
+    for (let i = 0; i < n; i++) {
+      const ra = rand() * Math.PI * 2, rr = Math.pow(rand(), 0.55) * spread;
+      const x = cx + Math.cos(ra) * rr, z = cz + Math.sin(ra) * rr;
+      if (accept && !accept(x, z)) continue;
+      out.push({ x, z, t: rr / spread, d: Math.hypot(x, z) });
+    }
+  }
+  return out;
+}
+
 export function scatter(name, items, theme = 'forest', { tint, shadow = true, glow = 0 } = {}) {
   const th = THEMES[theme] || THEMES.forest; const grp = new THREE.Group(); if (!items.length) return grp;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();

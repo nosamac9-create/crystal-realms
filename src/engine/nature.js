@@ -259,6 +259,44 @@ export const wind = { uTime: { value: 0 }, uStrength: { value: 1 } };
 // of the model in object space, so vegetation reads as rooted in the ground instead of
 // resting on it. This replaces a screen-space AO pass — far cheaper, and it does not
 // depend on depth-buffer precision, which these 0.1-2400 cameras do not have.
+// Moss creeping over up-facing surfaces — the rock counterpart to kit.js addSnow().
+// Uses world position noise so neighbouring boulders do not all get an identical cap.
+export function addMoss(mat, { amount = 0.55, color = '#5c7f3a' } = {}) {
+  const prev = mat.onBeforeCompile;
+  const c = new THREE.Color(color);
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    sh.uniforms.uMossCol = { value: c };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMossN; varying vec3 vMossP;')
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        { mat3 mnm = mat3(modelMatrix);
+          #ifdef USE_INSTANCING
+            mnm = mnm * mat3(instanceMatrix);
+          #endif
+          vMossN = normalize(mnm * objectNormal);
+          vec4 mp = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            mp = instanceMatrix * mp;
+          #endif
+          vMossP = (modelMatrix * mp).xyz; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMossN; varying vec3 vMossP; uniform vec3 uMossCol;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float mn = fract(sin(dot(floor(vMossP.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+          // Coverage is deliberately strict — only near-horizontal faces. A looser
+          // threshold wraps the whole boulder and it reads as a painted green blob
+          // rather than as a mossy rock. The amount parameter sets how strong the tint
+          // is on the faces that do get it, not how far it spreads.
+          float mk = smoothstep(0.80, 0.99, vMossN.y + mn * 0.14) * ${amount.toFixed(2)};
+          vec3 mossed = mix(diffuseColor.rgb * 0.85, uMossCol, 0.55);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mossed, mk); }`);
+  };
+  const key = mat.customProgramCacheKey?.() || '';
+  mat.customProgramCacheKey = () => key + 'moss' + amount + color;
+  return mat;
+}
+
 export function addRootShade(mat, { height = 0.6, amount = 0.38, color = '#2d3a22' } = {}) {
   const prev = mat.onBeforeCompile;
   const c = new THREE.Color(color);
