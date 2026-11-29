@@ -54,7 +54,12 @@ export class Engine {
     GFX.samples = aa === 'msaa' ? Math.min(high ? 4 : 2, maxSamples) : 0;
     GFX.msaa = GFX.samples > 1;   // gates alphaToCoverage, which REQUIRES real MSAA
     GFX.aniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
-    GFX.shadowMap = high ? 4096 : 1024;
+    // Shadow map size is back to the pre-Stage-1 value. Raising it to 4096 (and halving
+    // the depth bias to match the finer texels) coincided with large black regions whose
+    // outline matched the shadow camera's footprint — i.e. everything inside the frustum
+    // coming back fully shadowed. ?shadow=4096 re-tries the larger map.
+    const sm = parseInt(new URLSearchParams(location.search).get('shadow'), 10);
+    GFX.shadowMap = Number.isFinite(sm) ? sm : (high ? 2048 : 1024);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;

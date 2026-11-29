@@ -8,5 +8,5 @@ export const GFX = {
   samples: 0,        // MSAA samples on the composer render target (0 = none, use SMAA)
   msaa: false,       // samples > 1: alphaToCoverage is only valid when this is true
   aniso: 8,          // texture anisotropy, clamped to the GPU maximum
-  shadowMap: 4096,   // directional shadow map resolution
+  shadowMap: 2048,   // directional shadow map resolution
 };

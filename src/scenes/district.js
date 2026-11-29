@@ -32,11 +32,10 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   const sun = new THREE.DirectionalLight(X.sun[0], X.sun[1]);
   const sd = sky.userData.sunDir.clone(); if (sd.y < 0.12) sd.y = 0.12; sd.normalize();
   sun.castShadow = true; sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap);
-  // The sun follows the player (see update), so the frustum only has to cover what's
-  // on screen — tighter extents + a bigger map give ~3x the texel density of before.
-  const ext = low ? 30 : 22;
-  const sc = sun.shadow.camera; sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = 1; sc.far = 200;
-  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3;
+  // Shadow settings reverted to the pre-Stage-1 values while the black-region bug on
+  // macOS is unresolved; revisit the tighter frustum in the lighting pass.
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -30; sc.right = sc.top = 30; sc.near = 1; sc.far = 200;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 3;
   scene.add(sun, sun.target);
 
   // terrain

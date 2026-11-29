@@ -25,7 +25,7 @@ export async function createStudio({ mode = 'title', body = 'm', engine } = {}) 
   scene.add(new THREE.HemisphereLight('#d8e4f0', '#4a5a2a', 0.35));
   const sun = new THREE.DirectionalLight('#ffe0b0', 3.4); const sd = sky.userData.sunDir.clone(); sd.y = Math.max(sd.y, 0.25); sd.normalize();
   sun.position.copy(sd).multiplyScalar(40); sun.castShadow = true; sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap);
-  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 }); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.025; scene.add(sun);
+  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun);
 
   // glade ground
   const n = makeNoise2D(41), n2 = makeNoise2D(9);
