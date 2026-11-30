@@ -2,6 +2,9 @@ import { el, ui, modal, toast, icons, esc, mbar } from './dom.js';
 import * as St from '../state.js';
 import { MAJORS, COURSES, CHAPTERS, courseById, majorById, coursesOf } from '../data/content.js';
 import { BIOMES } from '../scenes/biomes.js';
+import { REALMS, realmById } from '../data/realms.js';
+import { realmCard, emblem, pillarRow, scopeRealm } from './realm-ui.js';
+import { applyRealmTheme } from '../data/realms.js';
 
 /* ---------------- Start screen: log in / create account / reset password (FR1.1–1.4, UC-01) ---------------- */
 export function auth({ onDone, studio }) {
@@ -69,7 +72,10 @@ export function setup({ studio, onDone }) {
     <div class="field"><label>Character</label><div class="pick"><button data-b="m" aria-pressed="${v.body === 'm'}">Male</button><button data-b="f" aria-pressed="${v.body === 'f'}">Female</button></div><span class="small muted">Drag the character to turn them around.</span></div>
     <div class="field"><label for="dn">Display name</label><input id="dn" class="input" value="${esc(v.name)}" maxlength="20"><span class="ferr" id="dnErr"></span></div>
     <div class="field"><label>Hints and explanations in</label><div class="seg" role="group"><button data-l="en" aria-pressed="${v.lang === 'en'}">English</button><button data-l="ar" aria-pressed="${v.lang === 'ar'}">العربية</button></div><span class="small muted">Missions stay in English, the language of your exams. Technical terms stay in English in Arabic hints.</span></div>
-    <div class="field"><label>Your major — your home country</label><div class="majors">${MAJORS.map((m) => `<button data-m="${m.id}" aria-pressed="${v.major === m.id}"><span class="sw" style="background:${m.color}"></span><span>${m.name}<br><span class="small muted">${BIOMES[m.biome].name}</span></span></button>`).join('')}</div></div>
+    <div class="field"><label id="realm-lbl">Your realm — choose your house</label>
+      <div class="realm-grid" role="group" aria-labelledby="realm-lbl">${REALMS.map((r) => realmCard(r, { selected: v.major === r.id })).join('')}</div>
+      <p class="small muted realm-note"></p>
+    </div>
     <button class="btn gold" id="go">Start exploring</button>
   </div></div>`);
   ui().appendChild(root);
@@ -80,7 +86,16 @@ export function setup({ studio, onDone }) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-b]'); if (b) { v.body = b.dataset.b; root.querySelectorAll('[data-b]').forEach((x) => x.setAttribute('aria-pressed', x === b)); studio.setBody(v.body); }
     const l = e.target.closest('[data-l]'); if (l) { v.lang = l.dataset.l; root.querySelectorAll('[data-l]').forEach((x) => x.setAttribute('aria-pressed', x === l)); }
-    const m = e.target.closest('[data-m]'); if (m) { v.major = m.dataset.m; root.querySelectorAll('[data-m]').forEach((x) => x.setAttribute('aria-pressed', x === m)); }
+    const m = e.target.closest('[data-m]');
+    if (m) {
+      v.major = m.dataset.m;
+      root.querySelectorAll('[data-m]').forEach((x) => x.setAttribute('aria-pressed', x === m));
+      // the interface adopts the chosen realm immediately, so the choice is felt
+      const r = realmById(v.major);
+      applyRealmTheme(r);
+      const note = root.querySelector('.realm-note');
+      if (note) note.textContent = `${r.world.name} · ${r.world.style.join(' · ')} — ${r.pillars.join(', ')}`;
+    }
     if (e.target.id === 'go') {
       const name = root.querySelector('#dn').value.trim();
       if (!name) { root.querySelector('#dnErr').textContent = 'Choose a display name.'; root.querySelector('#dn').classList.add('err'); return; }
@@ -96,8 +111,8 @@ export function setup({ studio, onDone }) {
 export function mapUI({ map, focusId, onCourse, onHome }) {
   const S = St.state();
   const root = el(`<div class="map-ui">
-    <div class="map-title"><div class="title-art">The College</div><p style="color:#f3ead8;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.75)">Six majors, six countries. Tap a country to see its cities.</p></div>
-    <div style="position:fixed;left:18px;top:18px;display:flex;gap:10px">${S.courses && Object.keys(S.courses).length ? '<button class="btn sm paper" id="back">Back to my district</button>' : ''}<button class="btn sm paper" id="all">See all countries</button></div>
+    <div class="map-title"><div class="title-art">The College</div><p style="color:#f3ead8;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.75)">Six realms, one academy. Tap a realm to see its courses.</p></div>
+    <div style="position:fixed;left:18px;top:18px;display:flex;gap:10px">${S.courses && Object.keys(S.courses).length ? '<button class="btn sm paper" id="back">Back to my district</button>' : ''}<button class="btn sm paper" id="all">See all realms</button></div>
     <div class="country panel" style="display:none"></div>
   </div>`);
   ui().appendChild(root);
@@ -106,12 +121,24 @@ export function mapUI({ map, focusId, onCourse, onHome }) {
   const panel = root.querySelector('.country');
   const show = (id) => {
     const mj = majorById(id), B = BIOMES[mj.biome];
+    const R = realmById(id);
     const mine = id === S.profile.major;
+    // visiting another realm: its colours accent this panel only
+    scopeRealm(root.querySelector('.country'), R);
     const cities = coursesOf(id);
     panel.style.display = '';
     panel.innerHTML = `<div class="stack">
-      <div><span class="ribbon ${mine ? 'gold' : 'teal'}">${mine ? 'Your country' : 'Country'}</span><h2 style="margin-top:8px">${mj.name}</h2><p class="muted">${B.name}</p></div>
-      ${!mine ? '<div class="card"><b>Visiting.</b> You can explore this country. You can play missions only in your own major\'s courses and in courses shared with your major.</div>' : ''}
+      <div class="realm-head">
+        <span class="ribbon ${mine ? 'gold' : 'teal'}">${mine ? 'Your realm' : 'Visiting realm'}</span>
+        <div class="realm-head-row">
+          ${emblem(R, 'rh-emblem')}
+          <div><h2>${R.name}</h2><p class="rh-ar" lang="ar" dir="rtl">${R.nameAr}</p>
+          <p class="muted">${R.major} · ${R.world.name}</p>
+          <p class="rh-motto">${R.motto}</p></div>
+        </div>
+        ${pillarRow(R)}
+      </div>
+      ${!mine ? '<div class="card"><b>Visiting.</b> You can explore this realm. You can play missions only in your own realm\'s courses and in courses shared with it.</div>' : ''}
       <h3>Cities</h3>
       ${cities.map((c) => {
         const can = St.canPlayCourse(c.id), st = S.courses[c.id], pr = St.courseProgress(c.id);
@@ -121,7 +148,7 @@ export function mapUI({ map, focusId, onCourse, onHome }) {
           ${can ? `<button class="btn sm ${st ? '' : 'gold'}" data-c="${c.id}">${st ? 'Enter city' : 'Start this course'}</button>` : `<button class="btn sm paper" data-v="${c.id}">${icons.lock().replace('<svg', '<svg width="18" height="18"')} View only</button>`}
         </div>`;
       }).join('')}
-      ${COURSES.filter((c) => c.home !== id && c.majors.includes(id)).length ? `<h3>Shared with this country</h3><p class="small muted">${COURSES.filter((c) => c.home !== id && c.majors.includes(id)).map((c) => c.name).join(' · ')}</p>` : ''}
+      ${COURSES.filter((c) => c.home !== id && c.majors.includes(id)).length ? `<h3>Shared with this realm</h3><p class="small muted">${COURSES.filter((c) => c.home !== id && c.majors.includes(id)).map((c) => c.name).join(' · ')}</p>` : ''}
     </div>`;
     panel.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => onCourse(b.dataset.c)));
     panel.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => viewOnlyCourse(b.dataset.v)));

@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Aegis Hold emblem: a snarling wolf's head over a shield bearing a padlock">
+  <defs>
+    <linearGradient id="ag-shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3E4756"/><stop offset=".5" stop-color="#232833"/><stop offset="1" stop-color="#101219"/>
+    </linearGradient>
+    <linearGradient id="ag-crest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E14648"/><stop offset=".55" stop-color="#8E1E22"/><stop offset="1" stop-color="#3E0A0E"/>
+    </linearGradient>
+    <linearGradient id="ag-furL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F2F5F8"/><stop offset=".5" stop-color="#B6BDC7"/><stop offset="1" stop-color="#6C7583"/>
+    </linearGradient>
+    <linearGradient id="ag-furD" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7B8492"/><stop offset=".55" stop-color="#3C434F"/><stop offset="1" stop-color="#1B1F27"/>
+    </linearGradient>
+    <radialGradient id="ag-halo" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#FA7864" stop-opacity=".42"/><stop offset=".62" stop-color="#E14648" stop-opacity=".15"/><stop offset="1" stop-color="#E14648" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ag-eye" cx=".38" cy=".3" r=".85">
+      <stop offset="0" stop-color="#FFF0EC"/><stop offset=".25" stop-color="#FF4A3E"/><stop offset="1" stop-color="#8E0E0E"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="100" cy="100" r="84" fill="url(#ag-halo)"/>
+
+  <!-- shield -->
+  <path d="M100 14 L170 40 v56 c0 42-30 71-70 88 -40-17-70-46-70-88 V40 Z" fill="url(#ag-shield)" stroke="#E14648" stroke-width="3"/>
+  <path d="M100 23 L162 46 v50 c0 37-27 63-62 78 -35-15-62-41-62-78 V46 Z" fill="none" stroke="#9DA3AA" stroke-width="1.3" opacity=".5"/>
+  <g fill="#9DA3AA" opacity=".75">
+    <circle cx="100" cy="27" r="2.3"/><circle cx="42" cy="49" r="2.3"/><circle cx="158" cy="49" r="2.3"/>
+    <circle cx="36" cy="94" r="2.3"/><circle cx="164" cy="94" r="2.3"/>
+  </g>
+
+  <!-- ===== wolf head, 3/4 snarl ===== -->
+  <!-- neck ruff: soft overlapping fur lobes. Radiating spikes here read as a
+       sunburst rather than as fur, so the silhouette stays wavy -->
+  <path d="M100 42
+           C122 42 140 50 150 66 C158 78 160 92 156 104
+           C152 118 142 130 128 138 C118 144 110 150 100 158
+           C90 150 82 144 72 138 C58 130 48 118 44 104
+           C40 92 42 78 50 66 C60 50 78 42 100 42 Z"
+        fill="url(#ag-furD)" stroke="#C6CCD4" stroke-width="1.4"/>
+  <g fill="none" stroke="#8A93A1" stroke-width="1.3" opacity=".55" stroke-linecap="round">
+    <path d="M52 70 C48 84 48 98 52 110"/><path d="M64 58 C58 76 57 94 62 112"/>
+    <path d="M148 70 C152 84 152 98 148 110"/><path d="M136 58 C142 76 143 94 138 112"/>
+    <path d="M70 130 C78 138 88 146 100 152"/><path d="M130 130 C122 138 112 146 100 152"/>
+  </g>
+
+  <!-- ears -->
+  <path d="M70 60 L54 20 L90 46 Z" fill="url(#ag-furD)" stroke="#D7DCE2" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M130 60 L146 20 L110 46 Z" fill="url(#ag-furD)" stroke="#D7DCE2" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M71 55 L62 31 L83 47 Z" fill="#E14648" opacity=".5"/>
+  <path d="M129 55 L138 31 L117 47 Z" fill="#E14648" opacity=".5"/>
+
+  <!-- skull: angular, wedge-shaped -->
+  <path d="M100 46 L126 58 L132 82 L124 100 L112 112 L100 120 L88 112 L76 100 L68 82 L74 58 Z"
+        fill="url(#ag-furL)" stroke="#E6EAEF" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- darker mask down the centre -->
+  <path d="M100 46 L112 58 L108 86 L100 96 L92 86 L88 58 Z" fill="url(#ag-furD)" opacity=".55"/>
+  <!-- fur direction strokes -->
+  <g stroke="#6C7583" stroke-width="1.1" fill="none" opacity=".6" stroke-linecap="round">
+    <path d="M78 62 L74 84"/><path d="M86 56 L82 80"/><path d="M122 62 L126 84"/><path d="M114 56 L118 80"/>
+  </g>
+
+  <!-- angled brows -->
+  <path d="M72 76 L94 84 L91 92 L71 84 Z" fill="#1B1F27"/>
+  <path d="M128 76 L106 84 L109 92 L129 84 Z" fill="#1B1F27"/>
+  <!-- eyes: narrow slits, angled inward -->
+  <path d="M78 86 L94 90 L92 98 L78 94 Z" fill="url(#ag-eye)"/>
+  <path d="M122 86 L106 90 L108 98 L122 94 Z" fill="url(#ag-eye)"/>
+  <path d="M82 89 L89 91 L88 95 L82 93 Z" fill="#45070A"/>
+  <path d="M118 89 L111 91 L112 95 L118 93 Z" fill="#45070A"/>
+
+  <!-- muzzle, long and tapered -->
+  <path d="M100 98 L114 106 L112 124 L100 134 L88 124 L86 106 Z" fill="url(#ag-furL)" stroke="#E6EAEF" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- snarl wrinkles -->
+  <g stroke="#6C7583" stroke-width="1.2" fill="none" stroke-linecap="round">
+    <path d="M90 108 q5-3 9-1"/><path d="M110 108 q-5-3-9-1"/><path d="M92 114 q6-3 11-1"/>
+  </g>
+  <!-- nose -->
+  <path d="M100 112 L107 120 L100 126 L93 120 Z" fill="#14171D"/>
+  <!-- open jaw with fangs -->
+  <path d="M88 126 q12 9 24 0 -3 12-12 14 -9-2-12-14z" fill="#2A0E12" stroke="#C6CCD4" stroke-width="1.1"/>
+  <g fill="#F7FAFC">
+    <path d="M92 128 l3 10 3-10z"/><path d="M108 128 l-3 10 -3-10z"/>
+    <path d="M97 138 l2 6 2-6z" opacity=".85"/>
+  </g>
+
+  <!-- ===== inner crest with padlock ===== -->
+  <path d="M100 116 L142 132 v22 c0 20-18 34-42 42 -24-8-42-22-42-42 v-22 Z" fill="url(#ag-crest)" stroke="#FA7864" stroke-width="2.4"/>
+  <path d="M100 124 L135 137 v17 c0 16-14 27-35 34 -21-7-35-18-35-34 v-17 Z" fill="none" stroke="#FFD9CF" stroke-width="1" opacity=".45"/>
+  <g>
+    <rect x="87" y="152" width="26" height="21" rx="4" fill="#2A0C10" stroke="#FFD9CF" stroke-width="2.1"/>
+    <path d="M91.5 152v-6.5a8.5 8.5 0 0 1 17 0v6.5" fill="none" stroke="#FFD9CF" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="100" cy="160" r="3.2" fill="#FA7864"/>
+    <path d="M100 163.5v5" stroke="#FA7864" stroke-width="2.1" stroke-linecap="round"/>
+  </g>
+</svg>

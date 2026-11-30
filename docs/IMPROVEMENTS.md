@@ -89,3 +89,39 @@ across title, setup, world map, forest district and the stats/desert district.
   NaN guard at the bloom high-pass so this class of failure stays local.
 - Rock colour was multiplied 1.8×, which read grey under the old flat lighting but
   blew out to the bounce colour under the new key. Now 1.25×.
+
+## The Six Realms (identity pass)
+
+Each major is now a realm with its own name, Arabic name, emblem, motto, palette, four
+pillars and world theme — replacing the old country names (Enchanted Forest, Frostpeak
+Village, Sunset Canyon, Highland Keep, Blossom Hollow, Coral Lagoon).
+
+| Realm | Major | Motto | Palette |
+|---|---|---|---|
+| Cognara · الذكاء الاصطناعي | Artificial Intelligence | We learn so we can see. | purple |
+| Aegis Hold · الأمن السيبراني | Cyber Security | Trust nothing. Guard everything. | red / charcoal |
+| Forgehaven · هندسة البرمجيات | Software Engineering | Build it right. Build it to last. | blue / amber |
+| Axiom · علوم الحاسب | Computer Science | From first principles, all things. | black / bronze / gold |
+| Honeyvale · علوم البيانات | Data Science | Every pattern tells a story. | teal-green / gold |
+| Voltreach · هندسة الحاسب والشبكات | Computer & Network Engineering | No node stands alone. | navy / cyan / orange |
+
+- **One config** (`src/data/realms.js`) is the single source of truth; `MAJORS` and the
+  biome display names are derived from it, so a realm's identity changes in one place.
+- **Palettes** were sampled pixel-wise from the swatch row and emblems of
+  `docs/design/six-realms.png` rather than eyeballed.
+- **Emblems and pillar icons** are hand-drawn SVG (`src/assets/realms/`): six emblems and
+  24 pillar icons. The design boards are reference only — no part of
+  them ships, as required by the project rules.
+- **Theming** runs on `--realm-*` custom properties set on `:root` from the player's realm
+  and re-applied on every mode switch. Visiting another realm scopes that realm's variables
+  to the location panel only. The Admin/Instructor portal overrides them back to neutral.
+- **Crystal panels**: every panel and modal is an octagonal gem silhouette with cut
+  corners, inner facet lines and a realm-coloured glow. Implemented in the element's own
+  `background` + `filter` rather than pseudo-elements, because several panels scroll and a
+  positioned interior scrolls away from its frame.
+- **Character setup** picks a realm from crystal cards showing emblem, name, Arabic name,
+  major and motto; choosing one re-themes the whole interface immediately.
+
+Known gaps, for later prompts: the 3D worlds still use their original landscapes (a
+luminous citadel for Cognara, a fortress for Aegis Hold, and so on are not built yet), and
+the characters do not yet wear realm robes.

@@ -43,14 +43,25 @@ Owns the engine and switches modes through `fade(fn, label, destination)`, which
 - `scatter(piece, items)` places vegetation and rocks as `InstancedMesh`es. Near trees cast shadows; the distant ring does not.
 - Shading added on top of the kit: wind sway, snow settling on up-facing surfaces (world normal + noise), warm emissive windows, glowing forest mushrooms.
 
-| Country (major) | Look |
-|---|---|
-| Enchanted Forest (Software Engineering) | Dense deep-green twisted trees, misty green fog, moss roofs, glowing mushroom rings, fireflies |
-| Frostpeak Village (Artificial Intelligence) | Snow terrain, snow-capped pines and roofs, slate tiles, warm lit windows, campfire, frozen lake |
-| Sunset Canyon (Data Science) | Ochre plaster, terracotta roofs, mesas, cacti, dead trees, low sun and dust |
-| Highland Keep (Computer Science) | All-stone houses with wine roofs, keeps and walls, mixed oak/pine |
-| Blossom Hollow (Cyber Security) | White plaster, coral roofs, pink twisted trees, glowing flowers |
-| Coral Lagoon (Computer & Network Engineering) | Teal roofs, palms, rivers and bridges, sand flats |
+| Realm (major) | World theme | Look |
+|---|---|---|
+| Forgehaven — Software Engineering | The Code Forge | Dense deep-green twisted trees, misty green fog, moss roofs, glowing mushroom rings, fireflies |
+| Cognara — Artificial Intelligence | The Cognitive Citadel | Snow terrain, snow-capped pines and roofs, slate tiles, warm lit windows, campfire, frozen lake |
+| Honeyvale — Data Science | The Pattern Gardens | Ochre plaster, terracotta roofs, mesas, cacti, dead trees, low sun and dust |
+| Axiom — Computer Science | The Arcane Library | All-stone houses with wine roofs, keeps and walls, mixed oak/pine |
+| Aegis Hold — Cyber Security | The Secure Fortress | White plaster, coral roofs, pink twisted trees, glowing flowers |
+| Voltreach — Computer & Network Engineering | The Network Citadel | Teal roofs, palms, rivers and bridges, sand flats |
+
+The 3D worlds still carry their original landscapes; this pass renamed and re-themed the
+identity layer (data, UI, emblems) only. Matching each world to its realm's style — a
+luminous citadel for Cognara, a fortress for Aegis Hold — is later work.
+
+### Realms (`src/data/realms.js`)
+One config holds every realm's name, Arabic name, major, motto, palette, four pillars and
+world theme. The UI themes itself from it through `--realm-*` CSS custom properties set on
+`:root`; any subtree can override them, which is how visiting another realm accents just
+that panel. Emblems and pillar icons are hand-drawn SVG in `src/assets/realms/`, inlined at
+build time so nothing extra is fetched under the CSP.
 
 ### Rendering
 ACES tone mapping, per-scene exposure, a colour-grade pass (saturation, contrast, lift/gain, vignette) and selective bloom. Physical sky with fog colour probing; terrain uses a 4-layer splat material with anti-tiling. Quality tiers (`?q=low|high`, auto-detected) change shadow map size, terrain resolution and vegetation counts.

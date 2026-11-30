@@ -10,6 +10,7 @@ import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
 import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
 import './ui/ui.css';
 import './ui/ui-real.css';
+import './ui/realms.css';
 import gsap from 'gsap';
 import { boot } from './app.js';
 // scene builds can stall a frame; keep tweens on real time so fades never hang

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { makeNoise2D, fbm, smooth } from '../engine/noise.js';
 import * as P from '../art/props.js';
+import { realmByBiome } from '../data/realms.js';
 
-// One landscape theme per major (country). Colours are bright and daylight-led, each world with its own mood.
+// One landscape per realm. Names and identity live in data/realms.js; this file holds
+// only the look of the land. `name` is the realm's world theme (e.g. 'The Code Forge').
 export const BIOMES = {
   forest: {
-    name: 'Enchanted Forest', majorId: 'se',
+    name: realmByBiome('forest').world.name, majorId: 'se',
     sky: { top: '#6fb7e8', horizon: '#ffd9c2', bottom: '#f6c9b8', sun: '#fff0c8', sunDir: [0.5, 0.35, -1] },
     fog: ['#f6d8c6', 60, 230], hemi: ['#ffe9d6', '#5a7a3a', 1.15], sun: ['#fff1d6', 2.6],
     ground: { low: '#4f9a4a', high: '#7cbf4a', path: '#b5703e', cliff: '#8a6a4a', accent: '#a3c94a' },
@@ -14,7 +16,7 @@ export const BIOMES = {
     flowers: ['#ffd45a', '#ff8fb8', '#ffffff', '#8fd6ff'], grass: '#5fae4a', rock: '#9a8f80', mountains: ['#6a9a7a', '#8ab08a', '#a8c0a0'], water: null,
   },
   snow: {
-    name: 'Frostpeak Village', majorId: 'ai',
+    name: realmByBiome('snow').world.name, majorId: 'ai',
     sky: { top: '#4a7fc8', horizon: '#ffd7b0', bottom: '#dfe9f8', sun: '#ffe2b0', sunDir: [-0.4, 0.18, -1] },
     fog: ['#dbe6f6', 60, 230], hemi: ['#e6f0ff', '#8aa0c0', 1.25], sun: ['#ffe6c8', 2.3],
     ground: { low: '#eef4fb', high: '#ffffff', path: '#c9b8a8', cliff: '#8a9ab8', accent: '#d6e6f8' },
@@ -23,7 +25,7 @@ export const BIOMES = {
     flowers: ['#7ac0ff'], grass: null, rock: '#8a9ab8', mountains: ['#9ab0d8', '#b8c8e8', '#7f9ac8'], mountainSnow: '#ffffff', water: { frozen: true, y: 0.05 },
   },
   desert: {
-    name: 'Sunset Canyon', majorId: 'ds',
+    name: realmByBiome('desert').world.name, majorId: 'ds',
     sky: { top: '#4a8ad0', horizon: '#ffc78a', bottom: '#f6b47a', sun: '#ffd28a', sunDir: [0.6, 0.12, -1] },
     fog: ['#f7c99a', 65, 240], hemi: ['#fff0d8', '#c0784a', 1.15], sun: ['#ffd6a0', 2.8],
     ground: { low: '#e8b47a', high: '#f2cc94', path: '#c98a5a', cliff: '#c0683a', accent: '#d99a5a' },
@@ -32,7 +34,7 @@ export const BIOMES = {
     flowers: ['#ff6fb0', '#ff9ac8', '#ffd45a'], grass: '#b8a050', rock: '#c0703a', mountains: ['#c0683a', '#d98a52', '#a85a32'], mesas: ['#b8562e', '#d9824a', '#e8a868', '#c96a3a'], water: null,
   },
   castle: {
-    name: 'Highland Keep', majorId: 'cs',
+    name: realmByBiome('castle').world.name, majorId: 'cs',
     sky: { top: '#5a9ad8', horizon: '#e8f0e0', bottom: '#d8e4d0', sun: '#fff4d8', sunDir: [0.3, 0.4, -1] },
     fog: ['#d8e6dc', 60, 235], hemi: ['#f2f6ea', '#4a6a3a', 1.15], sun: ['#fff2dc', 2.6],
     ground: { low: '#5fa04a', high: '#8ac25a', path: '#a89a86', cliff: '#7a7a72', accent: '#e8d24a' },
@@ -41,7 +43,7 @@ export const BIOMES = {
     flowers: ['#ffd45a', '#ffffff', '#b07aff'], grass: '#5a9a42', rock: '#8a8a82', mountains: ['#6a8a7a', '#7a9a8a', '#5a7a6a'], water: null, keep: true,
   },
   blossom: {
-    name: 'Blossom Hollow', majorId: 'cy',
+    name: realmByBiome('blossom').world.name, majorId: 'cy',
     sky: { top: '#5a6ac8', horizon: '#ffb8c8', bottom: '#f8c8d8', sun: '#ffe0e8', sunDir: [0.2, 0.2, -1], stars: 0.6 },
     fog: ['#f4bcd0', 50, 210], hemi: ['#ffe6f0', '#5a8a7a', 1.1], sun: ['#ffd6e6', 2.2],
     ground: { low: '#4aa07a', high: '#6ac08a', path: '#a06a7a', cliff: '#7a6a8a', accent: '#ff8fb8' },
@@ -50,7 +52,7 @@ export const BIOMES = {
     flowers: ['#ff7ac0', '#7ad6ff', '#ffe07a'], glowFlowers: true, grass: '#4a9a6a', rock: '#8a7a9a', mountains: ['#8a7ab8', '#a08ac8', '#7a6aa8'], water: null, bigTree: true,
   },
   lagoon: {
-    name: 'Coral Lagoon', majorId: 'cn',
+    name: realmByBiome('lagoon').world.name, majorId: 'cn',
     sky: { top: '#3aa0e8', horizon: '#c8f0ff', bottom: '#bde8f0', sun: '#fff8d8', sunDir: [0.4, 0.45, -1] },
     fog: ['#c6eef6', 70, 250], hemi: ['#f0fbff', '#3aa0a0', 1.2], sun: ['#fff6e0', 2.8],
     ground: { low: '#f2dca8', high: '#7ccc6a', path: '#d8b880', cliff: '#c8a06a', accent: '#f6e8c0' },

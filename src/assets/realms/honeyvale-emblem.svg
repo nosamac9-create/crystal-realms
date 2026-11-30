@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Honeyvale emblem: a bee over a honeycomb lattice">
+  <defs>
+    <linearGradient id="hv-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD98A"/><stop offset=".5" stop-color="#FBBE5A"/><stop offset="1" stop-color="#C98A20"/>
+    </linearGradient>
+    <linearGradient id="hv-stripe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A3530"/><stop offset="1" stop-color="#15120E"/>
+    </linearGradient>
+    <linearGradient id="hv-wing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".92"/><stop offset=".55" stop-color="#CFF3E4" stop-opacity=".7"/><stop offset="1" stop-color="#64F0DC" stop-opacity=".42"/>
+    </linearGradient>
+    <linearGradient id="hv-comb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBBE5A"/><stop offset="1" stop-color="#B07A1E"/>
+    </linearGradient>
+    <radialGradient id="hv-halo" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#64F0DC" stop-opacity=".38"/><stop offset=".6" stop-color="#47AF86" stop-opacity=".15"/><stop offset="1" stop-color="#47AF86" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="100" cy="100" r="84" fill="url(#hv-halo)"/>
+
+  <!-- hex frame -->
+  <path d="M100 18 L171 59 v82 L100 182 L29 141 V59 Z" fill="none" stroke="#47AF86" stroke-width="2.6"/>
+  <path d="M100 28 L162 64 v72 L100 172 L38 136 V64 Z" fill="none" stroke="#095C58" stroke-width="1.4" opacity=".8"/>
+
+  <!-- honeycomb cells, denser at the corners -->
+  <g fill="none" stroke="url(#hv-comb)" stroke-width="2.4" opacity=".92">
+    <path d="M52 56 l10-6 10 6 v12 l-10 6 -10-6z"/>
+    <path d="M128 56 l10-6 10 6 v12 l-10 6 -10-6z"/>
+    <path d="M40 92 l10-6 10 6 v12 l-10 6 -10-6z"/>
+    <path d="M140 92 l10-6 10 6 v12 l-10 6 -10-6z"/>
+    <path d="M58 132 l10-6 10 6 v12 l-10 6 -10-6z"/>
+    <path d="M122 132 l10-6 10 6 v12 l-10 6 -10-6z"/>
+    <path d="M90 150 l10-6 10 6 v12 l-10 6 -10-6z"/>
+  </g>
+  <g fill="#FBBE5A" opacity=".3">
+    <path d="M52 56 l10-6 10 6 v12 l-10 6 -10-6z"/>
+    <path d="M140 92 l10-6 10 6 v12 l-10 6 -10-6z"/>
+    <path d="M90 150 l10-6 10 6 v12 l-10 6 -10-6z"/>
+  </g>
+
+  <!-- connecting data links between cells -->
+  <g stroke="#47AF86" stroke-width="1.6" opacity=".8" stroke-linecap="round">
+    <path d="M62 68 L50 86"/><path d="M138 68 L150 86"/>
+    <path d="M50 110 L68 126"/><path d="M150 110 L132 126"/>
+    <path d="M78 144 L90 152"/><path d="M122 144 L110 152"/>
+    <path d="M72 56 L128 56"/>
+  </g>
+  <g fill="#64F0DC">
+    <circle cx="62" cy="50" r="2.6"/><circle cx="138" cy="50" r="2.6"/><circle cx="50" cy="86" r="2.6"/>
+    <circle cx="150" cy="86" r="2.6"/><circle cx="68" cy="126" r="2.6"/><circle cx="132" cy="126" r="2.6"/><circle cx="100" cy="144" r="2.6"/>
+  </g>
+
+  <!-- wings -->
+  <g>
+    <ellipse cx="68" cy="74" rx="30" ry="15" transform="rotate(-28 68 74)" fill="url(#hv-wing)" stroke="#CFF3E4" stroke-width="1.4"/>
+    <ellipse cx="132" cy="74" rx="30" ry="15" transform="rotate(28 132 74)" fill="url(#hv-wing)" stroke="#CFF3E4" stroke-width="1.4"/>
+    <g stroke="#8FD8BC" stroke-width=".9" fill="none" opacity=".75">
+      <path d="M50 84 q18-12 38-14"/><path d="M56 90 q16-10 32-12"/>
+      <path d="M150 84 q-18-12-38-14"/><path d="M144 90 q-16-10-32-12"/>
+    </g>
+    <ellipse cx="74" cy="92" rx="20" ry="10" transform="rotate(-14 74 92)" fill="url(#hv-wing)" stroke="#CFF3E4" stroke-width="1.2" opacity=".85"/>
+    <ellipse cx="126" cy="92" rx="20" ry="10" transform="rotate(14 126 92)" fill="url(#hv-wing)" stroke="#CFF3E4" stroke-width="1.2" opacity=".85"/>
+  </g>
+
+  <!-- bee body -->
+  <g>
+    <!-- abdomen -->
+    <ellipse cx="100" cy="116" rx="21" ry="28" fill="url(#hv-body)" stroke="#8A5E10" stroke-width="1.6"/>
+    <path d="M80 106 a21 28 0 0 0 40 0 z" fill="none"/>
+    <g fill="url(#hv-stripe)">
+      <path d="M81.4 106 a21 28 0 0 0 1.6 9 h34 a21 28 0 0 0 1.6-9 z"/>
+      <path d="M85 124 a21 28 0 0 0 4 8 h22 a21 28 0 0 0 4-8 z"/>
+    </g>
+    <path d="M100 136 l5 8 -5 4 -5-4z" fill="#3A3530"/>
+    <!-- thorax -->
+    <ellipse cx="100" cy="86" rx="16" ry="14" fill="url(#hv-stripe)" stroke="#8A5E10" stroke-width="1.4"/>
+    <g stroke="#7A6A52" stroke-width="1" fill="none" opacity=".7">
+      <path d="M90 80 q10 4 20 0"/><path d="M90 90 q10 4 20 0"/>
+    </g>
+    <!-- head -->
+    <circle cx="100" cy="64" r="13" fill="url(#hv-stripe)" stroke="#8A5E10" stroke-width="1.4"/>
+    <ellipse cx="94" cy="62" rx="4" ry="5.4" fill="#FFD98A"/>
+    <ellipse cx="106" cy="62" rx="4" ry="5.4" fill="#FFD98A"/>
+    <circle cx="94" cy="62" r="1.8" fill="#15120E"/><circle cx="106" cy="62" r="1.8" fill="#15120E"/>
+    <!-- antennae -->
+    <path d="M94 54 C90 46 86 42 80 40" stroke="#FBBE5A" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M106 54 C110 46 114 42 120 40" stroke="#FBBE5A" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <circle cx="80" cy="40" r="3" fill="#64F0DC"/><circle cx="120" cy="40" r="3" fill="#64F0DC"/>
+    <!-- legs -->
+    <g stroke="#8A5E10" stroke-width="2.2" fill="none" stroke-linecap="round">
+      <path d="M86 92 L72 102"/><path d="M114 92 L128 102"/>
+      <path d="M86 100 L74 112"/><path d="M114 100 L126 112"/>
+    </g>
+  </g>
+</svg>

@@ -1,14 +1,14 @@
+import { REALMS } from './realms.js';
+
 // Mock content standing in for the Admin-prepared, Instructor-approved course material and the generated item bank.
 // Missions and questions are in English (exam language). Hints/explanations exist in English and Arabic (technical terms in English).
 
-export const MAJORS = [
-  { id: 'se', name: 'Software Engineering', biome: 'forest', color: '#4f9a4a' },
-  { id: 'ai', name: 'Artificial Intelligence', biome: 'snow', color: '#7fb0e8' },
-  { id: 'ds', name: 'Data Science', biome: 'desert', color: '#e0904a' },
-  { id: 'cs', name: 'Computer Science', biome: 'castle', color: '#5a7ac0' },
-  { id: 'cy', name: 'Cyber Security', biome: 'blossom', color: '#e86a92' },
-  { id: 'cn', name: 'Computer & Network Engineering', biome: 'lagoon', color: '#2fb0b0' },
-];
+// Majors are realms. Names, colours and biomes all come from data/realms.js so there
+// is exactly one place to change a realm's identity.
+export const MAJORS = REALMS.map((r) => ({
+  id: r.id, name: r.major, biome: r.biome, color: r.palette.primary,
+  realm: r.name, realmAr: r.nameAr, realmKey: r.key, motto: r.motto,
+}));
 export const majorById = (id) => MAJORS.find((m) => m.id === id);
 
 // Courses = cities. `majors` lists who may play it (shared courses list several majors).

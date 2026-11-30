@@ -1,6 +1,8 @@
 import { el, ui, icons, esc } from './dom.js';
 import * as St from '../state.js';
 import { courseById, MISSION_NAMES, conceptById } from '../data/content.js';
+import { realmById } from '../data/realms.js';
+import { emblem, scopeRealm } from './realm-ui.js';
 import * as Panels from './panels.js';
 import { G, worldMap, house, logout } from '../app.js';
 
@@ -16,6 +18,10 @@ export class Hud {
           <span class="medal">${esc(S.profile.displayName[0] || 'S')}<small>Lv ${S.level}</small></span>
           <span style="text-align:start"><span class="nm">${esc(S.profile.displayName)}</span><span class="xp"><i style="width:0%"></i></span><span class="small muted xptxt"></span></span>
         </button>
+        <div class="hud-realm" title="${esc(realmById(S.profile.major).major)}">
+          ${emblem(realmById(S.profile.major))}
+          <span><b>${esc(realmById(S.profile.major).name)}</b><i lang="ar" dir="rtl">${esc(realmById(S.profile.major).nameAr)}</i></span>
+        </div>
         <div class="compass" aria-hidden="true"><div class="strip"></div><div class="needle"></div></div>
         <div class="hud-btns">
           ${btn('hub', 'quest', 'Mission hub')}${btn('knowledge', 'crystal', 'Knowledge map')}${btn('library', 'book', 'Course library')}${btn('planner', 'calendar', 'Exam planner')}
@@ -28,6 +34,9 @@ export class Hud {
       <div class="keyhelp">${G.input.isTouch ? 'Drag to look · Joystick to move' : 'WASD move · Shift run · Space jump · Drag to look · E interact'}</div>
     </div>`);
     ui().appendChild(this.root);
+    // when the district belongs to another realm, accent just the location plate
+    const here = realmById(courseById(courseId).home);
+    scopeRealm(this.root.querySelector('.place'), here);
     this.compass = this.root.querySelector('.compass .strip');
     this.promptEl = this.root.querySelector('.prompt');
     this.root.addEventListener('click', (e) => {

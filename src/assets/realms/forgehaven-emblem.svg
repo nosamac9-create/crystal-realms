@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Forgehaven emblem: a dragon coiled around a gear marked with angle brackets">
+  <defs>
+    <linearGradient id="fh-steel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D3DBE4"/><stop offset=".45" stop-color="#7C8898"/><stop offset="1" stop-color="#333C49"/>
+    </linearGradient>
+    <linearGradient id="fh-scale" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A8D4F5"/><stop offset=".4" stop-color="#3B7FC4"/><stop offset="1" stop-color="#102B58"/>
+    </linearGradient>
+    <linearGradient id="fh-scale2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6FAEE4"/><stop offset=".6" stop-color="#22559A"/><stop offset="1" stop-color="#0B1E42"/>
+    </linearGradient>
+    <linearGradient id="fh-amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE0A8"/><stop offset=".5" stop-color="#FAA93E"/><stop offset="1" stop-color="#A85E10"/>
+    </linearGradient>
+    <radialGradient id="fh-halo" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#64E6F0" stop-opacity=".4"/><stop offset=".6" stop-color="#478BD7" stop-opacity=".16"/><stop offset="1" stop-color="#478BD7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fh-hex" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17365F"/><stop offset="1" stop-color="#081529"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="100" cy="100" r="86" fill="url(#fh-halo)"/>
+
+  <!-- ===== gear ring ===== -->
+  <g>
+    <g fill="url(#fh-steel)" stroke="#D7DEE7" stroke-width="1">
+      <g><path d="M93 16 h14 l3 20 h-20 z"/></g>
+      <g transform="rotate(45 100 100)"><path d="M93 16 h14 l3 20 h-20 z"/></g>
+      <g transform="rotate(90 100 100)"><path d="M93 16 h14 l3 20 h-20 z"/></g>
+      <g transform="rotate(135 100 100)"><path d="M93 16 h14 l3 20 h-20 z"/></g>
+      <g transform="rotate(180 100 100)"><path d="M93 16 h14 l3 20 h-20 z"/></g>
+      <g transform="rotate(225 100 100)"><path d="M93 16 h14 l3 20 h-20 z"/></g>
+      <g transform="rotate(270 100 100)"><path d="M93 16 h14 l3 20 h-20 z"/></g>
+      <g transform="rotate(315 100 100)"><path d="M93 16 h14 l3 20 h-20 z"/></g>
+    </g>
+    <circle cx="100" cy="100" r="64" fill="none" stroke="url(#fh-steel)" stroke-width="16"/>
+    <circle cx="100" cy="100" r="72" fill="none" stroke="#E2E8EF" stroke-width="1.2" opacity=".6"/>
+    <circle cx="100" cy="100" r="56" fill="none" stroke="#2B3340" stroke-width="1.5" opacity=".85"/>
+    <g fill="#2A313C">
+      <circle cx="100" cy="44" r="3.2"/><circle cx="140" cy="60" r="3.2"/><circle cx="156" cy="100" r="3.2"/>
+      <circle cx="140" cy="140" r="3.2"/><circle cx="100" cy="156" r="3.2"/><circle cx="60" cy="140" r="3.2"/>
+      <circle cx="44" cy="100" r="3.2"/><circle cx="60" cy="60" r="3.2"/>
+    </g>
+  </g>
+
+  <!-- ===== dragon: tail bottom-left, body up the right side, head top-right ===== -->
+  <!-- tail tip -->
+  <path d="M30 168 c10 2 18 0 24-6" fill="none" stroke="url(#fh-scale2)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M30 166 l10 3 -7 7z" fill="url(#fh-amber)" stroke="#FFE2B0" stroke-width=".9"/>
+  <!-- main coil: sweeps under the gear, up the right flank, to the head -->
+  <path d="M54 162 C72 174 102 174 126 158 C150 142 164 112 160 80"
+        fill="none" stroke="url(#fh-scale)" stroke-width="21" stroke-linecap="round"/>
+  <path d="M54 162 C72 174 102 174 126 158 C150 142 164 112 160 80"
+        fill="none" stroke="#A8D4F5" stroke-width="5" stroke-linecap="round" opacity=".45"/>
+  <!-- belly plates along the inside of the coil -->
+  <g stroke="#C9E4FA" stroke-width="1.6" fill="none" opacity=".65">
+    <path d="M66 166 l3-7"/><path d="M80 170 l2-8"/><path d="M96 170 l1-8"/><path d="M112 165 l0-8"/>
+    <path d="M126 157 l-3-8"/><path d="M140 144 l-6-6"/><path d="M150 126 l-8-4"/><path d="M156 106 l-8-2"/>
+  </g>
+  <!-- dorsal spines, sitting directly on the coil's outer edge -->
+  <g fill="url(#fh-amber)" stroke="#FFE2B0" stroke-width="1.1" stroke-linejoin="round">
+    <path d="M88 172 l-3 14 14-9z"/>
+    <path d="M112 166 l3 14 12-12z"/>
+    <path d="M134 150 l9 11 7-15z"/>
+    <path d="M151 126 l13 5 0-16z"/>
+    <path d="M159 100 l14-1 -5-15z"/>
+  </g>
+
+  <!-- wing rising behind the top-right -->
+  <path d="M138 62 C150 40 170 28 188 30 c-10 8-16 17-18 27 11-2 21 1 28 7 -12 2-21 8-27 17 -9-11-19-16-33-19z"
+        fill="url(#fh-scale2)" stroke="#A8D4F5" stroke-width="1.4" stroke-linejoin="round" opacity=".92"/>
+  <g stroke="#C9E4FA" stroke-width="1" fill="none" opacity=".5">
+    <path d="M142 64 C154 48 168 38 182 34"/><path d="M146 72 C158 60 172 54 186 52"/>
+  </g>
+
+  <!-- neck into the head -->
+  <path d="M160 80 C158 64 150 52 140 44" fill="none" stroke="url(#fh-scale)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- dragon head, snarling, facing left-down over the gear -->
+  <g transform="translate(132 38) rotate(-34) scale(1.18)">
+    <!-- skull -->
+    <path d="M0 0 C12-10 32-12 46-3 c9 6 12 15 8 23 -4 8-14 12-25 11 L8 29 -4 18 Z"
+          fill="url(#fh-scale)" stroke="#C9E4FA" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- snout + nostril -->
+    <path d="M46-3 c10 1 19 6 24 14 -7 5-17 6-26 3z" fill="url(#fh-scale2)" stroke="#C9E4FA" stroke-width="1.3"/>
+    <circle cx="64" cy="10" r="2" fill="#07182F"/>
+    <!-- lower jaw, open -->
+    <path d="M30 28 c12 4 24 3 32-2 -1 11-11 18-24 17 -5-4-7-9-8-15z" fill="#0B1E42" stroke="#C9E4FA" stroke-width="1.2" stroke-linejoin="round"/>
+    <!-- teeth -->
+    <g fill="#EAF4FD">
+      <path d="M38 27 l2 7 3-6z"/><path d="M48 27 l2 7 3-6z"/><path d="M58 25 l1 6 3-5z"/>
+      <path d="M40 41 l-2-6 5 1z"/><path d="M50 42 l-2-6 5 1z"/>
+    </g>
+    <!-- horns sweeping back -->
+    <path d="M6 -4 L-16 -24 L4 -14 Z" fill="url(#fh-amber)" stroke="#FFE2B0" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M20 -8 L8 -32 L30 -12 Z" fill="url(#fh-amber)" stroke="#FFE2B0" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M34 -8 L34 -28 L46 -8 Z" fill="url(#fh-amber)" stroke="#FFE2B0" stroke-width="1" stroke-linejoin="round"/>
+    <!-- jaw spike -->
+    <path d="M2 20 L-14 30 L2 30 Z" fill="url(#fh-amber)" stroke="#FFE2B0" stroke-width=".9"/>
+    <!-- brow + eye -->
+    <path d="M18 2 L34 6 L32 11 L17 7 Z" fill="#07182F"/>
+    <ellipse cx="27" cy="11" rx="6" ry="4.2" fill="#FFD58A"/>
+    <ellipse cx="27" cy="11" rx="1.8" ry="3.6" fill="#2A1400"/>
+    <!-- cheek scales -->
+    <g stroke="#A8D4F5" stroke-width=".9" fill="none" opacity=".6">
+      <path d="M10 14 q6 4 13 4"/><path d="M8 22 q6 4 13 4"/>
+    </g>
+  </g>
+
+  <!-- ===== central hex plate with </> ===== -->
+  <path d="M100 54 L140 77 v46 L100 146 L60 123 V77 Z" fill="url(#fh-hex)" stroke="#64E6F0" stroke-width="2.8"/>
+  <path d="M100 63 L132 81 v38 L100 137 L68 119 V81 Z" fill="none" stroke="#478BD7" stroke-width="1.2" opacity=".7"/>
+  <g fill="none" stroke="#64E6F0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M87 87 L74 100 L87 113"/>
+    <path d="M113 87 L126 100 L113 113"/>
+  </g>
+  <path d="M106 83 L94 117" stroke="#FAA93E" stroke-width="4.4" stroke-linecap="round"/>
+
+  <!-- forge sparks -->
+  <g fill="#FAA93E">
+    <circle cx="46" cy="60" r="2.4"/><circle cx="38" cy="74" r="1.6" opacity=".8"/><circle cx="56" cy="46" r="1.8" opacity=".9"/>
+  </g>
+</svg>

@@ -7,6 +7,8 @@ import { createStudio } from './scenes/studio.js';
 import { createHouse } from './scenes/house.js';
 import { createEscapeRoom } from './scenes/escape.js';
 import { MAJORS, CHAPTERS, courseById, majorById } from './data/content.js';
+import { realmById, applyRealmTheme } from './data/realms.js';
+import { emblem } from './ui/realm-ui.js';
 import * as St from './state.js';
 import { el, ui, toast, closeAll, anyModal } from './ui/dom.js';
 import { Hud } from './ui/hud.js';
@@ -34,6 +36,8 @@ export async function boot() {
   }
   setInterval(checkBreak, 30000);
   const s = St.state();
+  // theme the whole interface from the player's realm before the first screen paints
+  applyRealmTheme(realmById(s.profile?.major));
   if (!s.session) return title();
   routeAfterLogin(s.session.role);
 }
@@ -61,12 +65,23 @@ const STEPS = { district: ['Shaping the land', 'Raising the village', 'Planting 
 // destination: { place, region, color, kind }
 async function fade(fn, label = '', dest = null) {
   cover ??= document.body.appendChild(el(`<div class="loading" style="display:none"><div class="ld">
+    <div class="ld-emblem"></div>
     <svg class="ld-gem" viewBox="0 0 64 96" aria-hidden="true"><path d="M32 2 L60 34 L32 94 L4 34 Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 34 H60 M32 2 L20 34 L32 94 L44 34 Z" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".6"/></svg>
-    <p class="ld-region"></p><h1 class="ld-place"></h1>
+    <p class="ld-region"></p><h1 class="ld-place"></h1><p class="lmotto"></p>
     <div class="ld-bar"><i></i></div><p class="ld-step"></p>
     <p class="ld-tip"></p></div></div>`));
   const d = dest || { place: label || 'Crystal Realms', kind: 'default' };
-  cover.style.setProperty('--ld', d.color || '#d6b26e');
+  // Re-apply the player's realm on every mode switch: the profile can change
+  // between screens (login restores a saved profile, setup picks a new realm),
+  // and the theme has to follow it rather than whatever was set at boot.
+  applyRealmTheme(realmById(St.state().profile?.major));
+  cover.style.setProperty('--ld', d.color || 'var(--realm-glow)');
+  // a destination in another realm wears that realm's colours and emblem
+  const dRealm = d.realm || realmById(St.state().profile?.major);
+  applyRealmTheme(dRealm, cover);
+  const emb = cover.querySelector('.ld-emblem');
+  emb.innerHTML = d.kind === 'district' || d.kind === 'map' ? emblem(dRealm) : '';
+  cover.querySelector('.lmotto').textContent = d.kind === 'district' ? dRealm.motto : '';
   cover.querySelector('.ld-region').textContent = d.region || '';
   cover.querySelector('.ld-place').textContent = d.place;
   cover.querySelector('.ld-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
@@ -111,7 +126,7 @@ export function worldMap(focusId) {
     G.input.onTap = null; // the map handles its own clicks/taps
     Screens.mapUI({ map, focusId, onCourse: (courseId) => openCourse(courseId), onHome: () => G.course ? district(G.course, G.ch) : null });
     if (focusId) setTimeout(() => map.focus(focusId), 300);
-  }, '', { place: 'The College', region: 'World map', kind: 'map' });
+  }, '', { place: 'The College', region: 'Six realms, one academy', kind: 'map' });
 }
 export async function openCourse(courseId) {
   const S = St.state();
@@ -159,7 +174,7 @@ export function district(courseId, chId) {
     G.input.enabled = true;
     // narrative entry line from the Game Management Agent
     setTimeout(() => toast(`${course.name} · ${ch.name}. Villagers with <b>!</b> have quests for you.`, { icon: 'quest', ms: 5200 }), 600);
-  }, '', { place: ch.name, region: `${course.name}, ${majorById(course.home).name}`, color: majorById(course.home).color, kind: 'district' });
+  }, '', (() => { const r = realmById(course.home); return { place: ch.name, region: `${course.name} · ${r.name}`, color: r.palette.primary, kind: 'district', realm: r }; })());
 }
 
 export function startMission(q) {
