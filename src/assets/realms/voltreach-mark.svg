@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 48 48" role="img" aria-label="Voltreach mark">
+  <circle cx="24" cy="24" r="19" fill="none" stroke="#03BEF1" stroke-width="2"/>
+  <ellipse cx="24" cy="24" rx="8" ry="19" fill="none" stroke="#03BEF1" stroke-width="1.4"/>
+  <path d="M5 24h38" stroke="#03BEF1" stroke-width="1.4"/>
+  <g fill="none" stroke="#8FA6BA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 20 L10 13 L4 16"/><path d="M18 26 L7 25 L2 29"/>
+    <path d="M29 20 L38 13 L44 16"/><path d="M30 26 L41 25 L46 29"/>
+  </g>
+  <ellipse cx="24" cy="30" rx="6" ry="8" fill="#243A55" stroke="#9FB6C9" stroke-width="1.4"/>
+  <ellipse cx="24" cy="21" rx="5" ry="4.4" fill="#35506F" stroke="#9FB6C9" stroke-width="1.2"/>
+  <circle cx="24" cy="20" r="2.6" fill="#3CF0FA"/>
+  <rect x="21" y="27" width="6" height="3" rx="1" fill="#F07E3D"/>
+</svg>

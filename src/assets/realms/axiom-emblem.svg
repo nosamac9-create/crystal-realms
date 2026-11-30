@@ -1,91 +1,138 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Axiom emblem: a stag with a star between its antlers above an open book">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" role="img" aria-label="Axiom emblem: a golden stag with branching antlers and a star, rising from an open book inside a golden ring">
   <defs>
-    <linearGradient id="ax-gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFE9B0"/><stop offset=".45" stop-color="#FAC86B"/><stop offset="1" stop-color="#AA6B32"/>
+    <linearGradient id="ax-gold" x1=".12" y1="0" x2=".88" y2="1">
+      <stop offset="0" stop-color="#FFF6D8"/><stop offset=".2" stop-color="#FFE09A"/>
+      <stop offset=".48" stop-color="#F2BE5C"/><stop offset=".74" stop-color="#B9822A"/><stop offset="1" stop-color="#6E4A10"/>
     </linearGradient>
-    <linearGradient id="ax-deep" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#C79348"/><stop offset="1" stop-color="#7A4A1E"/>
+    <linearGradient id="ax-goldDark" x1=".15" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#E8C77E"/><stop offset=".5" stop-color="#A8752A"/><stop offset="1" stop-color="#53350C"/>
     </linearGradient>
-    <linearGradient id="ax-book" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFF2D4"/><stop offset="1" stop-color="#D9B374"/>
+    <linearGradient id="ax-pelt" x1=".25" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#FFFAEC"/><stop offset=".3" stop-color="#F0DFC0"/>
+      <stop offset=".62" stop-color="#C6A878"/><stop offset=".85" stop-color="#8A6B3C"/><stop offset="1" stop-color="#4A3718"/>
     </linearGradient>
-    <radialGradient id="ax-halo" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#F0D246" stop-opacity=".38"/><stop offset=".62" stop-color="#AA6B32" stop-opacity=".14"/><stop offset="1" stop-color="#AA6B32" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="ax-page" x1=".2" y1="0" x2=".7" y2="1">
+      <stop offset="0" stop-color="#FFFBF0"/><stop offset=".5" stop-color="#F0E2C2"/><stop offset="1" stop-color="#C6A878"/>
+    </linearGradient>
     <radialGradient id="ax-star" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#FFFFFF"/><stop offset=".4" stop-color="#FFEFAE"/><stop offset="1" stop-color="#F0D246" stop-opacity="0"/>
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset=".3" stop-color="#FFF0B8"/>
+      <stop offset=".65" stop-color="#F2BE5C" stop-opacity=".5"/><stop offset="1" stop-color="#F2BE5C" stop-opacity="0"/>
     </radialGradient>
+    <radialGradient id="ax-halo" cx=".5" cy=".5" r=".52">
+      <stop offset="0" stop-color="#F0D246" stop-opacity=".3"/><stop offset=".55" stop-color="#AA6B32" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#AA6B32" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="ax-bevel" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.8" result="b"/>
+      <feOffset in="b" dx="1.3" dy="1.8" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="inner"/>
+      <feFlood flood-color="#2A1A06" flood-opacity=".8"/>
+      <feComposite in2="inner" operator="in" result="sh"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sh"/></feMerge>
+    </filter>
+    <filter id="ax-glow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="4" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="ax-soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#120B02" flood-opacity=".8"/>
+    </filter>
   </defs>
 
-  <circle cx="100" cy="100" r="86" fill="url(#ax-halo)"/>
+  <circle cx="110" cy="108" r="100" fill="url(#ax-halo)"/>
 
-  <!-- constellation ring -->
-  <circle cx="100" cy="98" r="72" fill="none" stroke="url(#ax-gold)" stroke-width="2" opacity=".75"/>
-  <circle cx="100" cy="98" r="64" fill="none" stroke="#AA6B32" stroke-width="1" opacity=".6" stroke-dasharray="3 7"/>
-  <g fill="#FAC86B">
-    <circle cx="100" cy="26" r="2.6"/><circle cx="151" cy="47" r="2"/><circle cx="172" cy="98" r="2.6"/>
-    <circle cx="151" cy="149" r="2"/><circle cx="49" cy="149" r="2"/><circle cx="28" cy="98" r="2.6"/><circle cx="49" cy="47" r="2"/>
+  <!-- ===== thin golden rings with light rays ===== -->
+  <circle cx="110" cy="108" r="84" fill="none" stroke="url(#ax-gold)" stroke-width="2.4" opacity=".95"/>
+  <circle cx="110" cy="108" r="76" fill="none" stroke="url(#ax-goldDark)" stroke-width="1.2" opacity=".8" stroke-dasharray="14 9"/>
+  <circle cx="110" cy="108" r="68" fill="none" stroke="#C9922E" stroke-width="1" opacity=".5" stroke-dasharray="3 8"/>
+  <g stroke="url(#ax-gold)" stroke-width="1.4" opacity=".75" stroke-linecap="round">
+    <path d="M14 108 h34"/><path d="M172 108 h34"/>
+    <path d="M30 70 l20 10"/><path d="M190 70 l-20 10"/>
+    <path d="M30 146 l20-10"/><path d="M190 146 l-20-10"/>
+  </g>
+  <g fill="#FFEFAE" filter="url(#ax-glow)">
+    <path d="M40 108 l2.6 6.4 6.4 2.6 -6.4 2.6 -2.6 6.4 -2.6-6.4 -6.4-2.6 6.4-2.6z" transform="translate(0,-9)"/>
+    <path d="M180 108 l2.6 6.4 6.4 2.6 -6.4 2.6 -2.6 6.4 -2.6-6.4 -6.4-2.6 6.4-2.6z" transform="translate(0,-9)"/>
   </g>
 
-  <!-- antlers -->
-  <g fill="none" stroke="url(#ax-gold)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M86 70 C78 58 70 50 58 44"/>
-    <path d="M80 62 C70 60 62 56 54 56"/>
-    <path d="M76 54 C68 48 62 40 60 30"/>
-    <path d="M84 48 C80 38 78 30 80 20"/>
-    <path d="M114 70 C122 58 130 50 142 44"/>
-    <path d="M120 62 C130 60 138 56 146 56"/>
-    <path d="M124 54 C132 48 138 40 140 30"/>
-    <path d="M116 48 C120 38 122 30 120 20"/>
+  <!-- ===== branching antlers ===== -->
+  <g fill="none" stroke="url(#ax-gold)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" filter="url(#ax-soft)">
+    <!-- left beam + tines -->
+    <path d="M94 76 C84 58 70 42 48 30"/>
+    <path d="M86 62 C72 58 58 54 44 56"/>
+    <path d="M80 52 C70 42 62 30 60 16"/>
+    <path d="M90 46 C86 34 86 24 90 12"/>
+    <path d="M70 48 C58 42 48 36 38 36"/>
+    <!-- right beam + tines -->
+    <path d="M126 76 C136 58 150 42 172 30"/>
+    <path d="M134 62 C148 58 162 54 176 56"/>
+    <path d="M140 52 C150 42 158 30 160 16"/>
+    <path d="M130 46 C134 34 134 24 130 12"/>
+    <path d="M150 48 C162 42 172 36 182 36"/>
   </g>
-  <g fill="none" stroke="#FFE9B0" stroke-width="1.6" stroke-linecap="round" opacity=".55">
-    <path d="M86 70 C78 58 70 50 58 44"/><path d="M114 70 C122 58 130 50 142 44"/>
+  <g fill="none" stroke="#FFF6D8" stroke-width="2" stroke-linecap="round" opacity=".6">
+    <path d="M94 76 C84 58 70 42 48 30"/><path d="M126 76 C136 58 150 42 172 30"/>
+    <path d="M86 62 C72 58 58 54 44 56"/><path d="M134 62 C148 58 162 54 176 56"/>
   </g>
-  <!-- antler tip stars -->
-  <g fill="#FFEFAE">
-    <circle cx="58" cy="44" r="2.4"/><circle cx="54" cy="56" r="2"/><circle cx="60" cy="30" r="2.2"/><circle cx="80" cy="20" r="2.2"/>
-    <circle cx="142" cy="44" r="2.4"/><circle cx="146" cy="56" r="2"/><circle cx="140" cy="30" r="2.2"/><circle cx="120" cy="20" r="2.2"/>
-  </g>
-
-  <!-- the star between the antlers -->
-  <circle cx="100" cy="30" r="18" fill="url(#ax-star)"/>
-  <path d="M100 12 L104.6 25.8 L119 26 L107.4 34.4 L111.7 48.4 L100 40 L88.3 48.4 L92.6 34.4 L81 26 L95.4 25.8 Z"
-        fill="#FFEFAE" stroke="#FFFFFF" stroke-width="1"/>
-
-  <!-- stag head -->
-  <g>
-    <!-- ears -->
-    <path d="M78 76 C68 72 60 74 56 80 c6 6 14 8 22 6z" fill="url(#ax-deep)" stroke="#FFE9B0" stroke-width="1.2"/>
-    <path d="M122 76 C132 72 140 74 144 80 c-6 6-14 8-22 6z" fill="url(#ax-deep)" stroke="#FFE9B0" stroke-width="1.2"/>
-    <!-- head + neck -->
-    <path d="M100 66 c13 0 22 9 24 22 1 8 0 15-2 21 -2 9-5 17-9 24 -3 6-8 10-13 10 s-10-4-13-10c-4-7-7-15-9-24 -2-6-3-13-2-21 2-13 11-22 24-22z"
-          fill="url(#ax-gold)" stroke="#FFF2D4" stroke-width="1.6"/>
-    <!-- muzzle -->
-    <path d="M100 118 c7 0 12 5 12 12 0 6-3 11-7 14 l-5 4 -5-4c-4-3-7-8-7-14 0-7 5-12 12-12z"
-          fill="url(#ax-deep)" stroke="#FFE9B0" stroke-width="1.3"/>
-    <path d="M100 128 l4.5 5 -4.5 4 -4.5-4z" fill="#2A1B0C"/>
-    <!-- eyes -->
-    <ellipse cx="88" cy="92" rx="5.2" ry="6.4" fill="#2A1B0C"/>
-    <ellipse cx="112" cy="92" rx="5.2" ry="6.4" fill="#2A1B0C"/>
-    <circle cx="86.4" cy="89.6" r="1.7" fill="#FFF2D4" opacity=".95"/>
-    <circle cx="110.4" cy="89.6" r="1.7" fill="#FFF2D4" opacity=".95"/>
-    <!-- brow line + cheek facets -->
-    <path d="M80 84 q8-5 16-3" stroke="#7A4A1E" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-    <path d="M120 84 q-8-5-16-3" stroke="#7A4A1E" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-    <path d="M100 76 v34" stroke="#FFF2D4" stroke-width="1" opacity=".45"/>
+  <g fill="#FFF2C8">
+    <circle cx="48" cy="30" r="2.8"/><circle cx="44" cy="56" r="2.4"/><circle cx="60" cy="16" r="2.6"/>
+    <circle cx="90" cy="12" r="2.6"/><circle cx="38" cy="36" r="2.2"/>
+    <circle cx="172" cy="30" r="2.8"/><circle cx="176" cy="56" r="2.4"/><circle cx="160" cy="16" r="2.6"/>
+    <circle cx="130" cy="12" r="2.6"/><circle cx="182" cy="36" r="2.2"/>
   </g>
 
-  <!-- open book -->
-  <g>
-    <path d="M100 150 C88 142 72 139 56 141 v30 c16-2 32 1 44 9z" fill="url(#ax-book)" stroke="#AA6B32" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M100 150 C112 142 128 139 144 141 v30 c-16-2-32 1-44 9z" fill="url(#ax-book)" stroke="#AA6B32" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M100 150 v30" stroke="#AA6B32" stroke-width="2.2"/>
-    <g stroke="#AA6B32" stroke-width="1.1" opacity=".55" stroke-linecap="round">
-      <path d="M64 150h26"/><path d="M64 157h26"/><path d="M64 164h22"/>
-      <path d="M110 150h26"/><path d="M110 157h26"/><path d="M114 164h22"/>
+  <!-- ===== the star between the antlers ===== -->
+  <circle cx="110" cy="34" r="26" fill="url(#ax-star)"/>
+  <g filter="url(#ax-glow)">
+    <path d="M110 6 L114.5 27 L136 32 L114.5 37 L110 62 L105.5 37 L84 32 L105.5 27 Z" fill="#FFF8DC"/>
+    <path d="M110 14 L112 30 L128 32 L112 34 L110 52 L108 34 L92 32 L108 30 Z" fill="#FFFFFF"/>
+  </g>
+
+  <!-- ===== stag head, 3/4 profile facing right ===== -->
+  <g filter="url(#ax-soft)">
+    <!-- neck and mane -->
+    <path d="M96 104 C92 118 88 134 86 152 c-2 14 4 22 14 24 l30-2 c8-6 10-16 8-26 -3-14-8-28-14-40z"
+          fill="url(#ax-pelt)"/>
+    <path d="M96 104 C92 118 88 134 86 152 c-2 14 4 22 14 24" fill="none" stroke="url(#ax-goldDark)" stroke-width="2" opacity=".8"/>
+    <g stroke="#A8824A" stroke-width="1.3" fill="none" opacity=".55" stroke-linecap="round">
+      <path d="M100 116 C96 132 94 148 96 164"/><path d="M110 120 C107 136 106 152 108 168"/>
+      <path d="M120 124 C118 140 118 154 120 166"/>
     </g>
-    <!-- page glow where the star falls -->
-    <path d="M100 150 C94 146 86 144 78 144" stroke="#FFEFAE" stroke-width="1.6" fill="none" opacity=".8"/>
-    <path d="M100 150 C106 146 114 144 122 144" stroke="#FFEFAE" stroke-width="1.6" fill="none" opacity=".8"/>
+    <!-- skull: muzzle points right -->
+    <path d="M94 78 C104 70 118 70 128 78 c8 6 14 14 20 20 6 6 10 11 10 16 0 5-5 8-12 8 l-18-1
+             c-10 0-20-4-26-11 -6-7-10-17-8-32z" fill="url(#ax-pelt)"/>
+    <!-- muzzle top highlight -->
+    <path d="M128 80 c10 6 18 14 24 22 -4 3-10 4-16 2z" fill="#FFFAEC" opacity=".55"/>
+    <!-- nose + mouth -->
+    <path d="M152 112 c4 1 6 3 6 6 0 3-4 5-9 5 l-4-1z" fill="#3E2C12"/>
+    <path d="M146 122 q6 2 10 0" stroke="#5C431C" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <!-- ears -->
+    <path d="M92 76 C80 68 68 68 62 74 c6 10 16 16 28 16z" fill="url(#ax-goldDark)" stroke="#FFE09A" stroke-width="1.3"/>
+    <path d="M124 70 C126 56 136 48 146 48 c0 12-6 22-16 28z" fill="url(#ax-goldDark)" stroke="#FFE09A" stroke-width="1.3"/>
+    <path d="M90 78 C82 74 74 74 70 77 c5 6 12 9 20 9z" fill="#7A5A28" opacity=".7"/>
+    <!-- eye -->
+    <ellipse cx="124" cy="92" rx="6.5" ry="5" fill="#2A1B06" transform="rotate(-10 124 92)"/>
+    <ellipse cx="124" cy="91" rx="4.4" ry="3.2" fill="#FFC75A" transform="rotate(-10 124 91)"/>
+    <ellipse cx="124.5" cy="91.4" rx="1.7" ry="2.6" fill="#2A1B06" transform="rotate(-10 124 91)"/>
+    <circle cx="122.2" cy="89.4" r="1.2" fill="#FFF8E0"/>
+    <!-- brow -->
+    <path d="M114 84 q10-4 18 0" stroke="#8A6B3C" stroke-width="1.8" fill="none" stroke-linecap="round"/>
   </g>
+
+  <!-- ===== open book ===== -->
+  <g filter="url(#ax-soft)">
+    <path d="M110 170 C96 160 74 156 52 158 v30 c22-2 44 2 58 12 z" fill="url(#ax-page)" stroke="url(#ax-goldDark)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M110 170 C124 160 146 156 168 158 v30 c-22-2-44 2-58 12 z" fill="url(#ax-page)" stroke="url(#ax-goldDark)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M110 170 v30" stroke="url(#ax-goldDark)" stroke-width="2.6"/>
+    <!-- cover edges -->
+    <path d="M52 188 c22-2 44 2 58 12 14-10 36-14 58-12 l-4 8 c-20-2-40 2-54 11 -14-9-34-13-54-11z"
+          fill="url(#ax-gold)" stroke="#FFE09A" stroke-width="1"/>
+    <g stroke="#B08A4A" stroke-width="1.2" opacity=".55" stroke-linecap="round">
+      <path d="M62 167h36"/><path d="M62 175h36"/><path d="M64 183h32"/>
+      <path d="M122 167h36"/><path d="M122 175h36"/><path d="M124 183h32"/>
+    </g>
+    <path d="M110 170 C100 165 86 162 70 162" stroke="#FFF8DC" stroke-width="1.8" fill="none" opacity=".8"/>
+    <path d="M110 170 C120 165 134 162 150 162" stroke="#FFF8DC" stroke-width="1.8" fill="none" opacity=".8"/>
+  </g>
+  <circle cx="110" cy="201" r="3.4" fill="url(#ax-gold)" stroke="#FFF6D8" stroke-width=".8"/>
 </svg>

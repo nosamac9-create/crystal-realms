@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 48 48" role="img" aria-label="Honeyvale mark">
+  <path d="M24 3 L41 13 v22 L24 45 L7 35 V13Z" fill="none" stroke="#47AF86" stroke-width="2.6"/>
+  <g fill="none" stroke="#E8A62A" stroke-width="2"><path d="M11 16 l4-2 4 2 v5 l-4 2 -4-2z"/><path d="M33 27 l4-2 4 2 v5 l-4 2 -4-2z"/></g>
+  <ellipse cx="14" cy="18" rx="9" ry="4.4" transform="rotate(-28 14 18)" fill="#CFF3E4" opacity=".85"/>
+  <ellipse cx="34" cy="18" rx="9" ry="4.4" transform="rotate(28 34 18)" fill="#CFF3E4" opacity=".85"/>
+  <ellipse cx="24" cy="30" rx="7" ry="10" fill="#FFD472"/>
+  <path d="M17.4 26 a7 10 0 0 0 .6 3.4 h12 a7 10 0 0 0 .6-3.4Z" fill="#2A2520"/>
+  <path d="M19 34 a7 10 0 0 0 1.6 3 h6.8 a7 10 0 0 0 1.6-3Z" fill="#2A2520"/>
+  <circle cx="24" cy="17" r="5.4" fill="#2A2520"/>
+  <circle cx="21.6" cy="16" r="1.7" fill="#FFD472"/><circle cx="26.4" cy="16" r="1.7" fill="#FFD472"/>
+</svg>

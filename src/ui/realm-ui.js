@@ -9,6 +9,12 @@ import { REALMS, realmById, realmByBiome, applyRealmTheme, realmVars } from '../
    through `currentColor`.
    ================================================================== */
 
+import cognaraMark from '../assets/realms/cognara-mark.svg?raw';
+import aegisMark from '../assets/realms/aegis-mark.svg?raw';
+import forgehavenMark from '../assets/realms/forgehaven-mark.svg?raw';
+import axiomMark from '../assets/realms/axiom-mark.svg?raw';
+import honeyvaleMark from '../assets/realms/honeyvale-mark.svg?raw';
+import voltreachMark from '../assets/realms/voltreach-mark.svg?raw';
 import cognara from '../assets/realms/cognara-emblem.svg?raw';
 import aegis from '../assets/realms/aegis-emblem.svg?raw';
 import forgehaven from '../assets/realms/forgehaven-emblem.svg?raw';
@@ -17,6 +23,13 @@ import honeyvale from '../assets/realms/honeyvale-emblem.svg?raw';
 import voltreach from '../assets/realms/voltreach-emblem.svg?raw';
 
 const EMBLEMS = { cognara, aegis, forgehaven, axiom, honeyvale, voltreach };
+// Simplified marks for small sizes. The detailed emblems carry gaussian-blur filters and
+// a lot of path detail; below ~40px that detail turns to mud and the filters cost more
+// than they show, so the HUD badge uses these instead.
+const MARKS = {
+  cognara: cognaraMark, aegis: aegisMark, forgehaven: forgehavenMark,
+  axiom: axiomMark, honeyvale: honeyvaleMark, voltreach: voltreachMark,
+};
 
 // 24 pillar icons, keyed "<realmKey>-<pillar lowercased>"
 const PILLAR_FILES = import.meta.glob('../assets/realms/pillars/*.svg', { query: '?raw', import: 'default', eager: true });
@@ -27,9 +40,13 @@ for (const [path, svg] of Object.entries(PILLAR_FILES)) {
 
 export { REALMS, realmById, realmByBiome, applyRealmTheme, realmVars };
 
-/** Inline emblem markup for a realm, sized by CSS. */
-export function emblem(realm, cls = '') {
-  return `<span class="realm-emblem ${cls}" aria-hidden="true">${EMBLEMS[realm.key] || ''}</span>`;
+/**
+ * Inline emblem markup for a realm, sized by CSS.
+ * @param {boolean} small  use the simplified mark (HUD badge, dense lists)
+ */
+export function emblem(realm, cls = '', small = false) {
+  const svg = (small ? MARKS : EMBLEMS)[realm.key] || '';
+  return `<span class="realm-emblem ${cls}" aria-hidden="true">${svg}</span>`;
 }
 
 /** Inline pillar icon; inherits colour from its container. */
@@ -77,7 +94,7 @@ export function realmCard(realm, { selected = false, attr = 'data-m' } = {}) {
 /** Compact realm badge for the HUD and profile. */
 export function realmBadge(realm, { showMotto = false } = {}) {
   return `<span class="realm-badge" data-realm="${realm.key}">
-    ${emblem(realm, 'rb-emblem')}
+    ${emblem(realm, 'rb-emblem', true)}
     <span class="rb-text"><b>${realm.name}</b><i lang="ar" dir="rtl">${realm.nameAr}</i>${
       showMotto ? `<em>${realm.motto}</em>` : ''
     }</span>

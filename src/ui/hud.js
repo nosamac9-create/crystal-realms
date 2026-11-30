@@ -19,7 +19,7 @@ export class Hud {
           <span style="text-align:start"><span class="nm">${esc(S.profile.displayName)}</span><span class="xp"><i style="width:0%"></i></span><span class="small muted xptxt"></span></span>
         </button>
         <div class="hud-realm" title="${esc(realmById(S.profile.major).major)}">
-          ${emblem(realmById(S.profile.major))}
+          ${emblem(realmById(S.profile.major), '', true)}
           <span><b>${esc(realmById(S.profile.major).name)}</b><i lang="ar" dir="rtl">${esc(realmById(S.profile.major).nameAr)}</i></span>
         </div>
         <div class="compass" aria-hidden="true"><div class="strip"></div><div class="needle"></div></div>
