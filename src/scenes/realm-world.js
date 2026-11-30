@@ -109,11 +109,14 @@ export function shadeModel(model, shade) {
  * so a winding path cannot shove a landmark into the verge from one chapter to the next.
  * Returns the nearest clear x at that z, walking outwards, or null if there is no room.
  */
-export const placer = (ctx) => (z, dx, r) => {
+export const placer = (ctx) => (z0, dx, r) => {
   const dir = Math.sign(dx) || 1;
   for (let k = 0; k < 7; k++) {
-    const x = ctx.T.pathX(z) + dx + dir * k * 3.5;
-    if (Math.abs(x) < 78 && ctx.free(x, z, r)) return x;
+    for (const dz of [0, 7, -7, 14, -14, 22, -22]) {
+      const z = z0 + dz;
+      const x = ctx.T.pathX(z) + dx + dir * k * 3.5;
+      if (Math.abs(x) < 72 && Math.abs(z) < 56 && ctx.free(x, z, r)) return { x, z };
+    }
   }
   return null;
 };
@@ -125,6 +128,136 @@ export function floatingSlab(radius, depth, mat, sides = 9) {
   top.castShadow = top.receiveShadow = true; g.add(top);
   const keel = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.94, radius * 1.5, sides), mat);
   keel.position.y = -depth / 2 - radius * 0.75; keel.rotation.x = Math.PI; keel.castShadow = true; g.add(keel);
+  return g;
+}
+
+/* ==================================================================
+   Per-district layouts.
+
+   One entry per district of a realm, cycled by chapter index, so the
+   second chapter of a course is laid out differently from the first.
+   Landmark entries are [x offset from the road, z, scale]: an offset
+   rather than a world x, so a winding path cannot shove a landmark
+   into the verge from one chapter to the next.
+   ================================================================== */
+const VARIANTS = {
+  cognara: [
+    { marks: [[-30, -17, 1.15], [-26, 14, 0.95], [22, -28, 0.8]], orb: [0, 17, -2], orbR: 1, slabs: 8, falls: 6, pylon: 11 },
+    { marks: [[-24, -24, 1.0], [-36, 10, 0.85], [20, 12, 1.1], [-34, -34, 0.7]], orb: [-14, 23, -18], orbR: 0.72, slabs: 11, falls: 8, pylon: 9 },
+    { marks: [[-34, 16, 1.3], [-16, -18, 0.9], [26, -32, 0.85]], orb: [10, 13, -26], orbR: 1.25, slabs: 5, falls: 4, pylon: 14 },
+  ],
+  aegis: [
+    // open ward: two bastions flanking the road, one long rampart behind the plaza
+    { marks: [[-28, -14, 0.8], [26, 16, 0.65]], wall: { a0: 2.5, a1: 4.4, r: 46 }, gates: 2, beacons: 5, dome: 1 },
+    // inner keep: three bastions, a near-closed ring of wall, more checkpoints
+    { marks: [[-22, -26, 0.95], [24, -6, 0.7], [-30, 18, 0.6]], wall: { a0: 1.6, a1: 5.2, r: 40 }, gates: 3, beacons: 6, dome: 1.25 },
+    // outer watch: one huge bastion, a broken wall, the dome down for repair
+    { marks: [[-26, 6, 1.15]], wall: { a0: 3.3, a1: 4.6, r: 52 }, gates: 1, beacons: 4, dome: 0 },
+  ],
+  forgehaven: [
+    // the main works: one great foundry, a molten channel down the valley
+    { marks: [[-30, -20, 0.95]], gears: 3, vents: 6, channel: [[30, -42], [21, 4], [17, 40]], rails: true },
+    // the gear yard: two smaller foundries, a forest of gears, no open channel
+    { marks: [[-24, 14, 0.7], [26, -24, 0.62]], gears: 6, vents: 8, channel: null, rails: true },
+    // the cooling floor: one foundry banked down, long channel, fewer gears, more steam
+    { marks: [[28, 10, 0.85]], gears: 2, vents: 11, channel: [[-30, -44], [-19, -4], [-15, 36]], rails: false },
+  ],
+};
+
+export const variantFor = (key, index) => {
+  const list = VARIANTS[key];
+  return list ? list[(index ?? 0) % list.length] : null;
+};
+
+/* ==================================================================
+   The landmark pass.
+
+   Hero landmarks are placed before the district scatters its houses and
+   trees, not after: a foundry needs a 7 m clearing and there is no such
+   gap left once eighty trees have claimed one each. district.js calls
+   buildRealmLandmarks() early, then buildRealm() for everything else.
+   ================================================================== */
+const LANDMARK = {
+  cognara: {
+    model: 'cognara-spire',
+    shade: {
+      Cognara_Stone: () => stoneMat('#33265C', 0.8),
+      Cognara_Trim: () => emissive('#9B5AE0', 0.45),
+      // a crystal, not a lamp: saturated body, just enough emission to stay lit at night
+      Cognara_Crystal: () => cached('cog-crystal', () => new THREE.MeshStandardMaterial({
+        color: '#5E22A8', emissive: '#A451E8', emissiveIntensity: 0.4, roughness: 0.22, metalness: 0.1 })),
+    },
+    test: (s) => 3 * s, blockR: (s) => 7 * s, phys: (s) => [5 * s, 8], sink: 1.2,
+    face: (x, z, R) => R() * Math.PI * 2,
+    extra: (m, { ticks }) => ticks.push(() => { m.rotation.y += 0.0012; }),
+  },
+  aegis: {
+    model: 'aegis-bastion',
+    shade: {
+      Aegis_Stone: () => stoneMat('#2E3038', 0.9),
+      Aegis_Trim: () => cached('aeg-trim', () => new THREE.MeshStandardMaterial({
+        color: '#8E95A0', roughness: 0.38, metalness: 0.8 })),
+      Aegis_Ward: () => emissive('#E14648', 1.1),
+      Aegis_Banner: () => cached('aeg-banner', () => new THREE.MeshStandardMaterial({
+        color: '#8E1F24', roughness: 0.85, side: THREE.DoubleSide })),
+    },
+    test: (s) => 5.5 * s, blockR: (s) => 10 * s, phys: (s) => [8 * s, 20], sink: 0.8,
+    face: (x, z, R) => Math.atan2(-x, -z) + (R() - 0.5) * 0.4,   // gate towards the plaza
+  },
+  forgehaven: {
+    model: 'forgehaven-foundry',
+    shade: {
+      Forge_Stone: () => stoneMat('#2B3348', 0.9),
+      Forge_Iron: () => metalMat('#5C6880', 0.42),
+      Forge_Molten: () => emissive('#FAA93E', 1.5),
+      Forge_Copper: () => metalMat('#A9742F', 0.5),
+    },
+    test: (s) => 7 * s, blockR: (s) => 12 * s, phys: (s) => [9 * s, 16], sink: 0.6,
+    face: (x, z) => Math.atan2(-x, -z) + Math.PI / 2,            // furnace mouth to the road
+    // the stack breathes: a smoke column that leans towards the camera and pulses
+    extra: (m, { g, ticks, x, y, z, s, R }) => {
+      const smoke = beam('#8FA6C8', 5 * s, 22 * s, 0.09);
+      smoke.position.set(x - 2.4 * s, y + 24 * s, z);
+      smoke.renderOrder = 4; g.add(smoke);
+      const ph = R() * 6.28;
+      ticks.push((t, dt, camera) => {
+        if (camera) smoke.lookAt(camera.position.x, smoke.position.y, camera.position.z);
+        smoke.material.opacity = 0.07 + Math.abs(Math.sin(t * 0.3 + ph)) * 0.05;
+      });
+    },
+  },
+};
+
+export const hasRealmLandmarks = (key) => !!LANDMARK[key];
+
+/** Place a realm's hero landmarks and claim their ground. Call before the scatter. */
+export async function buildRealmLandmarks(key, ctx) {
+  const L = LANDMARK[key], V = variantFor(key, ctx.index);
+  if (!L || !V) return null;
+  const model = shadeModel(await realmModel(L.model), L.shade);
+  if (!model) return null;
+  const g = new THREE.Group(); g.name = 'realm-' + key + '-landmarks';
+  const R = rng(ctx.seed + 5);
+  const place = placer(ctx);
+  const ticks = [];
+  let n = 0;
+  for (const [dx, z0, s] of V.marks) {
+    const at = place(z0, dx, L.test(s));
+    if (!at) continue;
+    const { x, z } = at, y = ctx.H(x, z);
+    n++;
+    const m = model.clone(true);
+    m.position.set(x, y - (L.sink ?? 0), z);
+    m.scale.setScalar(s);
+    m.rotation.y = L.face(x, z, R);
+    g.add(m);
+    const [pr, ph] = L.phys(s);
+    ctx.physics.addCylinder(x, y, z, pr, ph);
+    ctx.block(x, z, L.blockR(s));
+    L.extra?.(m, { g, ticks, x, y, z, s, R });
+  }
+  if (!n) console.warn('[realm]', key, '— no room for a landmark in this district');
+  if (ticks.length) g.userData.tick = (t, dt, camera) => { for (const fn of ticks) fn(t, dt, camera); };
   return g;
 }
 
@@ -140,47 +273,7 @@ async function buildCognara(ctx) {
   const ticks = [];
 
   const VIOLET = '#9E20FB', GLOW = '#F096F0', DEEP = '#35207C';
-
-  // Each district of the realm gets a different citadel layout: where the spires stand,
-  // how high the neural orb hangs, how much of the sky is taken by floating ground.
-  // Spire x is an offset from the road, not a world x, so a winding path cannot push a
-  // landmark into the verge (or out of the district) from one chapter to the next.
-  const V = [
-    { spires: [[-30, -17, 1.15], [-26, 14, 0.95], [22, -28, 0.8]], orb: [0, 17, -2], orbR: 1, slabs: 8, falls: 6, pylon: 11 },
-    { spires: [[-24, -24, 1.0], [-36, 10, 0.85], [20, 12, 1.1], [-34, -34, 0.7]], orb: [-14, 23, -18], orbR: 0.72, slabs: 11, falls: 8, pylon: 9 },
-    { spires: [[-34, 16, 1.3], [-16, -18, 0.9], [26, -32, 0.85]], orb: [10, 13, -26], orbR: 1.25, slabs: 5, falls: 4, pylon: 14 },
-  ][(ctx.index ?? 0) % 3];
-
-  const place = placer(ctx);
-
-  // --- hero spires, modelled in Blender ---
-  // Tested against the spire's own footprint, not its silhouette: these are the district's
-  // landmarks, so the scatter moves for them (block() below) rather than the reverse.
-  const spire = shadeModel(await realmModel('cognara-spire'), {
-    Cognara_Stone: () => stoneMat('#33265C', 0.8),
-    Cognara_Trim: () => emissive('#9B5AE0', 0.45),
-    // a crystal, not a lamp: saturated body, just enough emission to stay lit at night
-    Cognara_Crystal: () => cached('cog-crystal', () => new THREE.MeshStandardMaterial({
-      color: '#5E22A8', emissive: '#A451E8', emissiveIntensity: 0.4, roughness: 0.22, metalness: 0.1 })),
-  });
-  let spires = 0;
-  if (spire) {
-    for (const [dx, z, s] of V.spires) {
-      const x = place(z, dx, 3 * s);
-      if (x === null) continue;
-      spires++;
-      const m = spire.clone(true);
-      m.position.set(x, H(x, z) - 1.2, z);
-      m.scale.setScalar(s);
-      m.rotation.y = R() * Math.PI * 2;
-      g.add(m);
-      physics.addCylinder(x, H(x, z), z, 5 * s, 8);
-      block(x, z, 7 * s);
-      // a slow orbit on the rings sells the "luminous, futuristic" read
-      ticks.push((t) => { m.rotation.y += 0.0012; });
-    }
-    if (!spires) console.warn('[realm] cognara: no room for a spire in this district');
-  }
+  const V = variantFor('cognara', ctx.index);
 
   // --- the giant neural orb above the plaza ---
   {
@@ -301,41 +394,7 @@ async function buildAegis(ctx) {
   const place = placer(ctx);
 
   const EMBER = '#FA7864', CRIMSON = '#E14648', STEEL = '#9DA3AA';
-
-  const V = [
-    // open ward: two bastions flanking the road, one long rampart behind the plaza
-    { bastions: [[-28, -14, 0.8], [26, 16, 0.65]], wall: { a0: 2.5, a1: 4.4, r: 46 }, gates: 2, beacons: 5, dome: 1 },
-    // inner keep: three bastions, a near-closed ring of wall, more checkpoints
-    { bastions: [[-22, -26, 0.95], [24, -6, 0.7], [-30, 18, 0.6]], wall: { a0: 1.6, a1: 5.2, r: 40 }, gates: 3, beacons: 6, dome: 1.25 },
-    // outer watch: one huge bastion, a broken wall, the dome down for repair
-    { bastions: [[-26, 6, 1.15]], wall: { a0: 3.3, a1: 4.6, r: 52 }, gates: 1, beacons: 4, dome: 0 },
-  ][(ctx.index ?? 0) % 3];
-
-  // --- bastion watchtowers, modelled in Blender ---
-  const bastion = shadeModel(await realmModel('aegis-bastion'), {
-    Aegis_Stone: () => stoneMat('#2E3038', 0.9),
-    Aegis_Trim: () => cached('aeg-trim', () => new THREE.MeshStandardMaterial({
-      color: '#8E95A0', roughness: 0.38, metalness: 0.8 })),
-    Aegis_Ward: () => emissive(CRIMSON, 1.1),
-    Aegis_Banner: () => cached('aeg-banner', () => new THREE.MeshStandardMaterial({
-      color: '#8E1F24', roughness: 0.85, side: THREE.DoubleSide })),
-  });
-  let built = 0;
-  if (bastion) {
-    for (const [dx, z, s] of V.bastions) {
-      const x = place(z, dx, 7 * s);
-      if (x === null) continue;
-      built++;
-      const m = bastion.clone(true);
-      m.position.set(x, H(x, z) - 0.8, z);
-      m.scale.setScalar(s);
-      m.rotation.y = Math.atan2(-x, -z) + (R() - 0.5) * 0.4;   // gate faces the plaza
-      g.add(m);
-      physics.addCylinder(x, H(x, z), z, 8 * s, 20);
-      block(x, z, 10 * s);
-    }
-    if (!built) console.warn('[realm] aegis: no room for a bastion in this district');
-  }
+  const V = variantFor('aegis', ctx.index);
 
   // --- rampart: a curtain wall arc with crenellations and turrets ---
   {
@@ -480,6 +539,175 @@ async function buildAegis(ctx) {
   return g;
 }
 
+/* ================================================================== */
+/* Forgehaven — the Code Forge                                         */
+/* Foundries, molten channels, drive gears, steam and ember light.      */
+/* ================================================================== */
+async function buildForgehaven(ctx) {
+  const { H, low, physics, block, free, T } = ctx;
+  const g = new THREE.Group(); g.name = 'realm-forgehaven';
+  const R = rng(ctx.seed + 37);
+  const ticks = [];
+  const place = placer(ctx);
+
+  const MOLTEN = '#FAA93E', CYAN = '#64E6F0', IRON = '#5C6880';
+  const V = variantFor('forgehaven', ctx.index);
+
+  // --- the molten channel: a run of glowing metal cut through the valley ---
+  if (V.channel) {
+    // a tone-mapped emissive, not an unlit basic: raw #FAA93E reads as a flat yellow decal
+    const lava = cached('forge-lava', () => new THREE.MeshStandardMaterial({
+      color: '#C25A12', emissive: MOLTEN, emissiveIntensity: 0.9, roughness: 0.5 }));
+    const crust = stoneMat('#241C20', 0.95);
+    const pts = V.channel.map(([dx, z]) => new THREE.Vector3(T.pathX(z) + dx, 0, z));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const steps = low ? 22 : 40;
+    const flow = [];
+    for (let i = 0; i < steps; i++) {
+      const p = curve.getPoint(i / (steps - 1)), q = curve.getPoint(Math.min(1, (i + 1) / (steps - 1)));
+      const y = H(p.x, p.z), a = Math.atan2(q.x - p.x, q.z - p.z);
+      const len = Math.max(1.4, p.distanceTo(q) * 1.15);
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.8, len), crust);
+      bed.position.set(p.x, y - 0.55, p.z); bed.rotation.y = a; bed.receiveShadow = true; flow.push(bed);
+      const hot = new THREE.Mesh(new THREE.PlaneGeometry(1.7, len), lava);
+      hot.rotation.x = -Math.PI / 2; hot.rotation.z = -a;
+      hot.position.set(p.x, y + 0.26, p.z); flow.push(hot);
+      if (i % 5 === 0) {
+        const l = new THREE.PointLight(MOLTEN, 9, 16, 2);
+        l.position.set(p.x, y + 1.2, p.z); g.add(l);
+        const ph = R() * 6.28;
+        ticks.push((t) => { l.intensity = 7 + Math.sin(t * 1.3 + ph) * 3; });
+      }
+      block(p.x, p.z, 3);
+    }
+    flow.forEach((m) => g.add(m));
+  }
+
+  // --- drive gears: half-buried wheels turning against each other ---
+  {
+    const rim = metalMat('#6A748C', 0.4), hub = metalMat('#A9742F', 0.5);
+    for (let i = 0; i < (low ? Math.ceil(V.gears / 2) : V.gears); i++) {
+      const a = R() * Math.PI * 2, d = 18 + R() * 30;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!free(x, z, 4)) continue;
+      const rr = 3.4 + R() * 3.2, y = H(x, z);
+      const wheel = new THREE.Group();
+      const teeth = Math.round(rr * 3.4);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 0.8, Math.max(14, teeth)), rim);
+      body.rotation.x = Math.PI / 2; body.castShadow = true; wheel.add(body);
+      const tooth = new THREE.BoxGeometry(0.72, 0.72, 0.84);
+      const im = new THREE.InstancedMesh(tooth, rim, teeth);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+      for (let k = 0; k < teeth; k++) {
+        const ta = (k / teeth) * Math.PI * 2;
+        m4.compose(v.set(Math.cos(ta) * (rr + 0.36), Math.sin(ta) * (rr + 0.36), 0), q.setFromEuler(e.set(0, 0, ta)), one);
+        im.setMatrixAt(k, m4);
+      }
+      im.castShadow = true; wheel.add(im);
+      for (let k = 0; k < 3; k++) {
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(rr * 1.9, 0.34, 0.5), rim);
+        spoke.rotation.z = (k / 3) * Math.PI; wheel.add(spoke);
+      }
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.3, rr * 0.3, 1.3, 10), hub);
+      axle.rotation.x = Math.PI / 2; wheel.add(axle);
+      wheel.position.set(x, y + rr * 0.55, z);
+      wheel.rotation.y = R() * Math.PI;
+      g.add(wheel);
+      physics.addCylinder(x, y, z, rr * 0.5, rr);
+      block(x, z, rr + 1);
+      const spin = (R() < 0.5 ? -1 : 1) * (0.1 + R() * 0.15) * (4 / rr);
+      ticks.push((t) => { body.rotation.y = t * spin; im.rotation.z = t * spin; wheel.children.forEach((c, k) => { if (k >= 2 && k <= 4) c.rotation.z = (k - 2) / 3 * Math.PI + t * spin; }); });
+    }
+  }
+
+  // --- steam vents: a puff of pressure every few seconds ---
+  {
+    for (let i = 0; i < (low ? 4 : V.vents); i++) {
+      const a = R() * Math.PI * 2, d = 12 + R() * 34;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!free(x, z, 1.2)) continue;
+      const y = H(x, z);
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.9, 8), metalMat('#6A748C', 0.45));
+      nozzle.position.set(x, y + 0.4, z); nozzle.castShadow = true; g.add(nozzle);
+      const puff = beam('#B8CCE6', 2.2, 5.5, 0.0);
+      puff.position.set(x, y + 3.0, z); puff.renderOrder = 4; g.add(puff);
+      const ph = R() * 7;
+      ticks.push((t, dt, camera) => {
+        if (camera) puff.lookAt(camera.position.x, puff.position.y, camera.position.z);
+        const k = (t * 0.35 + ph) % 1;
+        puff.material.opacity = Math.max(0, Math.sin(k * Math.PI) * 0.22);
+        puff.scale.set(0.6 + k * 1.3, 0.5 + k * 1.1, 1);
+        puff.position.y = y + 1.6 + k * 3.2;
+      });
+      block(x, z, 1.2);
+    }
+  }
+
+  // --- conveyor rails lining the road, with cargo crates riding them ---
+  if (V.rails) {
+    const railMat = metalMat('#525C72', 0.45), crateMat = stoneMat('#3A4258', 0.8);
+    for (const side of [-1, 1]) {
+      const zs = [];
+      for (let z = 28; z > -42; z -= 2.4) zs.push(z);
+      const posts = [], rails = [];
+      for (const z of zs) {
+        const x = T.pathX(z) + side * 6.6;
+        posts.push([x, H(x, z) + 0.9, z]);
+        rails.push([x, H(x, z) + 1.8, z, -Math.atan2(T.pathX(z - 2.4) - T.pathX(z), 2.4)]);
+      }
+      const pg = new THREE.CylinderGeometry(0.14, 0.18, 1.8, 5);
+      const rg = new THREE.BoxGeometry(1.1, 0.22, 2.6);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+      const pim = new THREE.InstancedMesh(pg, railMat, posts.length);
+      posts.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); pim.setMatrixAt(i, m4); });
+      pim.castShadow = true; g.add(pim);
+      const rim2 = new THREE.InstancedMesh(rg, railMat, rails.length);
+      rails.forEach(([x, y, z, ry], i) => { m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), one); rim2.setMatrixAt(i, m4); });
+      rim2.castShadow = true; g.add(rim2);
+      // one crate crawling the length of the rail
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.6), crateMat);
+      crate.castShadow = true; g.add(crate);
+      const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.1, 0.3), emissive(MOLTEN, 1.6));
+      g.add(glowStrip);
+      const speed = 3.2 + R() * 1.4, dir = side;
+      ticks.push((t) => {
+        const z = 28 - ((t * speed + (side > 0 ? 18 : 0)) % 70);
+        const x = T.pathX(z) + side * 6.6;
+        crate.position.set(x, H(x, z) + 2.45, z);
+        crate.rotation.y = dir * 0.1;
+        glowStrip.position.set(x, H(x, z) + 1.95, z);
+      });
+    }
+  }
+
+  // --- anvil and spark forge at the plaza edge ---
+  {
+    const ax = T.pathX(6) + 7.5, az = 6, ay = H(ax, az);
+    if (free(ax, az, 2)) {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.3, 1.1, 8), stoneMat('#2B3348', 0.9));
+      base.position.set(ax, ay + 0.55, az); base.castShadow = true; g.add(base);
+      const anvil = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 0.9), metalMat('#4A5468', 0.35));
+      anvil.position.set(ax, ay + 1.45, az); anvil.castShadow = true; g.add(anvil);
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.1, 8), metalMat('#4A5468', 0.35));
+      horn.rotation.z = -Math.PI / 2; horn.position.set(ax + 1.4, ay + 1.45, az); g.add(horn);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.5), emissive(MOLTEN, 2.4));
+      glow.position.set(ax - 0.4, ay + 1.82, az); g.add(glow);
+      const spark = new THREE.PointLight(MOLTEN, 10, 12, 2);
+      spark.position.set(ax, ay + 2.2, az); g.add(spark);
+      ticks.push((t) => {
+        const beat = Math.pow(Math.max(0, Math.sin(t * 2.2)), 8);
+        spark.intensity = 4 + beat * 26;
+        glow.material.emissiveIntensity = 1.6 + beat * 2.4;
+      });
+      physics.addCylinder(ax, ay, az, 1.3, 2);
+      block(ax, az, 2.4);
+    }
+  }
+
+  g.userData.tick = (t, dt, camera) => { for (const fn of ticks) fn(t, dt, camera); };
+  return g;
+}
+
 /* ==================================================================
    Realm architecture.
 
@@ -566,6 +794,57 @@ const ARCH = {
     fire.position.set(hw * 0.6, topY + 0.75, hd * 0.6); g.add(fire);
     return { group: g, hw, hd, height: ht };
   },
+
+  /** Forgehaven: a workshop — brick shell, steel roof, a glowing furnace door, a flue. */
+  forgehaven({ W, D, F, seed }) {
+    const r = rng(seed);
+    const g = new THREE.Group();
+    const brick = stoneMat('#303A52', 0.9), steel = metalMat('#5C6880', 0.45), copper = metalMat('#A9742F', 0.5);
+    const hw = W * 0.5 + 0.4, hd = D * 0.5 + 0.4, ht = 3.4 + F * 2.6;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, ht, hd * 2), brick);
+    body.position.y = ht / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+    // a pitched sheet-steel roof: two slopes meeting on a ridge along the long axis
+    const rise = hd * 0.62, pitch = Math.atan2(rise, hd);
+    for (const sz of [-1, 1]) {
+      const slope = new THREE.Mesh(new THREE.BoxGeometry(hw * 2.18, 0.26, hd / Math.cos(pitch) + 0.5), steel);
+      slope.position.set(0, ht + rise / 2, sz * hd * 0.5);
+      slope.rotation.x = -sz * pitch;
+      slope.castShadow = true; g.add(slope);
+    }
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(hw * 2.2, 0.26, 0.4), copper);
+    ridge.position.y = ht + rise; g.add(ridge);
+    // gable ends: a triangle of brick closing each end of the ridge
+    const tri = new THREE.Shape();
+    tri.moveTo(-hd, 0); tri.lineTo(hd, 0); tri.lineTo(0, rise); tri.closePath();
+    const gableGeo = new THREE.ExtrudeGeometry(tri, { depth: 0.3, bevelEnabled: false });
+    gableGeo.translate(0, 0, -0.15);
+    for (const sx of [-1, 1]) {
+      const gable = new THREE.Mesh(gableGeo, brick);
+      gable.rotation.y = Math.PI / 2;
+      gable.position.set(sx * hw, ht, 0); gable.castShadow = true; g.add(gable);
+    }
+    // furnace door: a tall arch of molten light on the road side
+    const door = new THREE.Mesh(new THREE.BoxGeometry(hw * 0.62, ht * 0.46, 0.3), emissive('#D97A1E', 0.5));
+    door.position.set(0, ht * 0.32, hd + 0.08); g.add(door);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(hw * 1.0, 0.36, 0.5), steel);
+    lintel.position.set(0, ht * 0.62, hd + 0.12); g.add(lintel);
+    // shuttered windows and a band of rivets
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.18), emissive('#64E6F0', 0.7));
+      w.position.set(sx * hw * 0.62, ht * 0.74, hd + 0.04); g.add(w);
+    }
+    const band = new THREE.Mesh(new THREE.BoxGeometry(hw * 2.06, 0.22, hd * 2.06), copper);
+    band.position.y = ht * 0.5; g.add(band);
+    // flue stack with an ember cap
+    const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, ht * 0.9 + 2, 6), brick);
+    flue.position.set(hw * 0.52, ht + hd * 0.4 + (ht * 0.9 + 2) / 2 - 0.6, -hd * 0.45);
+    flue.castShadow = true; g.add(flue);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.48, 0.4, 6), steel);
+    cap.position.set(hw * 0.52, flue.position.y + (ht * 0.9 + 2) / 2 + 0.2, -hd * 0.45); g.add(cap);
+    const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 6), emissive('#FAA93E', 2 + r() * 0.8));
+    ember.position.set(hw * 0.52, cap.position.y + 0.26, -hd * 0.45); g.add(ember);
+    return { group: g, hw, hd, height: ht };
+  },
 };
 
 /* ==================================================================
@@ -586,6 +865,11 @@ const MOODS = {
     { sky: { elevation: 4, azimuth: 96, turbidity: 9, tint: '#A48A94', exposure: 0.42 }, exposure: 1.08, fog: ['#2E222A', 0.0072] },  // storm night
     { sky: { elevation: 15, azimuth: 150, turbidity: 5, tint: '#D8BCB2' }, exposure: 1.06, fog: ['#4C4048', 0.0076] }, // cold morning
   ],
+  forgehaven: [
+    {},                                                                   // forge dusk (base hour)
+    { sky: { elevation: 2, azimuth: 330, turbidity: 7, tint: '#6E86BC', exposure: 0.3 }, exposure: 1.06, fog: ['#141E36', 0.0082] },  // night shift
+    { sky: { elevation: 19, azimuth: 86, turbidity: 4, tint: '#A8BCDC', exposure: 0.46 }, exposure: 1.0, fog: ['#2A3C58', 0.0056] },  // cold-start morning
+  ],
 };
 
 /** Time-of-day override for one district, or null for the realm's default hour. */
@@ -594,7 +878,7 @@ export function realmMood(key, index) {
   return list ? list[index % list.length] : null;
 }
 
-const BUILDERS = { cognara: buildCognara, aegis: buildAegis };
+const BUILDERS = { cognara: buildCognara, aegis: buildAegis, forgehaven: buildForgehaven };
 
 /** Does this realm replace the village kit with its own architecture? */
 export const hasRealmArch = (key) => !!ARCH[key];

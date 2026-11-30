@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { makeParticles } from '../engine/particles.js';
 import { lightShafts } from '../engine/atmosphere.js';
 import { makeNoise2D, fbm, smooth, rng } from '../engine/noise.js';
-import { REAL } from './biomes.js';
+import { GLADE } from './biomes.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
 import { MAT, lanterns } from '../art/buildings.js';
 import { preloadHumans, buildHuman, PLAYER_AVATAR, TUTOR_AVATAR } from '../art/human.js';
@@ -16,7 +16,7 @@ import { GFX, softShadow } from '../engine/quality.js';
 /* A sunlit forest glade behind the start screen and the character setup:
    the explorer stands on an old stone dais at the edge of the college woods. */
 export async function createStudio({ mode = 'title', body = 'm', engine } = {}) {
-  const X = REAL.forest;
+  const X = GLADE;
   await Promise.all([preloadHumans([PLAYER_AVATAR.m, PLAYER_AVATAR.f, TUTOR_AVATAR]), loadKits()]);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 2400);

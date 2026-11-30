@@ -126,15 +126,32 @@ export function treeGeo(type, seed, B) {
 /* ------------------------------------------------------------------ */
 /* Realistic look per world: sky/sun, fog, ground layers, vegetation.   */
 /* ------------------------------------------------------------------ */
+/**
+ * The college glade — the sunlit wood behind the title and setup screens. It is campus,
+ * not a realm, so it keeps the golden-hour forest look that Forgehaven's districts gave
+ * up when they became the Code Forge. studio.js reads this, never REAL.forest.
+ */
+export const GLADE = {
+  sky: { elevation: 10, azimuth: 118, turbidity: 3.2, rayleigh: 1.5, mie: 0.006, clouds: 0.4, envIntensity: 1.0, groundColor: '#3d4a2a' },
+  sun: ['#ffcf8a', 4.0], hemi: ['#9fc8dc', '#46582c', 0.6], fog: ['#9db5a2', 0.0092], exposure: 1.0, aerial: 0.8,
+  grade: { sat: 1.2, contrast: 1.06, vignette: 0.36, lift: [0.0, 0.016, 0.032], gain: [1.07, 1.01, 0.93] },
+  shafts: { color: '#ffd9a0', count: 7, opacity: 0.1 }, mist: { color: '#b9cdbb', opacity: 0.3, height: 1.6 },
+  layers: { base: { map: 'grass2.jpg', normal: 'grass_n.jpg', scale: 3.2, tint: '#d8f0a0', nStr: 0.5 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#d8c0a0' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.25, tint: '#f4dcc0', rough: 0.85, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a8a090' } },
+  grass: { tint: ['#88b050', '#5e8a3a'], dens: 1 }, flowers: [0, 2, 3],
+  rockTint: '#c8c0b0', mountains: { height: 110, snowLine: 0.85, base: 'grass2.jpg', tint: '#8a9a70' }, houseStyle: 'cottage',
+};
+
 export const REAL = {
+  // Forgehaven — the Code Forge. A working foundry valley: basalt and soot under a deep
+  // blue dusk, lit from below by molten amber.
   forest: {
-    sky: { elevation: 10, azimuth: 118, turbidity: 3.2, rayleigh: 1.5, mie: 0.006, clouds: 0.4, envIntensity: 1.0, groundColor: '#3d4a2a' },
-    sun: ['#ffcf8a', 4.0], hemi: ['#9fc8dc', '#46582c', 0.6], fog: ['#9db5a2', 0.0092], exposure: 1.0, aerial: 0.8,
-    grade: { sat: 1.2, contrast: 1.06, vignette: 0.36, lift: [0.0, 0.016, 0.032], gain: [1.07, 1.01, 0.93] },
-    shafts: { color: '#ffd9a0', count: 7, opacity: 0.1 }, mist: { color: '#b9cdbb', opacity: 0.3, height: 1.6 },
-    layers: { base: { map: 'grass2.jpg', normal: 'grass_n.jpg', scale: 3.2, tint: '#d8f0a0', nStr: 0.5 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#d8c0a0' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.25, tint: '#f4dcc0', rough: 0.85, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a8a090' } },
-    trees: [['oak', 11, 14], ['ash', 11, 15], ['autumn', 10, 13], ['aspen', 12, 16]], bushes: ['bush', 'bush2'], grass: { tint: ['#88b050', '#5e8a3a'], dens: 1 }, flowers: [0, 2, 3],
-    rockTint: '#c8c0b0', mountains: { height: 110, snowLine: 0.85, base: 'grass2.jpg', tint: '#8a9a70' }, houseStyle: 'cottage',
+    sky: { elevation: 8, azimuth: 302, turbidity: 6, rayleigh: 2.2, mie: 0.009, mieG: 0.8, clouds: 0.5, cloudDensity: 0.55, envIntensity: 0.8, groundColor: '#121C30', tint: '#8FA6D4', exposure: 0.4, fogTone: 0.62 },
+    sun: ['#FFBE7A', 3.2], hemi: ['#7FA3D8', '#16223C', 1.15], fog: ['#1B2A46', 0.0072], exposure: 1.1, aerial: 0.75,
+    grade: { sat: 1.12, contrast: 1.09, vignette: 0.4, lift: [0.0, 0.01, 0.034], gain: [1.06, 0.99, 1.02] },
+    shafts: { color: '#FFB268', count: 6, opacity: 0.12 }, mist: { color: '#2E3C58', opacity: 0.4, height: 2.2 },
+    layers: { base: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 5, tint: '#4A5878', nStr: 0.75 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#38405C' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.25, tint: '#8E9AB8', rough: 0.55, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#3E4868' } },
+    trees: [['pine', 11, 15], ['oak', 10, 13]], bushes: [], grass: { tint: ['#4A6A5A', '#38504A'], dens: 0.5 }, flowers: [],
+    rockTint: '#6E7C9A', mountains: { height: 120, snowLine: 0.88, base: 'rock.jpg', tint: '#38425E' }, houseStyle: 'stone', lamp: '#FAA93E',
   },
   // Cognara — the Cognitive Citadel. Violet dusk, luminous ground, futuristic.
   snow: {

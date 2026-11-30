@@ -13,7 +13,7 @@ import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/kit.js';
 import { GFX, softShadow } from '../engine/quality.js';
-import { buildRealm, hasRealmWorld, hasRealmArch, realmBuilding, realmMood } from './realm-world.js';
+import { buildRealm, buildRealmLandmarks, hasRealmWorld, hasRealmLandmarks, hasRealmArch, realmBuilding, realmMood } from './realm-world.js';
 import { realmByBiome } from '../data/realms.js';
 
 /* A walkable district: one chapter of a course, dressed in its country's landscape. */
@@ -115,10 +115,17 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   const wayPos = spawn.clone().add(new THREE.Vector3(-5.5, 0, 2.5)); wayPos.y = H(wayPos.x, wayPos.z); way.position.copy(wayPos); scene.add(way);
   physics.addCylinder(wayPos.x, wayPos.y, wayPos.z, 0.8, 1.6);
 
+  // Realm landmarks come first: a foundry needs a 7 m clearing, and there is no such gap
+  // left once the houses and eighty trees have each claimed one.
+  const realm = realmByBiome(biome);
+  const realmCtx = { scene, H, low, physics, block, free, T, X, biome, index: chapter.index, seed: 31 + chapter.index * 7 };
+  const landmarks = hasRealmLandmarks(realm.key) ? await buildRealmLandmarks(realm.key, realmCtx) : null;
+  if (landmarks) scene.add(landmarks);
+
   // Buildings along the path. Realms with their own architecture (see realm-world.js)
   // replace the medieval kit entirely; the rest still assemble kit houses per theme.
   await kitsP;
-  const realmArch = hasRealmArch(realmByBiome(biome).key) ? realmByBiome(biome).key : null;
+  const realmArch = hasRealmArch(realm.key) ? realm.key : null;
   const houseSpots = [[-13, 18, 0.5], [14, 14, -0.6], [-16, -14, 0.9], [16, -18, -0.9], [-24, 4, 1.4], [24, 2, -1.4]];
   const libSpot = [-15, -1, Math.PI / 2];
   const builtHouses = [];
@@ -281,13 +288,9 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   // ---- realm world: the landmarks and set dressing that make this district read as
   // its realm (Cognara's citadel, Aegis Hold's fortress, ...). Terrain, vegetation and
   // lighting stay above; this layer is purely what the realm builds on top.
-  const realm = realmByBiome(biome);
   let realmWorld = null;
   if (hasRealmWorld(realm.key)) {
-    realmWorld = await buildRealm(realm.key, {
-      scene, H, low, physics, block, free, T, X, biome,
-      index: chapter.index, seed: 31 + chapter.index * 7,
-    });
+    realmWorld = await buildRealm(realm.key, realmCtx);
     if (realmWorld) scene.add(realmWorld);
   }
 
@@ -418,7 +421,8 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       mist.userData.tick(t, tmp.set(player.position.x, H(player.position.x, player.position.z) + (mistCfg.height || 1.6), player.position.z));
       shafts.userData.tick(t, camera, player.position);
       realmWorld?.userData.tick?.(t, dt, camera);
-      scene.traverse((o) => { if (o.userData.tick && o !== sky && o !== clouds && o !== parts && o !== flies && o !== pollen && o !== mist && o !== shafts && o !== realmWorld && o.userData.kind !== 'anim') o.userData.tick(t, dt); });
+      landmarks?.userData.tick?.(t, dt, camera);
+      scene.traverse((o) => { if (o.userData.tick && o !== sky && o !== clouds && o !== parts && o !== flies && o !== pollen && o !== mist && o !== shafts && o !== realmWorld && o !== landmarks && o.userData.kind !== 'anim') o.userData.tick(t, dt); });
       hint.position.lerp(tmp.copy(player.position).add(new THREE.Vector3(Math.cos(t * 0.8) * 1.1, 2.2 + Math.sin(t * 2) * 0.12, Math.sin(t * 0.8) * 1.1)), Math.min(1, dt * 3));
       villagers.forEach(({ v }) => v.userData.anim.update(dt, { speed: 0, talking: false }));
       ambient.forEach((a) => {
