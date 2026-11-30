@@ -44,12 +44,12 @@ export const BIOMES = {
   },
   blossom: {
     name: realmByBiome('blossom').world.name, majorId: 'cy',
-    sky: { top: '#5a6ac8', horizon: '#ffb8c8', bottom: '#f8c8d8', sun: '#ffe0e8', sunDir: [0.2, 0.2, -1], stars: 0.6 },
-    fog: ['#f4bcd0', 50, 210], hemi: ['#ffe6f0', '#5a8a7a', 1.1], sun: ['#ffd6e6', 2.2],
-    ground: { low: '#4aa07a', high: '#6ac08a', path: '#a06a7a', cliff: '#7a6a8a', accent: '#ff8fb8' },
-    leaves: ['#ff8fb8', '#ffb0cc', '#f26a9a', '#ffd0e0'], bark: '#6a4a5a', cap: '#3ab8b0',
-    trees: ['blossom', 'blossom', 'mushroom'], house: 'round', particles: { kind: 'petals', color: '#ffb0cc', color2: '#ff7aa8', count: 600 },
-    flowers: ['#ff7ac0', '#7ad6ff', '#ffe07a'], glowFlowers: true, grass: '#4a9a6a', rock: '#8a7a9a', mountains: ['#8a7ab8', '#a08ac8', '#7a6aa8'], water: null, bigTree: true,
+    sky: { top: '#3A3038', horizon: '#C96A52', bottom: '#8A6A68', sun: '#FFB08A', sunDir: [0.2, 0.2, -1], stars: 0.6 },
+    fog: ['#3A2E33', 50, 210], hemi: ['#A3ADBE', '#241C22', 1.0], sun: ['#FFB08A', 2.4],
+    ground: { low: '#4E505C', high: '#5E6068', path: '#8E8E9A', cliff: '#42424E', accent: '#7A5A52' },
+    leaves: ['#4A5A4E', '#3A4A42', '#54604E'], bark: '#3E383E', cap: '#8E1F24',
+    trees: ['pine', 'pine', 'round'], house: 'stone', particles: { kind: 'petals', color: '#FA7864', color2: '#8E6A62', count: 320 },
+    flowers: ['#E14648'], grass: '#4E5A4A', rock: '#6E707C', mountains: ['#3E3E4A', '#4E4E5C', '#32323E'], water: null,
   },
   lagoon: {
     name: realmByBiome('lagoon').world.name, majorId: 'cn',
@@ -164,14 +164,16 @@ export const REAL = {
     trees: [['oakL', 13, 17], ['ashL', 13, 17], ['pine', 13, 17]], bushes: ['bush', 'bush2'], grass: { tint: ['#8aa04a', '#62803a'], dens: 1 }, flowers: [0, 1, 2],
     rockTint: '#c0b8a8', mountains: { height: 140, snowLine: 0.62, base: 'grass2.jpg', tint: '#8a8a70' }, houseStyle: 'stone',
   },
+  // Aegis Hold — the Secure Fortress. Slate crags under a smoke-red overcast; nothing
+  // grows here that a sentry could not see past.
   blossom: {
-    sky: { elevation: 4, azimuth: 225, turbidity: 5, rayleigh: 2.4, mie: 0.007, clouds: 0, envIntensity: 0.75, groundColor: '#3a4a40' },
-    sun: ['#ffc2a4', 2.9], hemi: ['#bcc4ec', '#4a5a4a', 0.95], fog: ['#ceadc4', 0.0075], exposure: 1.26, aerial: 0.9,
-    grade: { sat: 1.14, contrast: 1.04, vignette: 0.34, lift: [0.0, 0.014, 0.034], gain: [1.05, 1.0, 0.97] },
-    shafts: { color: '#ffd0d8', count: 6, opacity: 0.1 }, mist: { color: '#d8bcd0', opacity: 0.32, height: 1.7 },
-    layers: { base: { map: 'grass2.jpg', normal: 'grass_n.jpg', scale: 3.2, tint: '#c8e0c0', nStr: 0.5 }, alt: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 3.5, tint: '#c8b8c8' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#f0dcd8', nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a898a8' } },
-    trees: [['blossom', 9, 12], ['blossom2', 9, 12], ['oak', 10, 13]], bushes: ['bushBlossom', 'bush'], grass: { tint: ['#88b080', '#609868'], dens: 0.9 }, flowers: [0, 2, 3], glowFlowers: 0.9,
-    rockTint: '#c0b0c0', mountains: { height: 70, snowLine: 0.8, base: 'grass2.jpg', tint: '#8a8098' }, houseStyle: 'round',
+    sky: { elevation: 21, azimuth: 118, turbidity: 8.5, rayleigh: 1.8, mie: 0.012, mieG: 0.78, clouds: 0.62, cloudDensity: 0.65, envIntensity: 0.8, groundColor: '#32323E', tint: '#98A2B8', exposure: 0.33, fogTone: 0.46 },
+    sun: ['#E6DCD6', 3.0], hemi: ['#AEB8CC', '#32323E', 1.0], fog: ['#3C3C4A', 0.0058], exposure: 0.98, aerial: 0.6,
+    grade: { sat: 1.02, contrast: 1.12, vignette: 0.44, lift: [0.014, 0.008, 0.018], gain: [1.03, 0.99, 1.02] },
+    shafts: { color: '#D8D4DC', count: 5, opacity: 0.07 }, mist: { color: '#4C4E5C', opacity: 0.4, height: 2.0 },
+    layers: { base: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 5.5, tint: '#7E86A0', nStr: 0.8 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#5A5E70' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#A2A6B8', rough: 0.7, nStr: 0.95 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#646A82' } },
+    trees: [['pine', 11, 15], ['pineSnow', 10, 14], ['deadTree', 8, 11]], bushes: [], grass: { tint: ['#5E6A58', '#424C42'], dens: 0.35 }, flowers: [],
+    rockTint: '#8A90A4', mountains: { height: 150, snowLine: 0.86, base: 'rock.jpg', tint: '#5E6478' }, houseStyle: 'stone', lamp: '#FA7864',
   },
   lagoon: {
     sky: { elevation: 40, azimuth: 130, turbidity: 2.0, rayleigh: 1.1, mie: 0.004, clouds: 0.45, envIntensity: 0.8, groundColor: '#4a7a6a' },

@@ -64,11 +64,15 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 - Procedural house assembler on the 2 m kit grid, country themes, snow-cover and window-glow shading, instanced scattering (`src/engine/kit.js`).
 - Realm landmarks in `public/assets/realms/*.gltf.json` — modelled by us in Blender from
   primitives with a Python script (no AI model generation), exported as GLB and converted by
-  `tools/build_realm_assets.py`. Untextured: all colour comes from vertex-coloured
-  materials and the realm shading in `src/scenes/realm-world.js`.
-  Currently: `cognara-spire` (Cognara's Cognitive Citadel spire).
-- Realm worlds and architecture — the Cognitive Citadel's neural orb, floating platforms,
-  waterfalls of light, data pylons and crystal halls (`src/scenes/realm-world.js`).
+  `tools/build_realm_assets.py`. Untextured: all colour comes from flat materials, which
+  the realm shading in `src/scenes/realm-world.js` replaces at runtime. Authoring scripts
+  live in `tools/blender/` (`_kit.py` plus one script per landmark), so every model can be
+  rebuilt from source. Currently: `cognara-spire` (Cognara's Cognitive Citadel spire),
+  `aegis-bastion` (Aegis Hold's watchtower).
+- Realm worlds and architecture (`src/scenes/realm-world.js`) — the Cognitive Citadel's
+  neural orb, floating platforms, waterfalls of light, data pylons and crystal halls; the
+  Secure Fortress's rampart walls, firewall checkpoints, sentry beacons, ward dome and
+  blockhouses.
 - Terrain, sky, water, world map islands, crystals, Hint wisp, confusion wraiths, all UI, game logic, mock agents and mock data.
 - Asset pipeline scripts in `tools/`.
 

@@ -300,7 +300,10 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   // particles
   const parts = makeParticles({ ...B.particles, count: Math.round(B.particles.count * 0.6), box: [80, 34, 80], size: B.particles.kind === 'snow' ? 0.3 : B.particles.kind === 'dust' ? 0.2 : 0.4 });
   scene.add(parts);
-  const flies = biome === 'forest' || biome === 'blossom' ? makeParticles({ kind: 'fireflies', color: '#fff2a0', count: 140, box: [60, 10, 60], size: 0.3 }) : null;
+  // fireflies in the wood; in Aegis Hold the same drift of lights reads as embers
+  const flies = biome === 'forest' || biome === 'blossom'
+    ? makeParticles({ kind: 'fireflies', color: biome === 'blossom' ? '#FA7864' : '#fff2a0', count: biome === 'blossom' ? 90 : 140, box: [60, 10, 60], size: 0.3 })
+    : null;
   if (flies) scene.add(flies);
   // pollen catching the low sun, and mist pooling low over the ground
   const pollen = makeParticles({ kind: 'pollen', color: '#ffe9b8', color2: '#fff6dc', count: low ? 70 : 170, box: [60, 14, 60], size: 0.17, seed: 21 });
