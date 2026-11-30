@@ -83,7 +83,7 @@ export function addSnow(mat, amount = 0.6) {
 /* ------------------------------------------------------------------ */
 export const THEMES = {
   forest:  { moss: 0.3, roof: 'moss', plaster: 'cream', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 0.7, trees: ['CommonTree_1', 'CommonTree_2', 'CommonTree_5', 'TwistedTree_3'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_deep.png' }, under: ['Fern_1', 'Bush_Common', 'Fern_1', 'Mushroom_Laetiporus', 'Plant_1_Big', 'Bush_Common_Flowers'] },
-  snow:    { roof: 'slate', plaster: 'white', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 1.6, snow: true, trees: ['Pine_1', 'Pine_2', 'Pine_3', 'Pine_4', 'Pine_5'], leaves: {}, under: ['Pine_3', 'Rock_Medium_1'] },
+  snow:    { roof: 'slate', plaster: 'sky', base: 'UnevenBrick', grid: true, corner: 'Corner_Exterior_Wood', glow: 2.6, sssColor: '#C08AF0', leafTint: '#B47AF0', leafBoost: 2.9, leafGlow: 0.42, barkTint: '#6A54A8', trees: ['Pine_1', 'Pine_2', 'Pine_3', 'Pine_4', 'Pine_5'], leaves: {}, under: ['Pine_3', 'Rock_Medium_1'] },
   desert:  { roof: 'terracotta', plaster: 'ochre', base: null, grid: false, corner: 'Corner_Exterior_Brick', glow: 0.8, floors: 1, trees: ['DeadTree_1', 'DeadTree_3', 'CommonTree_5'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_dry.png' }, under: ['Rock_Medium_2', 'Plant_7_Big', 'Grass_Wispy_Short'] },
   castle:  { moss: 0.26, roof: 'wine', plaster: 'stone', base: 'UnevenBrick', allStone: true, grid: false, corner: 'Corner_Exterior_Brick', glow: 0.8, trees: ['CommonTree_3', 'CommonTree_4', 'Pine_4', 'CommonTree_2'], leaves: { Leaves_NormalTree: 'Leaves_NormalTree_C.png' }, under: ['Bush_Common', 'Rock_Medium_3', 'Flower_4_Group'] },
   blossom: { moss: 0.22, roof: 'coral', plaster: 'white', base: null, grid: true, corner: 'Corner_Exterior_Wood', glow: 0.8, trees: ['TwistedTree_1', 'TwistedTree_4', 'CommonTree_1', 'CommonTree_2'], leaves: { Leaves_TwistedTree: 'Leaves_TwistedTree_blossom.png', Leaves_NormalTree: 'Leaves_NormalTree_blossom.png' }, under: ['Bush_Common_Flowers', 'Flower_3_Group', 'Flower_4_Group', 'Clover_2'] },
@@ -113,17 +113,22 @@ function villageMat(name, th) {
 }
 function natureMat(name, th, o = {}) {
   const leafFile = th.leaves?.[name]; const tint = o.tint || '#ffffff';
-  const k = name + leafFile + th.snow + th.moss + tint + (o.glow || 0); if (matCache.has(k)) return matCache.get(k);
+  const k = name + leafFile + th.snow + th.moss + th.leafTint + th.leafBoost + th.leafGlow + th.barkTint + tint + (o.glow || 0); if (matCache.has(k)) return matCache.get(k);
   let m;
   if (/^Leaves|^Flowers|^Grass/.test(name)) {
     const file = leafFile || { Leaves_NormalTree: 'Leaves_NormalTree_C.png', Leaves_TwistedTree: 'Leaves_TwistedTree_C.png', Leaves_Pine: 'Leaf_Pine_C.png', Leaves: 'Leaves.png', Flowers: 'Flowers.png', Grass: 'Grass.png' }[name];
-    m = new THREE.MeshStandardMaterial({ map: tex(file), alphaTest: 0.45, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.88, color: tint, envMapIntensity: 0.45 });
+    // A tint alone only darkens: the leaf texture is green, so violet foliage needs the
+    // tint pushed past 1 (leafBoost) and, for a luminous realm, a little self-glow.
+    const col = th.leafTint && tint === '#ffffff'
+      ? new THREE.Color(th.leafTint).multiplyScalar(th.leafBoost ?? 1) : new THREE.Color(tint);
+    m = new THREE.MeshStandardMaterial({ map: tex(file), alphaTest: 0.45, alphaToCoverage: GFX.msaa, side: THREE.DoubleSide, roughness: 0.88, color: col, envMapIntensity: 0.45 });
+    if (th.leafGlow) { m.emissive = new THREE.Color(th.leafTint); m.emissiveMap = m.map; m.emissiveIntensity = th.leafGlow; }
     addTranslucency(m, { amount: /Grass|Flowers/.test(name) ? 1.0 : 0.85, color: th.sssColor || '#a9d472' });
     addRootShade(m, /Grass|Flowers|Clover/.test(name) ? { height: 0.3, amount: 0.4 } : { height: 0.8, amount: 0.34 });
     addWind(m, { amount: /Grass|Flowers/.test(name) ? 0.075 : 0.0020, stiff: 1, flutter: /Leaves_/.test(name) ? 0.065 : 0 });
     if (th.snow && /Pine|NormalTree/.test(name)) addSnow(m, 0.55);
   } else if (/^Bark/.test(name)) {
-    m = new THREE.MeshStandardMaterial({ map: tex(name + '.jpg'), normalMap: tex(name + '_Normal.jpg', false), roughness: 0.9, color: tint }); addWind(m, { amount: 0.0007, stiff: 1 });
+    m = new THREE.MeshStandardMaterial({ map: tex(name + '.jpg'), normalMap: tex(name + '_Normal.jpg', false), roughness: 0.9, color: tint === '#ffffff' && th.barkTint ? th.barkTint : tint }); addWind(m, { amount: 0.0007, stiff: 1 });
     if (th.snow) addSnow(m, 0.3); else if (th.moss) addRootShade(m, { height: 1.1, amount: 0.3, color: th.mossColor || '#425c2a' });
   } else if (name === 'Rocks') { m = new THREE.MeshStandardMaterial({ map: tex(th === THEMES.desert ? 'Rocks_Desert_Diffuse.jpg' : 'Rocks_Diffuse.jpg'), roughness: 0.92, color: new THREE.Color(tint).multiplyScalar(th === THEMES.desert ? 1.0 : 1.25) }); if (th.snow) addSnow(m, 0.5); else if (th.moss) addMoss(m, { amount: th.moss, color: th.mossColor || '#5c7f3a' }); }
   else if (name === 'PathRocks') { m = new THREE.MeshStandardMaterial({ map: tex('PathRocks_Diffuse.jpg'), roughness: 0.92, color: new THREE.Color(tint).multiplyScalar(1.2) }); if (th.moss) addMoss(m, { amount: th.moss * 0.7, color: th.mossColor || '#5c7f3a' }); }

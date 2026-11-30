@@ -21,6 +21,14 @@ export const MAT = {
   window: () => glassMat,
 };
 const glassMat = new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb860', emissiveIntensity: 1.6, roughness: 0.25 });
+// A warm flame is wrong in a realm lit by violet crystal, so a lantern can be given its
+// own lamp colour; without one it keeps the default fire glow.
+const lampCache = new Map();
+const lampMat = (c) => {
+  if (!c) return glassMat;
+  if (!lampCache.has(c)) lampCache.set(c, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.8, roughness: 0.25 }));
+  return lampCache.get(c);
+};
 
 /* geometry helpers ------------------------------------------------- */
 const box = (w, h, d, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateX(rx); g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z); return g; };
@@ -211,23 +219,23 @@ export function realWalls(H, { radius = 54, skip = [], banners = ['#8a2a2a', '#2
 }
 
 /* Street lantern: iron post + glass box with warm light */
-export function lanternGeo() {
+export function lanternGeo(lamp) {
   const k = new Kit(); const iron = MAT.metal('#2a2624');
   k.add(iron, cyl(0.05, 0.07, 2.4, 8, 0, 1.2, 0)); k.add(iron, cyl(0.12, 0.16, 0.2, 8, 0, 0.1, 0));
   k.add(iron, box(0.6, 0.05, 0.05, 0.28, 2.32, 0));
   k.add(iron, new THREE.ConeGeometry(0.2, 0.18, 4).rotateY(Math.PI / 4).translate(0.55, 2.2, 0));
-  k.add(glassMat, box(0.24, 0.3, 0.24, 0.55, 1.96, 0));
+  k.add(lampMat(lamp), box(0.24, 0.3, 0.24, 0.55, 1.96, 0));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.add(iron, box(0.025, 0.32, 0.025, 0.55 + sx * 0.12, 1.96, sz * 0.12));
   return k;
 }
-export function lanterns(items) {
-  const k = lanternGeo(); const grp = new THREE.Group();
+export function lanterns(items, lamp) {
+  const k = lanternGeo(lamp); const grp = new THREE.Group();
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
   for (const [mat, gs] of k.parts) {
     const g = mergeGeometries(gs); g.computeVertexNormals();
     const im = new THREE.InstancedMesh(g, mat, items.length);
     items.forEach((it, i) => { m4.compose(p.set(it.x, it.y, it.z), q.setFromEuler(e.set(0, it.ry || 0, 0)), s); im.setMatrixAt(i, m4); });
-    im.castShadow = mat !== glassMat; im.computeBoundingSphere(); grp.add(im);
+    im.castShadow = mat !== lampMat(lamp); im.computeBoundingSphere(); grp.add(im);
   }
   return grp;
 }

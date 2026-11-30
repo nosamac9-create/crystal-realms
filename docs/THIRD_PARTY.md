@@ -62,9 +62,16 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 - Character accessories modelled in code: knitted cowl scarf with trailing tail, crystal pendant, leather satchel with crystal vial, scholar's mantle and mortarboard.
 - Head-onto-outfit assembly, animation state machine (locomotion blend with shared phase, one-shot gestures), scarf/cape secondary motion.
 - Procedural house assembler on the 2 m kit grid, country themes, snow-cover and window-glow shading, instanced scattering (`src/engine/kit.js`).
+- Realm landmarks in `public/assets/realms/*.gltf.json` — modelled by us in Blender from
+  primitives with a Python script (no AI model generation), exported as GLB and converted by
+  `tools/build_realm_assets.py`. Untextured: all colour comes from vertex-coloured
+  materials and the realm shading in `src/scenes/realm-world.js`.
+  Currently: `cognara-spire` (Cognara's Cognitive Citadel spire).
+- Realm worlds and architecture — the Cognitive Citadel's neural orb, floating platforms,
+  waterfalls of light, data pylons and crystal halls (`src/scenes/realm-world.js`).
 - Terrain, sky, water, world map islands, crystals, Hint wisp, confusion wraiths, all UI, game logic, mock agents and mock data.
 - Asset pipeline scripts in `tools/`.
 
 ## Attribution text shown in the game
 
-"3D characters, animations, village and nature kits by Quaternius (CC0). Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License."
+"3D characters, animations, village and nature kits by Quaternius (CC0). Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Realm landmarks modelled by us in Blender — no AI-generated models or textures."

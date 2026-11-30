@@ -13,11 +13,20 @@ import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/kit.js';
 import { GFX, softShadow } from '../engine/quality.js';
+import { buildRealm, hasRealmWorld, hasRealmArch, realmBuilding, realmMood } from './realm-world.js';
+import { realmByBiome } from '../data/realms.js';
 
 /* A walkable district: one chapter of a course, dressed in its country's landscape. */
 export async function createDistrict({ engine, input, biome, chapter, crystals, quests, profile, bossOpen, labelsEl, hooks }) {
   labelsEl = labelsEl.appendChild(document.createElement('div'));
-  const B = BIOMES[biome], X = REAL[biome];
+  const B = BIOMES[biome];
+  // Districts of the same realm run at different hours (see realmMood) so chapter 2 does
+  // not read as a re-run of chapter 1; everything else about the look stays the realm's.
+  const mood = realmMood(realmByBiome(biome).key, chapter.index);
+  const X = mood
+    ? { ...REAL[biome], sky: { ...REAL[biome].sky, ...mood.sky }, fog: mood.fog ?? REAL[biome].fog,
+        exposure: REAL[biome].exposure * (mood.exposure ?? 1) }
+    : REAL[biome];
   const low = engine.quality === 'low';
   const kitsP = loadKits();
   const humansP = preloadHumans([PLAYER_AVATAR[profile.body] || PLAYER_AVATAR.m, TUTOR_AVATAR, ...villagerIds(biome)]);
@@ -106,8 +115,10 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   const wayPos = spawn.clone().add(new THREE.Vector3(-5.5, 0, 2.5)); wayPos.y = H(wayPos.x, wayPos.z); way.position.copy(wayPos); scene.add(way);
   physics.addCylinder(wayPos.x, wayPos.y, wayPos.z, 0.8, 1.6);
 
-  // houses + library along the path (modular kit, assembled per country theme)
+  // Buildings along the path. Realms with their own architecture (see realm-world.js)
+  // replace the medieval kit entirely; the rest still assemble kit houses per theme.
   await kitsP;
+  const realmArch = hasRealmArch(realmByBiome(biome).key) ? realmByBiome(biome).key : null;
   const houseSpots = [[-13, 18, 0.5], [14, 14, -0.6], [-16, -14, 0.9], [16, -18, -0.9], [-24, 4, 1.4], [24, 2, -1.4]];
   const libSpot = [-15, -1, Math.PI / 2];
   const builtHouses = [];
@@ -116,11 +127,13 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
     const style = (biome === 'castle' && i === 0) || isLib && biome !== 'desert' && biome !== 'lagoon' && biome !== 'blossom' ? 'stone' : X.houseStyle;
     const sizes = [[4, 6, 2], [6, 8, 1], [4, 4, 2], [6, 6, 2], [4, 8, 1], [6, 8, 2]];
     const [W, D, F] = isLib ? [8, 10, 2] : sizes[(i + chapter.index) % sizes.length];
-    const h = kitHouse({ W, D, floors: F, theme: biome, seed: i * 13 + chapter.index * 7 + 3 });
+    const h = realmArch
+      ? realmBuilding(realmArch, { W, D, F, seed: i * 13 + chapter.index * 7 + 3 })
+      : kitHouse({ W, D, floors: F, theme: biome, seed: i * 13 + chapter.index * 7 + 3 });
     const grp = h.group;
     const yy = Math.min(H(x - 2, z - 2), H(x + 2, z + 2), H(x, z), H(x - 2, z + 2), H(x + 2, z - 2)) - 0.05;
     grp.position.set(x, yy, z); grp.rotation.y = ry;
-    if (isLib) addSign(grp, 'Library', h.hd);
+    if (isLib && !realmArch) addSign(grp, 'Library', h.hd);
     scene.add(grp); builtHouses.push({ grp, x, z, isLib });
     physics.addBox(x, yy, z, h.hw, 2, h.hd, ry);
     block(x, z, Math.max(h.hw, h.hd) * 1.6);
@@ -262,12 +275,26 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   // lanterns along the path
   const lanItems = [];
   for (let z = 30; z > -42; z -= 9) { const x = T.pathX(z) + (z % 18 === 0 ? 3.2 : -3.2); lanItems.push({ x, y: H(x, z), z, ry: z % 18 === 0 ? Math.PI : 0 }); }
-  scene.add(lanterns(lanItems));
-  if (biome === 'blossom' || biome === 'snow' || biome === 'desert') lanItems.filter((_, i) => i % 2 === 0).forEach((l) => { const pl = new THREE.PointLight('#ffb86a', 6, 10, 2); pl.position.set(l.x + Math.cos(l.ry) * 0.55, l.y + 1.95, l.z - Math.sin(l.ry) * 0.55); scene.add(pl); });
+  scene.add(lanterns(lanItems, X.lamp));
+  if (biome === 'blossom' || biome === 'snow' || biome === 'desert') lanItems.filter((_, i) => i % 2 === 0).forEach((l) => { const pl = new THREE.PointLight(X.lamp ?? '#ffb86a', 6, 10, 2); pl.position.set(l.x + Math.cos(l.ry) * 0.55, l.y + 1.95, l.z - Math.sin(l.ry) * 0.55); scene.add(pl); });
 
-  // biome extras
+  // ---- realm world: the landmarks and set dressing that make this district read as
+  // its realm (Cognara's citadel, Aegis Hold's fortress, ...). Terrain, vegetation and
+  // lighting stay above; this layer is purely what the realm builds on top.
+  const realm = realmByBiome(biome);
+  let realmWorld = null;
+  if (hasRealmWorld(realm.key)) {
+    realmWorld = await buildRealm(realm.key, {
+      scene, H, low, physics, block, free, T, X, biome,
+      index: chapter.index, seed: 31 + chapter.index * 7,
+    });
+    if (realmWorld) scene.add(realmWorld);
+  }
+
+  // biome extras — skipped where the realm dresses the district itself (a camp fire has
+  // no place in a Cognitive Citadel)
   if (biome === 'lagoon') addBridges(scene, H);
-  if (biome === 'snow') addCampfire(scene, new THREE.Vector3(6, H(6, 12), 12), physics);
+  if (biome === 'snow' && !realmWorld) addCampfire(scene, new THREE.Vector3(6, H(6, 12), 12), physics);
   if (biome === 'forest') addRuneStones(scene, H, R);
 
   // particles
@@ -387,7 +414,8 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       pollen.userData.tick(t, player.position);
       mist.userData.tick(t, tmp.set(player.position.x, H(player.position.x, player.position.z) + (mistCfg.height || 1.6), player.position.z));
       shafts.userData.tick(t, camera, player.position);
-      scene.traverse((o) => { if (o.userData.tick && o !== sky && o !== clouds && o !== parts && o !== flies && o !== pollen && o !== mist && o !== shafts && o.userData.kind !== 'anim') o.userData.tick(t, dt); });
+      realmWorld?.userData.tick?.(t, dt, camera);
+      scene.traverse((o) => { if (o.userData.tick && o !== sky && o !== clouds && o !== parts && o !== flies && o !== pollen && o !== mist && o !== shafts && o !== realmWorld && o.userData.kind !== 'anim') o.userData.tick(t, dt); });
       hint.position.lerp(tmp.copy(player.position).add(new THREE.Vector3(Math.cos(t * 0.8) * 1.1, 2.2 + Math.sin(t * 2) * 0.12, Math.sin(t * 0.8) * 1.1)), Math.min(1, dt * 3));
       villagers.forEach(({ v }) => v.userData.anim.update(dt, { speed: 0, talking: false }));
       ambient.forEach((a) => {

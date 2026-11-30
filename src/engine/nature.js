@@ -176,15 +176,20 @@ export class RealTerrain {
 /* ------------------------------------------------------------------ */
 /* Physical sky with clouds + matching image-based lighting             */
 /* ------------------------------------------------------------------ */
-function exposeSky(sky, k) {
+// The physical sky model only ever produces a blue dome over a warm horizon, which is
+// wrong for a realm like Cognara whose whole identity is violet. `tint` multiplies the
+// sky's own colour; the fog probe below reads the tinted sky, so fog and the aerial
+// perspective on the far mountains follow it without any extra wiring.
+function exposeSky(sky, k, tint) {
   const m = sky.material;
   m.uniforms.skyExposure = { value: k };
-  m.fragmentShader = m.fragmentShader.replace('uniform float cloudScale;', 'uniform float cloudScale; uniform float skyExposure;').replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor * skyExposure, 1.0 );');
+  m.uniforms.skyTint = { value: new THREE.Color(tint || '#ffffff') };
+  m.fragmentShader = m.fragmentShader.replace('uniform float cloudScale;', 'uniform float cloudScale; uniform float skyExposure; uniform vec3 skyTint;').replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor * skyExposure * skyTint, 1.0 );');
   m.needsUpdate = true;
 }
 export function makeSkyRig(renderer, scene, o) {
   const sky = new Sky(); sky.scale.setScalar(1800);
-  exposeSky(sky, o.exposure ?? 0.42);
+  exposeSky(sky, o.exposure ?? 0.42, o.tint);
   const u = sky.material.uniforms;
   u.turbidity.value = o.turbidity ?? 3; u.rayleigh.value = o.rayleigh ?? 1.2; u.mieCoefficient.value = o.mie ?? 0.005; u.mieDirectionalG.value = o.mieG ?? 0.8;
   if (u.cloudCoverage) { u.cloudCoverage.value = o.clouds ?? 0.35; u.cloudDensity.value = o.cloudDensity ?? 0.45; u.cloudElevation.value = o.cloudElevation ?? 0.5; u.cloudScale.value = 0.00022; u.cloudSpeed.value = 0.00003; }

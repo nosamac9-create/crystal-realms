@@ -136,14 +136,15 @@ export const REAL = {
     trees: [['oak', 11, 14], ['ash', 11, 15], ['autumn', 10, 13], ['aspen', 12, 16]], bushes: ['bush', 'bush2'], grass: { tint: ['#88b050', '#5e8a3a'], dens: 1 }, flowers: [0, 2, 3],
     rockTint: '#c8c0b0', mountains: { height: 110, snowLine: 0.85, base: 'grass2.jpg', tint: '#8a9a70' }, houseStyle: 'cottage',
   },
+  // Cognara — the Cognitive Citadel. Violet dusk, luminous ground, futuristic.
   snow: {
-    sky: { elevation: 6, azimuth: 250, turbidity: 2.6, rayleigh: 2.0, mie: 0.004, clouds: 0, envIntensity: 0.8, groundColor: '#c8d4e4' },
-    sun: ['#ffd2a0', 3.1], hemi: ['#a8c4f4', '#e4ecf8', 0.7], fog: ['#c2cee0', 0.0068], exposure: 1.05, aerial: 0.78,
-    grade: { sat: 1.1, contrast: 1.05, vignette: 0.34, lift: [0.0, 0.012, 0.03], gain: [1.03, 1.0, 0.99] },
-    shafts: { color: '#dceaff', count: 5, opacity: 0.07 }, mist: { color: '#cfdcea', opacity: 0.34, height: 1.8 },
-    layers: { base: { map: 'snow.jpg', normal: 'snow_n.jpg', scale: 5, tint: '#f4f8ff', rough: 0.7, nStr: 0.8 }, alt: { map: 'snow.jpg', normal: 'rock_n.jpg', scale: 4, tint: '#dde6f2', rough: 0.8 }, path: { map: 'snow.jpg', normal: 'dirt_n.jpg', scale: 2.5, tint: '#c8c4c4', rough: 0.85, nStr: 0.8 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#8a90a0' } },
-    trees: [['pineSnow', 12, 17], ['pine', 13, 18], ['pineL', 15, 21]], bushes: [], grass: null, flowers: [],
-    rockTint: '#b0b8c8', mountains: { height: 140, snowLine: 0.1, base: 'snow.jpg', tint: '#f0f4fa' }, houseStyle: 'longhouse',
+    sky: { elevation: 7, azimuth: 250, turbidity: 4.5, rayleigh: 3.2, mie: 0.009, mieG: 0.8, clouds: 0.25, envIntensity: 0.75, groundColor: '#2A1C4A', tint: '#B98CF5', exposure: 0.5 },
+    sun: ['#C98AFF', 3.0], hemi: ['#9A6AE8', '#2A1C4A', 0.85], fog: ['#3A2560', 0.0092], exposure: 1.06, aerial: 0.8, lamp: '#D89CFF',
+    grade: { sat: 1.2, contrast: 1.07, vignette: 0.38, lift: [0.012, 0.0, 0.04], gain: [1.03, 0.97, 1.08] },
+    shafts: { color: '#D08CFF', count: 7, opacity: 0.12 }, mist: { color: '#6B4AA8', opacity: 0.36, height: 1.8 },
+    layers: { base: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 6, tint: '#5A4890', nStr: 0.7 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#3E2E6E' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#9A7AD8', rough: 0.6, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#4A3A72' } },
+    trees: [['pineSnow', 12, 17], ['pine', 13, 18], ['pineL', 15, 21]], bushes: [], grass: { tint: ['#8A5AD8', '#5A3A9A'], dens: 0.3 }, flowers: [3],
+    rockTint: '#6A58A0', mountains: { height: 140, snowLine: 0.78, base: 'rock.jpg', tint: '#4A3A72' }, houseStyle: 'longhouse',
   },
   desert: {
     sky: { elevation: 8, azimuth: 205, turbidity: 6, rayleigh: 2.6, mie: 0.008, mieG: 0.86, clouds: 0.18, envIntensity: 0.7, groundColor: '#b8784a' },
