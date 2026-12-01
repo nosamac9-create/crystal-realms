@@ -4,7 +4,7 @@ import { courseById, MISSION_NAMES, conceptById } from '../data/content.js';
 import { realmById } from '../data/realms.js';
 import { emblem, scopeRealm } from './realm-ui.js';
 import * as Panels from './panels.js';
-import { G, worldMap, house, logout } from '../app.js';
+import { G, realmMap, house, logout } from '../app.js';
 
 // In-district HUD: player medallion + XP, compass with quest bearings, quest tracker, menu buttons, interaction prompt.
 export class Hud {
@@ -49,7 +49,8 @@ export class Hud {
         friends: () => Panels.friends(),
         leader: () => Panels.leaderboards(courseId),
         house: () => house(),
-        map: () => worldMap(courseById(courseId).home),
+        // the map button opens this course's realm; the College map is one step out from there
+        map: () => realmMap(courseById(courseId).home),
         settings: () => Panels.settings({ onLogout: logout }),
         profile: () => Panels.profile(),
       };
