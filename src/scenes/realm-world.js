@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fetchGlb } from '../engine/gltfjson.js';
 import { GFX } from '../engine/quality.js';
 import { rng } from '../engine/noise.js';
@@ -121,6 +122,24 @@ export const placer = (ctx) => (z0, dx, r) => {
   return null;
 };
 
+/**
+ * Bake a pile of static pieces that share one material into a single mesh.
+ * `parts` is [geometry, x, y, z, rotY?, scale?]. Useful where a realm builds a lot of
+ * small fixed geometry (a bookcase, a stone arch): one draw call instead of a dozen.
+ */
+export function baked(parts, mat, { shadow = true } = {}) {
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  const geos = parts.map(([geo, x, y, z, ry = 0, s = 1, rx = 0]) => {
+    m4.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, 0)), sc.set(s, s, s));
+    return geo.clone().applyMatrix4(m4);
+  });
+  const merged = mergeGeometries(geos, false);
+  geos.forEach((gg) => gg.dispose());
+  const mesh = new THREE.Mesh(merged, mat);
+  mesh.castShadow = shadow; mesh.receiveShadow = true;
+  return mesh;
+}
+
 /** A faceted floating island slab, used by several realms. */
 export function floatingSlab(radius, depth, mat, sides = 9) {
   const g = new THREE.Group();
@@ -156,9 +175,9 @@ const VARIANTS = {
   ],
   axiom: [
     // the reading hall: the library on the left, two long avenues of stacks
-    { marks: [[-32, -16, 0.72]], stacks: [[-20, 6, 5, 0.2], [22, -14, 4, -0.3]], lecterns: 5, orrery: 15, arches: [14, -22] },
+    { marks: [[-32, -16, 0.72]], stacks: [[-20, 6, 5, 0.2], [22, -14, 4, -0.3]], lecterns: 4, orrery: 15, arches: [14, -22] },
     // the observatory floor: a smaller library, the orrery low and huge, few stacks
-    { marks: [[30, 14, 0.58]], stacks: [[-24, -26, 3, 1.1]], lecterns: 7, orrery: 11, arches: [2] },
+    { marks: [[30, 14, 0.58]], stacks: [[-24, -26, 3, 1.1]], lecterns: 5, orrery: 11, arches: [2] },
     // the deep stacks: library at the far end, stacks everywhere, no orrery
     { marks: [[-26, 24, 0.85]], stacks: [[-18, -10, 6, 0.0], [20, 10, 5, 0.5], [-26, -32, 4, 0.8]], lecterns: 4, orrery: 0, arches: [20, -6, -30] },
   ],
@@ -786,34 +805,30 @@ async function buildAxiom(ctx) {
   const wood = stoneMat('#6E4A26', 0.9);
 
   // --- the stacks: avenues of open-air bookcases ---
+  // A bookcase is a dozen fixed boxes; built as separate meshes, three rows of them
+  // cost more draw calls than everything else in the district put together. The case
+  // is baked into one mesh per material and only the books stay instanced.
   {
     const shelfGeo = new THREE.BoxGeometry(1.1, 0.22, 4.2);
+    const uprightGeo = new THREE.BoxGeometry(0.26, 7.6, 4.4);
     const bookGeo = new THREE.BoxGeometry(0.9, 0.9, 3.8);
-    const bookMats = ['#8E3A2E', '#2E4A6E', '#5A6E34', '#6E4A26', '#4A2E52'].map((c) => stoneMat(c, 0.95));
+    const bookMats = ['#8E3A2E', '#2E4A6E', '#5A6E34'].map((c) => stoneMat(c, 0.95));
     for (const [dx, z0, len, rot] of V.stacks) {
-      const at = free(T.pathX(z0) + dx, z0, 3.5) ? { x: T.pathX(z0) + dx, z: z0 } : null;
-      if (!at) continue;
-      const { x, z } = at;
+      const x = T.pathX(z0) + dx, z = z0;
+      if (!free(x, z, 3.5)) continue;
       const row = new THREE.Group();
       const n = low ? Math.ceil(len / 2) : len;
-      const shelves = [], books = [], uprights = [];
+      const casePieces = [], books = [];
       for (let i = 0; i < n; i++) {
         const ox = (i - (n - 1) / 2) * 3.0;
         for (let f = 0; f < 5; f++) {
-          shelves.push([ox, 0.9 + f * 1.45, 0]);
+          casePieces.push([shelfGeo, ox, 0.9 + f * 1.45, 0]);
           if (R() < 0.84) books.push([ox + (R() - 0.5) * 0.2, 1.35 + f * 1.45, (R() - 0.5) * 0.3, Math.floor(R() * bookMats.length), 0.4 + R() * 0.55]);
         }
-        uprights.push(ox + 1.5);
+        casePieces.push([uprightGeo, ox + 1.5, 3.9, 0]);
       }
-      const m4 = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
-      const uim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 7.6, 4.4), wood, uprights.length);
-      uprights.forEach((ox, i) => { m4.makeTranslation(ox, 3.9, 0); uim.setMatrixAt(i, m4); });
-      uim.castShadow = true; row.add(uim);
-      const sim = new THREE.InstancedMesh(shelfGeo, wood, shelves.length);
-      shelves.forEach(([ox, oy, oz], i) => { m4.makeTranslation(ox, oy, oz); sim.setMatrixAt(i, m4); });
-      // shelves and books do not cast: they sit inside the case's own shadow and each
-      // extra caster re-renders in the 4096 shadow pass
-      sim.receiveShadow = true; row.add(sim);
+      row.add(baked(casePieces, wood));
+      const m4 = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
       for (let k = 0; k < bookMats.length; k++) {
         const mine = books.filter((b) => b[3] === k);
         if (!mine.length) continue;
@@ -830,39 +845,52 @@ async function buildAxiom(ctx) {
     }
   }
 
-  // --- lecterns with an open book and a page-light ---
+  // --- lecterns with an open book and a tome circling overhead ---
+  // Six meshes per lectern became thirty draw calls; they are all identical, so posts,
+  // desks, pages and the flying tomes are each one instanced draw for the whole set.
   {
+    const spots = [];
     for (let i = 0; i < (low ? 3 : V.lecterns); i++) {
       const a = R() * Math.PI * 2, d = 12 + R() * 28;
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (!free(x, z, 1.6)) continue;
       const y = H(x, z);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 1.5, 8), wood);
-      post.position.set(x, y + 0.75, z); post.castShadow = true; g.add(post);
-      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.9), wood);
-      desk.position.set(x, y + 1.55, z); desk.rotation.x = -0.35; desk.castShadow = true; g.add(desk);
-      const page = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.75), emissive('#FFF4D2', 0.55));
-      page.position.set(x, y + 1.64, z + 0.04); page.rotation.x = -Math.PI / 2 - 0.35; g.add(page);
-      // only every other lectern carries a real light; the rest read from the emissive page
-      if (i % 2 === 0) { const l = new THREE.PointLight(GLOW, 6, 9, 2); l.position.set(x, y + 2.2, z); g.add(l); }
-      // a tome circling overhead, nose-down like a bird
-      const tome = new THREE.Group();
-      const cover = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.5), stoneMat('#8E3A2E', 0.9));
-      tome.add(cover);
-      for (const sx of [-1, 1]) {
-        const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), emissive('#FFF4D2', 0.3));
-        wing.rotation.set(-Math.PI / 2, 0, 0); wing.position.set(sx * 0.33, 0.07, 0);
-        wing.rotation.y = sx * 0.4; tome.add(wing);
-      }
-      g.add(tome);
-      const ph = R() * 6.28, rr = 2.2 + R() * 1.4, sp = 0.5 + R() * 0.4;
-      ticks.push((t) => {
-        const aa = ph + t * sp;
-        tome.position.set(x + Math.cos(aa) * rr, y + 3.1 + Math.sin(t * 1.3 + ph) * 0.3, z + Math.sin(aa) * rr);
-        tome.rotation.set(Math.sin(t * 4 + ph) * 0.2, -aa, 0.2);
-      });
+      spots.push({ x, y, z, ph: R() * 6.28, rr: 2.2 + R() * 1.4, sp: 0.5 + R() * 0.4 });
+      // only every other lectern carries a real light; the rest read from the lit page
+      if (spots.length % 2 === 1) { const l = new THREE.PointLight(GLOW, 6, 9, 2); l.position.set(x, y + 2.2, z); g.add(l); }
       physics.addCylinder(x, y, z, 0.5, 1.6);
       block(x, z, 1.8);
+    }
+    if (spots.length) {
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+      const put = (geo, mat, place, shadow = false) => {
+        const im = new THREE.InstancedMesh(geo, mat, spots.length);
+        spots.forEach((sp, i) => { place(sp, i); im.setMatrixAt(i, m4); });
+        im.castShadow = shadow; g.add(im); return im;
+      };
+      put(new THREE.CylinderGeometry(0.16, 0.34, 1.5, 8), wood,
+        (sp) => m4.compose(v.set(sp.x, sp.y + 0.75, sp.z), q.setFromEuler(e.set(0, 0, 0)), one), true);
+      put(new THREE.BoxGeometry(1.3, 0.12, 0.9), wood,
+        (sp) => m4.compose(v.set(sp.x, sp.y + 1.55, sp.z), q.setFromEuler(e.set(-0.35, 0, 0)), one), true);
+      put(new THREE.PlaneGeometry(1.1, 0.75), emissive('#FFF4D2', 0.55),
+        (sp) => m4.compose(v.set(sp.x, sp.y + 1.64, sp.z + 0.04), q.setFromEuler(e.set(-Math.PI / 2 - 0.35, 0, 0)), one));
+      // the tomes: one instanced cover and one instanced pair of pages, re-posed per frame
+      const coverIm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.12, 0.5), stoneMat('#8E3A2E', 0.9), spots.length);
+      const pageGeo = mergeGeometries([
+        new THREE.PlaneGeometry(0.62, 0.46).rotateX(-Math.PI / 2).rotateY(0.4).translate(0.33, 0.07, 0),
+        new THREE.PlaneGeometry(0.62, 0.46).rotateX(-Math.PI / 2).rotateY(-0.4).translate(-0.33, 0.07, 0),
+      ], false);
+      const pageIm = new THREE.InstancedMesh(pageGeo, emissive('#FFF4D2', 0.3), spots.length);
+      g.add(coverIm, pageIm);
+      ticks.push((t) => {
+        spots.forEach((sp, i) => {
+          const aa = sp.ph + t * sp.sp;
+          v.set(sp.x + Math.cos(aa) * sp.rr, sp.y + 3.1 + Math.sin(t * 1.3 + sp.ph) * 0.3, sp.z + Math.sin(aa) * sp.rr);
+          m4.compose(v, q.setFromEuler(e.set(Math.sin(t * 4 + sp.ph) * 0.2, -aa, 0.2)), one);
+          coverIm.setMatrixAt(i, m4); pageIm.setMatrixAt(i, m4);
+        });
+        coverIm.instanceMatrix.needsUpdate = true; pageIm.instanceMatrix.needsUpdate = true;
+      });
     }
   }
 
@@ -898,23 +926,25 @@ async function buildAxiom(ctx) {
   }
 
   // --- stone archways spanning the road, carved with the realm's pillars ---
+  // Eight meshes per arch, baked down to three: stone, pale trim, and the keystone,
+  // which has to stay separate because it turns.
   {
+    const pierGeo = new THREE.BoxGeometry(1.5, 7.2, 1.8);
+    const blockGeo = new THREE.BoxGeometry(2.1, 0.5, 2.4);
+    const spanGeo = new THREE.BoxGeometry(11.0, 1.2, 2.0);
+    const friezeGeo = new THREE.BoxGeometry(11.2, 0.26, 2.2);
     for (const z of V.arches) {
       const cx = T.pathX(z), y = H(cx, z);
       const arch = new THREE.Group();
-      for (const side of [-1, 1]) {
-        const pier = new THREE.Mesh(new THREE.BoxGeometry(1.5, 7.2, 1.8), stone);
-        pier.position.set(side * 4.6, 3.6, 0); pier.castShadow = pier.receiveShadow = true; arch.add(pier);
-        const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.5, 2.4), pale);
-        base.position.set(side * 4.6, 0.25, 0); arch.add(base);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.5, 2.4), pale);
-        cap.position.set(side * 4.6, 7.35, 0); arch.add(cap);
-        physics.addBox(cx + side * 4.6, y, z, 0.75, 7.2, 0.9);
-      }
-      const span = new THREE.Mesh(new THREE.BoxGeometry(11.0, 1.2, 2.0), stone);
-      span.position.y = 8.2; span.castShadow = true; arch.add(span);
-      const frieze = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.26, 2.2), gold);
-      frieze.position.y = 8.95; arch.add(frieze);
+      arch.add(baked([
+        [pierGeo, -4.6, 3.6, 0], [pierGeo, 4.6, 3.6, 0], [spanGeo, 0, 8.2, 0],
+      ], stone));
+      arch.add(baked([
+        [blockGeo, -4.6, 0.25, 0], [blockGeo, 4.6, 0.25, 0],
+        [blockGeo, -4.6, 7.35, 0], [blockGeo, 4.6, 7.35, 0],
+      ], pale, { shadow: false }));
+      arch.add(baked([[friezeGeo, 0, 8.95, 0]], gold, { shadow: false }));
+      for (const side of [-1, 1]) physics.addBox(cx + side * 4.6, y, z, 0.75, 7.2, 0.9);
       const key = new THREE.Mesh(new THREE.OctahedronGeometry(0.62), emissive(GLOW, 1.2));
       key.position.y = 9.5; arch.add(key);
       arch.position.set(cx, y, z);
