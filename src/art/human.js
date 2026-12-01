@@ -5,6 +5,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { fetchGlb } from '../engine/gltfjson.js';
 import { GFX } from '../engine/quality.js';
+import { dressUniform, uniformForMajor, uniformForBiome } from './uniform.js';
 
 /* ==================================================================
    Crystal Realms characters — stylized, hand-designed explorers.
@@ -33,7 +34,8 @@ function part(name) { if (!cache.glb.has(name)) cache.glb.set(name, fetchGlb(BAS
 /* ------------------------------------------------------------------ */
 // Each design picks garment parts, outfit palettes, a skin tone, a hairstyle + colour and accessories.
 export const DESIGNS = {
-  // Player — "Wayfarer" (male): teal leather jerkin over linen sleeves, charcoal trousers, brass pauldron, ember scarf, crystal pendant.
+  // Kept for the dev lineup (?lineup) and as the pre-uniform reference. The game
+  // dresses players and students through academyDesign() in art/uniform.js.
   wayfarer_m: { sex: 'm', parts: ['Male_Ranger_Body', 'Male_Ranger_Arms', 'Male_Peasant_Legs', 'Male_Ranger_Feet_Boots', 'Male_Ranger_Acc_Pauldron'], pal: { Ranger: 'ranger_wayfarer', Peasant: 'peasant_indigo' }, skin: 'warm', hair: 'Hair_SimpleParted', hairColor: '#3a2418', scarf: '#c2512f', pendant: true, satchel: true },
   // Player — "Wayfarer" (female): teal corset and warm linen blouse, rust-red ranger trousers, tall boots, copper hair, teal scarf, crystal pendant.
   wayfarer_f: { sex: 'f', parts: ['Female_Peasant_Body', 'Female_Peasant_Arms', 'Female_Ranger_Legs', 'Female_Ranger_Feet', 'Female_Ranger_Acc_Pauldrons'], pal: { Peasant: 'peasant_wayfarer', Ranger: 'ranger_ember' }, skin: 'olive', hair: 'Hair_Long', hairColor: '#8a3a1c', scarf: '#d39a3a', pendant: true, satchel: true },
@@ -43,26 +45,42 @@ export const DESIGNS = {
   // Tutor Guide — an elder scholar with a silver beard, mantle and mortarboard.
   tutor: { sex: 'm', parts: ['Male_Peasant_Body', 'Male_Peasant_Arms', 'Male_Peasant_Legs', 'Male_Peasant_Feet'], pal: { Peasant: 'peasant_wine' }, skin: 'light', hair: 'Hair_Beard', hairColor: '#c8c4bc', cape: '#1f2733', hat: true, scale: 1.02 },
 };
-// Villagers: per-world palettes over a small wardrobe, so every country dresses differently.
-const VILLAGE = {
-  forest: ['ranger_moss', 'peasant_olive', 'peasant_base'], snow: ['ranger_frost', 'peasant_indigo', 'peasant_wine'], desert: ['ranger_sand', 'peasant_rust', 'peasant_base'],
-  castle: ['ranger_ember', 'peasant_wine', 'peasant_indigo'], blossom: ['ranger_blossom', 'peasant_wine', 'peasant_base'], lagoon: ['ranger_lagoon', 'peasant_base', 'peasant_olive'],
-};
+// Student NPCs: the same academy uniform as the player, in the realm whose district
+// they are standing in. Only the things a person is allowed to differ in — body type,
+// skin, hair, height — vary from one to the next.
 const HAIR = { f: ['Hair_Long', 'Hair_Buns', 'Hair_BuzzedFemale'], m: ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Beard'] };
-const HAIRCOL = ['#2a1a12', '#5a3420', '#8a5a2a', '#1a1410', '#a8743a', '#6a6460'];
+const HAIRCOL = ['#241812', '#38241A', '#1A1410', '#4A2E1E', '#2A1A12', '#5A4038'];
 const SKINS = ['warm', 'deep', 'light', 'olive'];
 export function villagerDesign(biome, i) {
   const sex = (i * 7 + biome.length) % 2 ? 'f' : 'm';
-  const pals = VILLAGE[biome] || VILLAGE.forest;
-  const ranger = i % 3 === 0;
-  const P = sex === 'f' ? 'Female' : 'Male';
-  const parts = ranger
-    ? [`${P}_Ranger_Body`, `${P}_Ranger_Arms`, `${P}_Peasant_Legs`, sex === 'f' ? 'Female_Ranger_Feet' : 'Male_Ranger_Feet_Boots']
-    : [`${P}_Peasant_Body`, `${P}_Peasant_Arms`, `${P}_Peasant_Legs`, `${P}_Peasant_Feet`];
-  const pal = { Ranger: pals[0], Peasant: pals[1 + (i % 2)] };
-  const scarf = biome === 'snow' ? ['#8a2a24', '#2a4a6a', '#d8a640'][i % 3] : biome === 'desert' && i % 2 ? '#c89a5a' : null;
-  return { sex, parts, pal, skin: SKINS[(i * 3 + biome.length) % 4], hair: HAIR[sex][i % 3], hairColor: HAIRCOL[(i * 5 + biome.length) % HAIRCOL.length], scarf, scale: 0.96 + ((i * 37) % 7) * 0.01 };
+  return uniformForBiome(biome, {
+    sex,
+    skin: SKINS[(i * 3 + biome.length) % 4],
+    hair: HAIR[sex][i % 3],
+    hairColor: HAIRCOL[(i * 5 + biome.length) % HAIRCOL.length],
+    scale: 0.96 + ((i * 37) % 7) * 0.01,
+  });
 }
+
+/**
+ * The player, in their own realm's uniform. Body type, skin tone and hair stay the
+ * player's choice; the uniform does not.
+ * @param {'m'|'f'} body
+ * @param {string} majorId  the realm the player belongs to
+ */
+export function playerDesign(body, majorId, opts = {}) {
+  return uniformForMajor(majorId, { sex: body === 'f' ? 'f' : 'm', ...opts });
+}
+
+/** An escape-room partner: a fellow student, so the same uniform and realm. */
+export function mateDesign(body, majorId, i = 0) {
+  return uniformForMajor(majorId, {
+    sex: body === 'f' ? 'f' : 'm',
+    skin: SKINS[(i + 2) % 4], hair: HAIR[body === 'f' ? 'f' : 'm'][(i + 1) % 3],
+    hairColor: HAIRCOL[(i + 3) % HAIRCOL.length], scale: 0.99,
+  });
+}
+
 // compatibility with older call sites
 export const PLAYER_AVATAR = { m: 'wayfarer_m', f: 'wayfarer_f' };
 export const MATE_AVATAR = { m: 'mate_m', f: 'mate_f' };
@@ -208,7 +226,13 @@ async function clips() {
 /* Assembly                                                             */
 /* ------------------------------------------------------------------ */
 const ready = new Map(); let clipLib = null;
-const designOf = (spec) => (typeof spec === 'string' ? DESIGNS[spec] : spec.design || DESIGNS[spec.avatar] || spec);
+function designOf(spec) {
+  if (typeof spec === 'string') return DESIGNS[spec];
+  if (spec.design) return spec.design;
+  if (typeof spec.avatar === 'string') return DESIGNS[spec.avatar];
+  if (spec.avatar) return spec.avatar;          // a design object passed as `avatar`
+  return spec.parts ? spec : null;
+}
 export async function preloadHumans(list) {
   const ds = list.filter(Boolean).map((x) => (typeof x === 'string' ? DESIGNS[x] : x)).filter(Boolean);
   clipLib = await clips();
@@ -286,14 +310,25 @@ function makeSatchel() {
   const vial = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.035, 4, 8), new THREE.MeshPhysicalMaterial({ color: '#9ff0e6', emissive: '#3fd8d0', emissiveIntensity: 0.8, roughness: 0.1, transparent: true, opacity: 0.85 })); vial.position.set(0.095, 0.02, 0); g.add(vial);
   g.traverse((m) => m.isMesh && (m.castShadow = true)); return g;
 }
-function makeCape(color) {
-  const g = new THREE.Group(); const len = 1.12, top = 0.17, bot = 0.31, arc = Math.PI * 0.62;
+function makeCape(color, { collar = null, edge = null, full = false } = {}) {
+  const g = new THREE.Group();
+  // `full` is the academy cut: wider across the shoulders and round the back, so it
+  // reads as a cape rather than two straps hanging at the sides.
+  const len = full ? 1.2 : 1.12, top = full ? 0.235 : 0.17, bot = full ? 0.46 : 0.31,
+    arc = Math.PI * (full ? 1.02 : 0.62);
   const geo = new THREE.CylinderGeometry(top, bot, len, 28, 10, true, Math.PI - arc / 2, arc); geo.translate(0, -len / 2, 0);
   const a = geo.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), t = -y / len; const ang = Math.atan2(x, z); const f = 1 + Math.sin(ang * 9) * 0.07 * t; a.setXYZ(i, x * f, y, z * f - t * 0.04); }
   geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, cloth(color, { side: THREE.DoubleSide, roughness: 0.85 })); m.castShadow = true;
   const pivot = new THREE.Group(); pivot.add(m); g.add(pivot);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 24, Math.PI), cloth(color, { roughness: 0.85 })); collar.rotation.set(Math.PI / 2, 0, Math.PI); collar.position.set(0, 0.01, -0.02); g.add(collar);
+  const col = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 24, Math.PI), cloth(collar || color, { roughness: 0.85 })); col.rotation.set(Math.PI / 2, 0, Math.PI); col.position.set(0, 0.01, -0.02); g.add(col);
+  if (edge) {
+    // a thin band of realm light along the hem, so the cape reads as academy issue
+    const hem = new THREE.Mesh(
+      new THREE.CylinderGeometry(bot * 1.004, bot * 1.004, 0.035, 28, 1, true, Math.PI - arc / 2, arc),
+      new THREE.MeshStandardMaterial({ color: edge, emissive: edge, emissiveIntensity: 0.3, roughness: 0.5, side: THREE.DoubleSide }));
+    hem.position.y = -len + 0.016; pivot.add(hem);
+  }
   g.userData.pivot = pivot; return g;
 }
 function makeScholarHat() {
@@ -357,7 +392,8 @@ function blobTexture() {
   const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128); blobTex = new THREE.CanvasTexture(c); return blobTex;
 }
-// spec: design key | { avatar: key } | design object; extra { scarf, cape, hat, scale } override the design's accessories
+// spec: design key | { design: obj } | { avatar: key } | design object;
+// extra { scarf, cape, hat, scale } override the design's accessories
 export function buildHuman(spec = {}) {
   const base = designOf(spec) || DESIGNS.wayfarer_m;
   const d = typeof spec === 'object' && !spec.parts ? { ...base, ...(spec.scarf !== undefined ? { scarf: spec.scarf ?? base.scarf } : {}), ...(spec.cape ? { cape: spec.cape } : {}), ...(spec.hat ? { hat: true } : {}), ...(spec.scale ? { scale: spec.scale } : {}) } : base;
@@ -372,6 +408,15 @@ export function buildHuman(spec = {}) {
   anim.mixer.update(0); root.updateMatrixWorld(true);
   const rig = { blob, inner };
   const B = (n) => byName.get(n);
+  // The academy uniform: its collar, tie, badge, cuffs, belt, skirt and cape are our
+  // own geometry, tinted from the wearer's realm. Everything below it is the shared cut.
+  if (d.uniform) {
+    const u = dressUniform(d.uniform, {
+      attach: (bone, obj, off) => attach(root, bone, obj, off),
+      bone: B, sex: d.sex, makeCape,
+    });
+    if (u.cape) rig.cape = u.cape;
+  }
   if (d.scarf) { const s = makeScarf(d.scarf); if (attach(root, B('neck_01'), s, new THREE.Vector3(0, 0.03, 0.01))) rig.scarf = s.userData.tail; }
   if (d.pendant) attach(root, B('spine_03'), makePendant(), new THREE.Vector3(0, d.scarf ? 0.13 : 0.16, d.sex === 'f' ? 0.13 : 0.14));
   if (d.satchel) { const sb = makeSatchel(); attach(root, B('pelvis'), sb, new THREE.Vector3(d.sex === 'f' ? -0.15 : -0.17, -0.04, -0.12)); sb.rotateY(-Math.PI / 2.2); }

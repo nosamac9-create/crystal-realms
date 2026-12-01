@@ -105,7 +105,7 @@ function setTouch(on) { if (G.joy) G.joy.style.display = on ? '' : 'none'; if (G
 export function title() {
   return fade(async () => {
     clearUI(); G.mode = 'title';
-    const studio = await createStudio({ mode: 'title', body: St.state().profile.body || 'm', engine: G.engine });
+    const studio = await createStudio({ mode: 'title', body: St.state().profile.body || 'm', major: St.state().profile.major || 'se', engine: G.engine });
     G.engine.setStage(studio); G.stage = studio;
     Screens.auth({ onDone: (r) => routeAfterLogin(r.role), studio });
   }, '');
@@ -113,7 +113,7 @@ export function title() {
 export function setup() {
   return fade(async () => {
     clearUI(); G.mode = 'setup';
-    const studio = await createStudio({ mode: 'setup', body: St.state().profile.body || 'm', engine: G.engine });
+    const studio = await createStudio({ mode: 'setup', body: St.state().profile.body || 'm', major: St.state().profile.major || 'se', engine: G.engine });
     G.engine.setStage(studio); G.stage = studio;
     Screens.setup({ studio, onDone: () => { toast('Welcome to the College! Pick a course to begin.', { icon: 'spark' }); worldMap(St.state().profile.major); } });
   }, '', { place: 'Choose your explorer', region: 'Welcome to the College' });
@@ -194,7 +194,7 @@ export function district(courseId, chId) {
     const bossOpen = St.allRestored(courseId, ch.id) || S.courses[courseId].bossPassed.includes(ch.id);
     const stage = await createDistrict({
       engine: G.engine, input: G.input, biome, chapter: { ...ch, index: chs.indexOf(ch) }, crystals, quests: G.quests,
-      profile: { body: S.profile.body, equipped: S.house.equipped }, bossOpen, labelsEl: document.getElementById('labels'),
+      profile: { body: S.profile.body, major: S.profile.major, equipped: S.house.equipped }, bossOpen, labelsEl: document.getElementById('labels'),
       hooks: {
         onNear: (n) => { G.near = n; G.hud?.prompt(n); },
         onCrystal: (c) => Panels.crystalInfo(courseId, c),
@@ -245,7 +245,7 @@ export function house() {
   return fade(async () => {
     clearUI(); G.mode = 'house';
     const S = St.state();
-    const stage = await createHouse({ body: S.profile.body, placed: S.house.placed, equipped: S.house.equipped, level: S.level, engine: G.engine });
+    const stage = await createHouse({ body: S.profile.body, major: S.profile.major, placed: S.house.placed, equipped: S.house.equipped, level: S.level, engine: G.engine });
     G.engine.setStage(stage); G.stage = stage;
     Panels.houseUI(stage, { onLeave: () => district(G.course || 'ds201', G.ch || 'c2') });
   }, '', { place: 'Your house', region: 'Home' });
@@ -253,7 +253,7 @@ export function house() {
 export function escapeRoom(opts) {
   return fade(async () => {
     clearUI(); G.mode = 'escape';
-    const stage = await createEscapeRoom({ body: St.state().profile.body, mate: opts.mate, mode: opts.mode, labelsEl: document.getElementById('labels'), engine: G.engine });
+    const stage = await createEscapeRoom({ body: St.state().profile.body, major: St.state().profile.major, mate: opts.mate, mode: opts.mode, labelsEl: document.getElementById('labels'), engine: G.engine });
     G.engine.setStage(stage, { bloom: 0.3, bloomThreshold: 0.85 }); G.stage = stage;
     Panels.escapeUI(stage, { ...opts, onLeave: () => district(G.course || 'ds201', G.ch || 'c2') });
   }, '', { place: opts.mode === 'versus' ? 'Versus room' : 'Co-op room', region: 'Escape room', color: '#7fd8e8' });

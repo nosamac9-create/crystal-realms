@@ -7,7 +7,7 @@ import { rng, makeNoise2D } from '../engine/noise.js';
 import { BIOMES, REAL, terrainFns, splatFn } from './biomes.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeRealWater, makeIce, mountainRing, palmGeometry, palmInstances, cactusGeometry, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
 import { realHouse, realKeep, realWalls, lanterns, realMesa, MAT } from '../art/buildings.js';
-import { preloadHumans, buildHuman, PLAYER_AVATAR, TUTOR_AVATAR, VILLAGER_POOL } from '../art/human.js';
+import { preloadHumans, buildHuman, playerDesign, TUTOR_AVATAR, VILLAGER_POOL } from '../art/human.js';
 import { makeVillager, makeTutorGuide, makeHintGuide, makeMonster, villagerIds } from '../art/npc.js';
 import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
@@ -29,7 +29,10 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
     : REAL[biome];
   const low = engine.quality === 'low';
   const kitsP = loadKits();
-  const humansP = preloadHumans([PLAYER_AVATAR[profile.body] || PLAYER_AVATAR.m, TUTOR_AVATAR, ...villagerIds(biome)]);
+  // the player wears their own realm's uniform wherever they are; the students wear
+  // the uniform of the realm whose district this is
+  const playerFit = playerDesign(profile.body, profile.major);
+  const humansP = preloadHumans([playerFit, TUTOR_AVATAR, ...villagerIds(biome)]);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2600);
   scene.fog = new THREE.FogExp2(X.fog[0], X.fog[1]);
@@ -322,7 +325,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
 
   /* ---------- characters ---------- */
   await humansP;
-  const player = buildHuman({ avatar: PLAYER_AVATAR[profile.body] || PLAYER_AVATAR.m, scarf: profile.equipped?.includes('scarf') ? '#a8432e' : null, cape: profile.equipped?.includes('cape') ? '#2c3e5c' : null, hat: profile.equipped?.includes('hat') });
+  const player = buildHuman({ design: playerFit, scarf: profile.equipped?.includes('scarf') ? '#a8432e' : null, cape: profile.equipped?.includes('cape') ? '#2c3e5c' : null, hat: profile.equipped?.includes('hat') });
   scene.add(player);
   const ctl = physics.createCharacter(spawn);
   player.position.copy(spawn);

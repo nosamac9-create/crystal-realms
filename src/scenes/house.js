@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { softShadow } from '../engine/quality.js';
 import gsap from 'gsap';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { preloadHumans, buildHuman, PLAYER_AVATAR } from '../art/human.js';
+import { preloadHumans, buildHuman, playerDesign } from '../art/human.js';
 import { makeHintGuide } from '../art/npc.js';
 import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
@@ -84,8 +84,9 @@ function decor(id) {
   return g;
 }
 
-export async function createHouse({ body, placed, equipped, level, engine }) {
-  await Promise.all([preloadHumans([PLAYER_AVATAR[body] || PLAYER_AVATAR.m]), loadKits()]);
+export async function createHouse({ body, major = 'se', placed, equipped, level, engine }) {
+  const fit = playerDesign(body, major);
+  await Promise.all([preloadHumans([fit]), loadKits()]);
   const renderer = engine?.renderer || window.G?.engine?.renderer;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a2218');
   const pm = new THREE.PMREMGenerator(renderer); const envRT = pm.fromScene(new RoomEnvironment(), 0.04); scene.environment = envRT.texture; scene.environmentIntensity = 0.35; pm.dispose();
@@ -136,7 +137,7 @@ export async function createHouse({ body, placed, equipped, level, engine }) {
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7 })); plaque.position.set(-1.1, 2.35, -3.84); scene.add(plaque);
 
-  const makeHero = (items) => { const h = buildHuman({ avatar: PLAYER_AVATAR[body] || PLAYER_AVATAR.m, scarf: items.includes('scarf') ? '#a8432e' : null, cape: items.includes('cape') ? '#2c3e5c' : null, hat: items.includes('hat') }); h.position.set(-1.2, 0, 0.4); h.rotation.y = 0.3; return h; };
+  const makeHero = (items) => { const h = buildHuman({ design: fit, scarf: items.includes('scarf') ? '#a8432e' : null, cape: items.includes('cape') ? '#2c3e5c' : null, hat: items.includes('hat') }); h.position.set(-1.2, 0, 0.4); h.rotation.y = 0.3; return h; };
   let hero = makeHero(equipped); scene.add(hero);
   const hint = makeHintGuide(); scene.add(hint);
   const placedObjs = {};

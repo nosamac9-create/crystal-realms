@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { softShadow } from '../engine/quality.js';
 import gsap from 'gsap';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { preloadHumans, buildHuman, PLAYER_AVATAR, MATE_AVATAR } from '../art/human.js';
+import { preloadHumans, buildHuman, playerDesign, mateDesign } from '../art/human.js';
 import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
 import { texturesReady } from '../engine/nature.js';
@@ -21,8 +21,9 @@ function flameTexture() {
 }
 
 /* A sunken archive with three locked doors; two player-learners solve it together (Co-op) or race (Versus). */
-export async function createEscapeRoom({ body, mate, mode, engine }) {
-  const myAv = PLAYER_AVATAR[body] || PLAYER_AVATAR.m, mateAv = MATE_AVATAR[body === 'm' ? 'f' : 'm'];
+export async function createEscapeRoom({ body, major = 'se', mate, mode, engine }) {
+  // the partner is a fellow student, so the same uniform and the same realm
+  const myAv = playerDesign(body, major), mateAv = mateDesign(body === 'm' ? 'f' : 'm', major, 1);
   await preloadHumans([myAv, mateAv]);
   const renderer = engine?.renderer || window.G?.engine?.renderer;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#1a1410'); scene.fog = new THREE.FogExp2('#1e1812', 0.028);
@@ -69,8 +70,8 @@ export async function createEscapeRoom({ body, mate, mode, engine }) {
   const exitLight = new THREE.PointLight('#ffe0a0', 20, 16, 1.6); exitLight.position.set(0, 3, -31); scene.add(exitLight);
   const dust = makeParticles({ kind: 'fireflies', color: '#ffe6b0', count: 120, box: [12, 7, 40], size: 0.18 }); scene.add(dust);
 
-  const me = buildHuman({ avatar: myAv }); me.position.set(-1.5, 0, 2.5); me.rotation.y = Math.PI; scene.add(me);
-  const mt = buildHuman({ avatar: mateAv, scarf: '#b08a3a' }); mt.position.set(1.5, 0, 2.5); mt.rotation.y = Math.PI; scene.add(mt);
+  const me = buildHuman({ design: myAv }); me.position.set(-1.5, 0, 2.5); me.rotation.y = Math.PI; scene.add(me);
+  const mt = buildHuman({ design: mateAv, scarf: '#b08a3a' }); mt.position.set(1.5, 0, 2.5); mt.rotation.y = Math.PI; scene.add(mt);
   const tag = document.createElement('div'); tag.className = 'tag3d'; tag.innerHTML = `<b>${mate.name}</b><i>${mode === 'coop' ? 'teammate' : 'opponent'}</i>`; document.getElementById('labels').appendChild(tag);
   await texturesReady();
 

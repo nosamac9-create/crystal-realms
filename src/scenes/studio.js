@@ -4,9 +4,10 @@ import { makeParticles } from '../engine/particles.js';
 import { lightShafts } from '../engine/atmosphere.js';
 import { makeNoise2D, fbm, smooth, rng } from '../engine/noise.js';
 import { GLADE } from './biomes.js';
+import { REALMS } from '../data/realms.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
 import { MAT, lanterns } from '../art/buildings.js';
-import { preloadHumans, buildHuman, PLAYER_AVATAR, TUTOR_AVATAR } from '../art/human.js';
+import { preloadHumans, buildHuman, playerDesign, TUTOR_AVATAR } from '../art/human.js';
 import { makeTutorGuide, makeHintGuide } from '../art/npc.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
@@ -15,9 +16,13 @@ import { GFX, softShadow } from '../engine/quality.js';
 
 /* A sunlit forest glade behind the start screen and the character setup:
    the explorer stands on an old stone dais at the edge of the college woods. */
-export async function createStudio({ mode = 'title', body = 'm', engine } = {}) {
+export async function createStudio({ mode = 'title', body = 'm', major = 'se', engine } = {}) {
   const X = GLADE;
-  await Promise.all([preloadHumans([PLAYER_AVATAR.m, PLAYER_AVATAR.f, TUTOR_AVATAR]), loadKits()]);
+  // every realm's uniform in both cuts, so switching realm in setup is instant
+  const fits = {};
+  for (const r of REALMS) for (const b of ['m', 'f']) fits[r.id + b] = playerDesign(b, r.id);
+  const fitFor = (b, mj) => fits[mj + b] || fits['se' + b];
+  await Promise.all([preloadHumans([...Object.values(fits), TUTOR_AVATAR]), loadKits()]);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 2400);
   scene.fog = new THREE.FogExp2('#a9b8ae', 0.012);
@@ -79,7 +84,8 @@ export async function createStudio({ mode = 'title', body = 'm', engine } = {}) 
   const mist = makeParticles({ kind: 'mist', color: '#bcd0bf', count: 55, box: [60, 4, 60], size: 4.0, seed: 33 }); scene.add(mist);
   const shafts = lightShafts({ sunDir: sd, color: '#ffd9a0', count: 5, opacity: 0.14, radius: 13, height: 17, seed: 4 }); scene.add(shafts);
 
-  let hero = buildHuman({ avatar: PLAYER_AVATAR[body] || PLAYER_AVATAR.m }); hero.position.y = 0.31; scene.add(hero);
+  let shownBody = body, shownMajor = major;
+  let hero = buildHuman({ design: fitFor(body, major) }); hero.position.y = 0.31; scene.add(hero);
   const tutor = makeTutorGuide(); tutor.position.set(3.2, H(3.2, -2.6), -2.6); tutor.rotation.y = -0.5; scene.add(tutor);
   const hint = makeHintGuide(); scene.add(hint);
   await texturesReady();
@@ -92,7 +98,10 @@ export async function createStudio({ mode = 'title', body = 'm', engine } = {}) 
   let spin = 0, drag = 0;
   const stage = {
     scene, camera, exposure: 1.0, grade: { sat: 1.15, contrast: 1.07, vignette: 0.42 },
-    setBody(b) { scene.remove(hero); hero = buildHuman({ avatar: PLAYER_AVATAR[b] || PLAYER_AVATAR.m }); hero.position.y = 0.31; hero.rotation.y = spin; scene.add(hero); hero.userData.anim.play('wave', 2.4); },
+    setBody(b) { shownBody = b; this._rebuild(); hero.userData.anim.play('wave', 2.4); },
+    /** The realm picker calls this so the uniform changes as you choose your house. */
+    setRealm(mj) { if (mj === shownMajor) return; shownMajor = mj; this._rebuild(); hero.userData.anim.play('yes', 1.6); },
+    _rebuild() { scene.remove(hero); hero = buildHuman({ design: fitFor(shownBody, shownMajor) }); hero.position.y = 0.31; hero.rotation.y = spin; scene.add(hero); },
     rotate(dx) { drag += dx * 0.01; },
     cheer() { hero.userData.anim.play('cheer', 2.6); },
     update(dt, t) {

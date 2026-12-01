@@ -41,6 +41,7 @@ Why Quaternius: the packs are CC0, consistently stylized (the "stylized realism"
 
 The ground layers above previously came from BabylonJS Assets (photo-scanned, CC BY 4.0). They were replaced with our own painterly procedural versions in the stylized edition — photographic grain fought the hand-painted kits. The BabylonJS attribution is still required for the roof, wood and cloud textures, which remain in use.
 | Character and kit colour variants (`assets/chars/tex/*`, `assets/kits/tex/roof_*`, `plaster_*`, `Leaves_*_{autumn,blossom,dry,deep,gold}`) | **Modified** from the Quaternius textures above by our HSV recolour scripts | CC0 base, our edits | All characters and buildings | No |
+| **Academy uniform cloth** — `academy_coat`, `academy_trouser`, `academy_shirt` | **Modified** from the Quaternius Ranger and Peasant base-colour maps by `tools/build_chars.py` (HSV region remap to navy and charcoal) | CC0 base, our edits | The uniform worn by every player and student NPC | No |
 
 ## Code libraries
 
@@ -58,7 +59,15 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 ## Original work (G13)
 
-- Character designs: the two playable Wayfarers (male and female), two escape-room partners, the Tutor Guide, and the per-country villager wardrobes (part mixes, palettes, skin tones, hair colours) — `src/art/human.js` `DESIGNS`, `villagerDesign()`.
+- Character designs: the Tutor Guide, the pre-uniform Wayfarers kept for the dev lineup,
+  and the part mixes, palettes, skin tones and hair colours throughout — `src/art/human.js`.
+- **The academy uniform** (`src/art/uniform.js`): one cut for the whole college, worn by
+  every player and student NPC. The cloth is CC0 Quaternius garment geometry with our
+  recoloured maps; everything that carries a realm colour is our own geometry — the
+  standing collar, tie and knot, front piping, cuff bands, house buckle, pleated skirt
+  and the flowing cape with its realm hem. The chest badge paints the realm's own 32px
+  mark onto a canvas by replaying its SVG through Path2D, so no image is fetched and no
+  data: URL is involved.
 - Character accessories modelled in code: knitted cowl scarf with trailing tail, crystal pendant, leather satchel with crystal vial, scholar's mantle and mortarboard.
 - Head-onto-outfit assembly, animation state machine (locomotion blend with shared phase, one-shot gestures), scarf/cape secondary motion.
 - Procedural house assembler on the 2 m kit grid, country themes, snow-cover and window-glow shading, instanced scattering (`src/engine/kit.js`).

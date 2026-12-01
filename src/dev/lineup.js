@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { preloadHumans, buildHuman, DESIGNS, villagerDesign } from '../art/human.js';
-// Developer view: ?lineup (all designs) · ?lineup=face (close-up) · ?lineup=forest (villagers of a country)
+import { preloadHumans, buildHuman, DESIGNS, villagerDesign, playerDesign } from '../art/human.js';
+import { REALMS } from '../data/realms.js';
+/* Developer view.
+     ?lineup                one of every legacy design
+     ?lineup=uniform        the academy uniform in all six realms (male cut)
+     ?lineup=uniform-f      the same in the female cut
+     ?lineup=badge          a close-up of the collar, tie and house badge
+     ?lineup=face           head close-up
+     ?lineup=back           from behind, for the cape
+     ?lineup=<biome>        the student NPCs of one realm                       */
 export async function lineup(arg) {
   const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#8fa3a8');
@@ -9,13 +17,41 @@ export async function lineup(arg) {
   const sun = new THREE.DirectionalLight('#fff0dc', 2.6); sun.position.set(3, 6, 5); sun.castShadow = true; scene.add(sun); scene.add(new THREE.HemisphereLight('#dfe8f0', '#5a5040', 0.6));
   const ground = new THREE.Mesh(new THREE.CircleGeometry(12, 40), new THREE.MeshStandardMaterial({ color: '#6a6458', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const biome = ['forest', 'snow', 'desert', 'castle', 'blossom', 'lagoon'].includes(arg) ? arg : null;
-  const list = biome ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => villagerDesign(biome, i)) : Object.keys(DESIGNS).map((k) => DESIGNS[k]);
+  const uni = /^(uniform|badge)/.test(arg || '');
+  const sex = /-f$/.test(arg || '') ? 'f' : 'm';
+  const list = uni ? REALMS.map((r) => playerDesign(sex, r.id))
+    : biome ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => villagerDesign(biome, i))
+    : Object.keys(DESIGNS).map((k) => DESIGNS[k]);
   await preloadHumans(list);
-  const hs = list.map((d, i) => { const h = buildHuman(d); h.position.x = (i - (list.length - 1) / 2) * 0.95; scene.add(h); return h; });
+  const hs = list.map((d, i) => { const h = buildHuman({ design: d }); h.position.x = (i - (list.length - 1) / 2) * (uni ? 1.05 : 0.95); scene.add(h); return h; });
   const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
-  if (arg === 'face') { cam.position.set(-1.425, 1.5, 1.6); cam.lookAt(-1.425, 1.4, 0); } else if (arg === 'back') { cam.position.set(-1.425, 1.5, -2.6); cam.lookAt(-1.425, 1.1, 0); } else { cam.position.set(0, 1.3, list.length * 1.15 + 1.5); cam.lookAt(0, 0.95, 0); }
+  const x0 = hs.length ? hs[0].position.x : 0;
+  if (arg === 'face') { cam.position.set(x0, 1.5, 1.6); cam.lookAt(x0, 1.4, 0); }
+  else if (arg === 'badge') { cam.position.set(x0 - 0.06, 1.46, 0.58); cam.lookAt(x0 - 0.04, 1.38, 0); }
+  else if (arg === 'back') { cam.position.set(x0, 1.5, -2.6); cam.lookAt(x0, 1.1, 0); }
+  else { cam.position.set(0, 1.3, list.length * 1.15 + 1.5); cam.lookAt(0, 0.95, 0); }
+  // name plates under the uniform lineup, so each realm is identifiable
+  if (uni && arg !== 'badge') {
+    const tags = document.createElement('div');
+    tags.style.cssText = 'position:fixed;inset:0;pointer-events:none;font:600 15px system-ui';
+    document.body.appendChild(tags);
+    REALMS.forEach((rm, i) => {
+      const d = document.createElement('div');
+      d.textContent = rm.name;
+      d.style.cssText = `position:absolute;transform:translate(-50%,0);color:${rm.palette.glow};text-shadow:0 2px 6px #000`;
+      tags.appendChild(d); hs[i].userData.tag = d;
+    });
+  }
   const clock = new THREE.Clock(); let t = 0;
-  const step = (dt) => { t += dt; hs.forEach((h) => h.userData.anim.update(dt, { speed: 0 })); r.render(scene, cam); };
+  const v = new THREE.Vector3();
+  const step = (dt) => {
+    t += dt;
+    hs.forEach((h) => h.userData.anim.update(dt, { speed: 0 }));
+    r.render(scene, cam);
+    hs.forEach((h) => { const el = h.userData.tag; if (!el) return;
+      v.copy(h.position); v.y += 1.9; v.project(cam);
+      el.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`; el.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`; });
+  };
   window.walk = () => hs.forEach((h, i) => (h.userData.speed = 1));
   window.gesture = (g) => hs.forEach((h) => h.userData.anim.play(g, 3));
   r.setAnimationLoop(() => step(Math.min(0.05, clock.getDelta())));

@@ -59,6 +59,7 @@ def remap(src, out, rules, size=COLOUR):
     save_hsv(res, out)
 
 GREEN = (0.17, 0.47); BROWN = (0.02, 0.14); CREAM = dict(s=(0, 0.35), v=(0.55, 1))
+LEATHER = (0.015, 0.16); CREAM2 = dict(s=(0, 0.3), v=(0.5, 1))
 palettes = {
   # outfit palettes (original colour designs for Crystal Realms)
   'ranger_wayfarer': (pick(P, 'T_Ranger_BaseColor'), [dict(h=GREEN, to=0.52, sat=1.05, val=0.92)]),            # deep teal-blue vest
@@ -74,6 +75,21 @@ palettes = {
   'peasant_indigo':  (pick(P, 'T_Peasant_BaseColor'), [dict(h=BROWN, s=(0.18, 1), v=(0, 0.62), to=0.61, sat=0.75, sadd=0.12), dict(h=BROWN, s=(0.18, 1), v=(0.62, 1), to=0.1, sat=0.4), dict(**CREAM, to=0.1, sat=0.35)]),
   'peasant_olive':   (pick(P, 'T_Peasant_BaseColor'), [dict(h=BROWN, s=(0.18, 1), v=(0, 0.62), to=0.2, sat=0.8, sadd=0.08)]),
   'peasant_rust':    (pick(P, 'T_Peasant_BaseColor'), [dict(h=BROWN, s=(0.18, 1), v=(0, 0.62), to=0.04, sat=1.2, sadd=0.12, val=1.2)]),
+  # --- the academy uniform -------------------------------------------------
+  # One coat and one pair of trousers for the whole college: the cut and the cloth are
+  # fixed, and the realm shows only in the collar, tie, cuffs, belt, cape and badge,
+  # which are our own geometry tinted from data/realms.js. Keeping the cloth neutral
+  # here is what lets six realms share one texture instead of six.
+  # The outfit parts used are all Ranger, so this map has to carry the whole uniform:
+  # the leather band (hue 0.06-0.11, the pack's single biggest region) is most of the
+  # boots and straps and has to come over to navy too, or the suit still reads brown.
+  'academy_coat':    (pick(P, 'T_Ranger_BaseColor'),  [dict(h=GREEN,   to=0.615, sat=0.72, sadd=0.10, val=1.25),
+                                                       dict(h=LEATHER, to=0.60,  sat=0.30, val=0.60),
+                                                       dict(**CREAM2,  to=0.60,  sat=0.09, val=1.05)]),
+  'academy_trouser': (pick(P, 'T_Peasant_BaseColor'), [dict(h=LEATHER, s=(0.1, 1), to=0.625, sat=0.34, val=1.1),
+                                                       dict(**CREAM2,  to=0.62,  sat=0.10, val=1.0)]),
+  'academy_shirt':   (pick(P, 'T_Peasant_BaseColor'), [dict(h=BROWN, s=(0.1, 1), to=0.1, sat=0.08, val=1.45),
+                                                       dict(**CREAM, to=0.1, sat=0.05, val=1.35)]),
 }
 for name, (src, rules) in palettes.items(): remap(src, f'{TEX}/{name}.jpg', rules)
 # skin tones (applied identically to head and body skin so they match)

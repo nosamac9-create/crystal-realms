@@ -93,6 +93,7 @@ export function setup({ studio, onDone }) {
       // the interface adopts the chosen realm immediately, so the choice is felt
       const r = realmById(v.major);
       applyRealmTheme(r);
+      studio.setRealm?.(v.major);   // the explorer changes into that house's uniform
       const note = root.querySelector('.realm-note');
       if (note) note.textContent = `${r.world.name} · ${r.world.style.join(' · ')} — ${r.pillars.join(', ')}`;
     }
