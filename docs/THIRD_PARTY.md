@@ -68,11 +68,14 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
   the realm shading in `src/scenes/realm-world.js` replaces at runtime. Authoring scripts
   live in `tools/blender/` (`_kit.py` plus one script per landmark), so every model can be
   rebuilt from source. Currently: `cognara-spire` (Cognara's Cognitive Citadel spire),
-  `aegis-bastion` (Aegis Hold's watchtower).
+  `aegis-bastion` (Aegis Hold's watchtower), `forgehaven-foundry` (the Code Forge's
+  furnace house), `axiom-library` (the Arcane Library's domed rotunda).
 - Realm worlds and architecture (`src/scenes/realm-world.js`) — the Cognitive Citadel's
   neural orb, floating platforms, waterfalls of light, data pylons and crystal halls; the
   Secure Fortress's rampart walls, firewall checkpoints, sentry beacons, ward dome and
-  blockhouses.
+  blockhouses; the Code Forge's molten channel, drive gears, steam vents, conveyor rails
+  and workshops; the Arcane Library's open-air stacks, drifting tomes, lecterns, great
+  orrery, road arches and scholar halls.
 - Terrain, sky, water, world map islands, crystals, Hint wisp, confusion wraiths, all UI, game logic, mock agents and mock data.
 - Asset pipeline scripts in `tools/`.
 

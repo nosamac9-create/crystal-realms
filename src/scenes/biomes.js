@@ -35,12 +35,12 @@ export const BIOMES = {
   },
   castle: {
     name: realmByBiome('castle').world.name, majorId: 'cs',
-    sky: { top: '#5a9ad8', horizon: '#e8f0e0', bottom: '#d8e4d0', sun: '#fff4d8', sunDir: [0.3, 0.4, -1] },
-    fog: ['#d8e6dc', 60, 235], hemi: ['#f2f6ea', '#4a6a3a', 1.15], sun: ['#fff2dc', 2.6],
-    ground: { low: '#5fa04a', high: '#8ac25a', path: '#a89a86', cliff: '#7a7a72', accent: '#e8d24a' },
-    leaves: ['#3f8a3a', '#5aa04a', '#e8a33a'], bark: '#5a4028',
-    trees: ['round', 'round', 'pine'], house: 'stone', particles: { kind: 'leaves', color: '#ffffff', color2: '#ffe48a', count: 260 },
-    flowers: ['#ffd45a', '#ffffff', '#b07aff'], grass: '#5a9a42', rock: '#8a8a82', mountains: ['#6a8a7a', '#7a9a8a', '#5a7a6a'], water: null, keep: true,
+    sky: { top: '#7FA8D8', horizon: '#F6E6C0', bottom: '#EADCBA', sun: '#FFF0CC', sunDir: [0.3, 0.4, -1] },
+    fog: ['#C8B488', 60, 235], hemi: ['#F0E4C4', '#5A4E34', 1.1], sun: ['#FFECC6', 2.6],
+    ground: { low: '#C2B486', high: '#D8C79A', path: '#F2E2BE', cliff: '#B0A078', accent: '#E0C56E' },
+    leaves: ['#6E8A4A', '#86A05A', '#C8A64A'], bark: '#5A4A30',
+    trees: ['round', 'round', 'pine'], house: 'stone', particles: { kind: 'leaves', color: '#F6E2C0', color2: '#F0D246', count: 240 },
+    flowers: ['#F0D246'], grass: '#8A8A4E', rock: '#CCBE96', mountains: ['#A8976C', '#BCAA80', '#8E7E58'], water: null, keep: true,
   },
   blossom: {
     name: realmByBiome('blossom').world.name, majorId: 'cy',
@@ -172,14 +172,16 @@ export const REAL = {
     trees: [['dead', 7, 10], ['acacia', 6, 8]], cactus: true, bushes: [], grass: { tint: ['#e8d090', '#c0a868'], dens: 0.18 }, flowers: [],
     rockTint: '#e0a070', mountains: { height: 75, snowLine: 2, base: 'sand.jpg', tint: '#d89870' }, houseStyle: 'adobe',
   },
+  // Axiom — the Arcane Library. A scholars' plateau: warm limestone and gold under a
+  // long parchment afternoon, the grass burnt down to dry sage.
   castle: {
-    sky: { elevation: 11, azimuth: 165, turbidity: 6, rayleigh: 1.6, mie: 0.007, clouds: 0.45, envIntensity: 0.85, groundColor: '#4a5a32' },
-    sun: ['#ffcf96', 3.6], hemi: ['#aac6e8', '#4a5a2a', 0.6], fog: ['#c9cabd', 0.0038], exposure: 1.0, aerial: 0.55,
-    grade: { sat: 1.16, contrast: 1.06, vignette: 0.36, lift: [0.0, 0.014, 0.03], gain: [1.06, 1.0, 0.94] },
-    shafts: { color: '#ffd8a8', count: 5, opacity: 0.08 }, mist: { color: '#c3cebb', opacity: 0.28, height: 1.5 },
-    layers: { base: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 4, tint: '#a8b080', nStr: 0.5 }, alt: { map: 'grass2.jpg', normal: 'grass_n.jpg', scale: 3, tint: '#c8c090' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#f2e6d0', nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#a09a90' } },
-    trees: [['oakL', 13, 17], ['ashL', 13, 17], ['pine', 13, 17]], bushes: ['bush', 'bush2'], grass: { tint: ['#8aa04a', '#62803a'], dens: 1 }, flowers: [0, 1, 2],
-    rockTint: '#c0b8a8', mountains: { height: 140, snowLine: 0.62, base: 'grass2.jpg', tint: '#8a8a70' }, houseStyle: 'stone',
+    sky: { elevation: 24, azimuth: 158, turbidity: 4.2, rayleigh: 1.5, mie: 0.007, clouds: 0.3, envIntensity: 0.95, groundColor: '#5A4E34', tint: '#E8CF9C', exposure: 0.26, fogTone: 0.62 },
+    sun: ['#FFE2A4', 2.9], hemi: ['#E8D8B0', '#3E3626', 0.8], fog: ['#B8A478', 0.0042], exposure: 0.88, aerial: 0.55,
+    grade: { sat: 1.12, contrast: 1.07, vignette: 0.36, lift: [0.014, 0.01, 0.0], gain: [1.07, 1.02, 0.9] },
+    shafts: { color: '#FFE6A8', count: 7, opacity: 0.12 }, mist: { color: '#CBBB92', opacity: 0.26, height: 1.5 },
+    layers: { base: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#D8C79A', nStr: 0.55 }, alt: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 3.2, tint: '#A8A070' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#F2E2BE', rough: 0.6, nStr: 0.85 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#B0A078' } },
+    trees: [['oakL', 13, 17], ['ashL', 13, 17], ['pine', 13, 17]], bushes: [], grass: { tint: ['#A09A58', '#7A7442'], dens: 0.6 }, flowers: [0],
+    rockTint: '#CCBE96', mountains: { height: 130, snowLine: 0.84, base: 'dirt.jpg', tint: '#A8976C' }, houseStyle: 'stone', lamp: '#F0D246',
   },
   // Aegis Hold — the Secure Fortress. Slate crags under a smoke-red overcast; nothing
   // grows here that a sentry could not see past.

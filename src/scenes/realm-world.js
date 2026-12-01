@@ -154,6 +154,14 @@ const VARIANTS = {
     // outer watch: one huge bastion, a broken wall, the dome down for repair
     { marks: [[-26, 6, 1.15]], wall: { a0: 3.3, a1: 4.6, r: 52 }, gates: 1, beacons: 4, dome: 0 },
   ],
+  axiom: [
+    // the reading hall: the library on the left, two long avenues of stacks
+    { marks: [[-32, -16, 0.72]], stacks: [[-20, 6, 5, 0.2], [22, -14, 4, -0.3]], lecterns: 5, orrery: 15, arches: [14, -22] },
+    // the observatory floor: a smaller library, the orrery low and huge, few stacks
+    { marks: [[30, 14, 0.58]], stacks: [[-24, -26, 3, 1.1]], lecterns: 7, orrery: 11, arches: [2] },
+    // the deep stacks: library at the far end, stacks everywhere, no orrery
+    { marks: [[-26, 24, 0.85]], stacks: [[-18, -10, 6, 0.0], [20, 10, 5, 0.5], [-26, -32, 4, 0.8]], lecterns: 4, orrery: 0, arches: [20, -6, -30] },
+  ],
   forgehaven: [
     // the main works: one great foundry, a molten channel down the valley
     { marks: [[-30, -20, 0.95]], gears: 3, vents: 6, channel: [[30, -42], [21, 4], [17, 40]], rails: true },
@@ -203,6 +211,18 @@ const LANDMARK = {
     },
     test: (s) => 5.5 * s, blockR: (s) => 10 * s, phys: (s) => [8 * s, 20], sink: 0.8,
     face: (x, z, R) => Math.atan2(-x, -z) + (R() - 0.5) * 0.4,   // gate towards the plaza
+  },
+  axiom: {
+    model: 'axiom-library',
+    shade: {
+      Axiom_Stone: () => stoneMat('#C9B98E', 0.88),
+      Axiom_Gold: () => cached('ax-gold', () => new THREE.MeshStandardMaterial({
+        color: '#FAC86B', roughness: 0.3, metalness: 0.75 })),
+      Axiom_Window: () => emissive('#FFE0A0', 0.7),
+      Axiom_Wood: () => stoneMat('#6E4A26', 0.9),
+    },
+    test: (s) => 7 * s, blockR: (s) => 15 * s, phys: (s) => [12 * s, 24], sink: 0.5,
+    face: (x, z) => Math.atan2(-x, -z) + Math.PI / 2,            // entrance to the road
   },
   forgehaven: {
     model: 'forgehaven-foundry',
@@ -708,6 +728,191 @@ async function buildForgehaven(ctx) {
   return g;
 }
 
+/* ================================================================== */
+/* Axiom — the Arcane Library                                          */
+/* Open-air stacks, drifting tomes, lecterns, a great orrery and stone  */
+/* archways over the scholars' road.                                    */
+/* ================================================================== */
+async function buildAxiom(ctx) {
+  const { H, low, physics, block, free, T } = ctx;
+  const g = new THREE.Group(); g.name = 'realm-axiom';
+  const R = rng(ctx.seed + 41);
+  const ticks = [];
+
+  const GOLD = '#FAC86B', GLOW = '#F0D246', BRONZE = '#AA6B32';
+  const V = variantFor('axiom', ctx.index);
+
+  const stone = stoneMat('#C9B98E', 0.88), pale = stoneMat('#E0D3AC', 0.8);
+  const gold = cached('ax-gold', () => new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.3, metalness: 0.75 }));
+  const wood = stoneMat('#6E4A26', 0.9);
+
+  // --- the stacks: avenues of open-air bookcases ---
+  {
+    const shelfGeo = new THREE.BoxGeometry(1.1, 0.22, 4.2);
+    const bookGeo = new THREE.BoxGeometry(0.9, 0.9, 3.8);
+    const bookMats = ['#8E3A2E', '#2E4A6E', '#5A6E34', '#6E4A26', '#4A2E52'].map((c) => stoneMat(c, 0.95));
+    for (const [dx, z0, len, rot] of V.stacks) {
+      const at = free(T.pathX(z0) + dx, z0, 3.5) ? { x: T.pathX(z0) + dx, z: z0 } : null;
+      if (!at) continue;
+      const { x, z } = at;
+      const row = new THREE.Group();
+      const n = low ? Math.ceil(len / 2) : len;
+      const shelves = [], books = [], uprights = [];
+      for (let i = 0; i < n; i++) {
+        const ox = (i - (n - 1) / 2) * 3.0;
+        for (let f = 0; f < 5; f++) {
+          shelves.push([ox, 0.9 + f * 1.45, 0]);
+          if (R() < 0.84) books.push([ox + (R() - 0.5) * 0.2, 1.35 + f * 1.45, (R() - 0.5) * 0.3, Math.floor(R() * bookMats.length), 0.4 + R() * 0.55]);
+        }
+        uprights.push(ox + 1.5);
+      }
+      const m4 = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+      const uim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 7.6, 4.4), wood, uprights.length);
+      uprights.forEach((ox, i) => { m4.makeTranslation(ox, 3.9, 0); uim.setMatrixAt(i, m4); });
+      uim.castShadow = true; row.add(uim);
+      const sim = new THREE.InstancedMesh(shelfGeo, wood, shelves.length);
+      shelves.forEach(([ox, oy, oz], i) => { m4.makeTranslation(ox, oy, oz); sim.setMatrixAt(i, m4); });
+      // shelves and books do not cast: they sit inside the case's own shadow and each
+      // extra caster re-renders in the 4096 shadow pass
+      sim.receiveShadow = true; row.add(sim);
+      for (let k = 0; k < bookMats.length; k++) {
+        const mine = books.filter((b) => b[3] === k);
+        if (!mine.length) continue;
+        const bim = new THREE.InstancedMesh(bookGeo, bookMats[k], mine.length);
+        mine.forEach(([ox, oy, oz, , sc], i) => { m4.compose(v.set(ox, oy, oz), q.setFromEuler(e.set(0, 0, 0)), new THREE.Vector3(sc, 0.62, 0.86)); bim.setMatrixAt(i, m4); });
+        row.add(bim);
+      }
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(n * 3.0 + 0.6, 0.3, 4.8), pale);
+      cap.position.y = 7.9; cap.castShadow = true; row.add(cap);
+      row.position.set(x, H(x, z), z); row.rotation.y = rot;
+      g.add(row);
+      physics.addBox(x, H(x, z), z, n * 1.5, 7.9, 2.4);
+      block(x, z, Math.max(4, n * 1.6));
+    }
+  }
+
+  // --- lecterns with an open book and a page-light ---
+  {
+    for (let i = 0; i < (low ? 3 : V.lecterns); i++) {
+      const a = R() * Math.PI * 2, d = 12 + R() * 28;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!free(x, z, 1.6)) continue;
+      const y = H(x, z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 1.5, 8), wood);
+      post.position.set(x, y + 0.75, z); post.castShadow = true; g.add(post);
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.9), wood);
+      desk.position.set(x, y + 1.55, z); desk.rotation.x = -0.35; desk.castShadow = true; g.add(desk);
+      const page = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.75), emissive('#FFF4D2', 0.55));
+      page.position.set(x, y + 1.64, z + 0.04); page.rotation.x = -Math.PI / 2 - 0.35; g.add(page);
+      // only every other lectern carries a real light; the rest read from the emissive page
+      if (i % 2 === 0) { const l = new THREE.PointLight(GLOW, 6, 9, 2); l.position.set(x, y + 2.2, z); g.add(l); }
+      // a tome circling overhead, nose-down like a bird
+      const tome = new THREE.Group();
+      const cover = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.5), stoneMat('#8E3A2E', 0.9));
+      tome.add(cover);
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), emissive('#FFF4D2', 0.3));
+        wing.rotation.set(-Math.PI / 2, 0, 0); wing.position.set(sx * 0.33, 0.07, 0);
+        wing.rotation.y = sx * 0.4; tome.add(wing);
+      }
+      g.add(tome);
+      const ph = R() * 6.28, rr = 2.2 + R() * 1.4, sp = 0.5 + R() * 0.4;
+      ticks.push((t) => {
+        const aa = ph + t * sp;
+        tome.position.set(x + Math.cos(aa) * rr, y + 3.1 + Math.sin(t * 1.3 + ph) * 0.3, z + Math.sin(aa) * rr);
+        tome.rotation.set(Math.sin(t * 4 + ph) * 0.2, -aa, 0.2);
+      });
+      physics.addCylinder(x, y, z, 0.5, 1.6);
+      block(x, z, 1.8);
+    }
+  }
+
+  // --- the great orrery: nested rings and planets over the plaza ---
+  if (V.orrery) {
+    const o = new THREE.Group();
+    const sun = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), emissive(GLOW, 1.1));
+    o.add(sun);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(2.6, 18, 12),
+      cached('ax-halo', () => new THREE.MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0.08,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })));
+    o.add(halo);
+    const arms = [];
+    for (let i = 0; i < 4; i++) {
+      const rr = 3.6 + i * 2.3;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.09, 5, 30), gold);
+      ring.rotation.x = Math.PI / 2 + (R() - 0.5) * 0.7; ring.rotation.z = R() * Math.PI; o.add(ring);
+      const arm = new THREE.Group(); arm.rotation.copy(ring.rotation);
+      const planet = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34 + i * 0.1, 1), stoneMat(['#8E3A2E', '#2E6E6A', '#6E4A26', '#4A4E7A'][i], 0.7));
+      planet.position.x = rr; arm.add(planet);
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(rr, 0.06, 0.06), gold);
+      spoke.position.x = rr / 2; arm.add(spoke);
+      o.add(arm); arms.push([arm, 0.18 / (i + 1) + 0.05]);
+    }
+    o.position.set(0, H(0, -2) + V.orrery, -2);
+    g.add(o);
+    const light = new THREE.PointLight(GLOW, 26, 42, 2); o.add(light);
+    ticks.push((t) => {
+      sun.rotation.y = t * 0.2; o.rotation.y = t * 0.03;
+      for (const [arm, sp] of arms) arm.rotateOnAxis(new THREE.Vector3(0, 0, 1), sp * 0.016);
+      light.intensity = 22 + Math.sin(t * 0.7) * 5;
+    });
+  }
+
+  // --- stone archways spanning the road, carved with the realm's pillars ---
+  {
+    for (const z of V.arches) {
+      const cx = T.pathX(z), y = H(cx, z);
+      const arch = new THREE.Group();
+      for (const side of [-1, 1]) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(1.5, 7.2, 1.8), stone);
+        pier.position.set(side * 4.6, 3.6, 0); pier.castShadow = pier.receiveShadow = true; arch.add(pier);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.5, 2.4), pale);
+        base.position.set(side * 4.6, 0.25, 0); arch.add(base);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.5, 2.4), pale);
+        cap.position.set(side * 4.6, 7.35, 0); arch.add(cap);
+        physics.addBox(cx + side * 4.6, y, z, 0.75, 7.2, 0.9);
+      }
+      const span = new THREE.Mesh(new THREE.BoxGeometry(11.0, 1.2, 2.0), stone);
+      span.position.y = 8.2; span.castShadow = true; arch.add(span);
+      const frieze = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.26, 2.2), gold);
+      frieze.position.y = 8.95; arch.add(frieze);
+      const key = new THREE.Mesh(new THREE.OctahedronGeometry(0.62), emissive(GLOW, 1.2));
+      key.position.y = 9.5; arch.add(key);
+      arch.position.set(cx, y, z);
+      g.add(arch);
+      const ph = R() * 6.28;
+      ticks.push((t) => { key.rotation.y = t * 0.5 + ph; });
+      block(cx, z, 5);
+    }
+  }
+
+  // --- scattered reading stones and stacked tomes on the ground ---
+  {
+    const bookMats = ['#8E3A2E', '#2E4A6E', '#5A6E34'].map((c) => stoneMat(c, 0.95));
+    const geo = new THREE.BoxGeometry(1.1, 0.22, 0.8);
+    const piles = [];
+    for (let i = 0; i < (low ? 6 : 16); i++) {
+      const a = R() * Math.PI * 2, d = 10 + R() * 34;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!free(x, z, 1)) continue;
+      const n = 2 + Math.floor(R() * 4);
+      for (let k = 0; k < n; k++) piles.push([x + (R() - 0.5) * 0.3, H(x, z) + 0.12 + k * 0.23, z + (R() - 0.5) * 0.3, R() * 6.28, Math.floor(R() * 3)]);
+      block(x, z, 1);
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+    for (let k = 0; k < bookMats.length; k++) {
+      const mine = piles.filter((p) => p[4] === k);
+      if (!mine.length) continue;
+      const im = new THREE.InstancedMesh(geo, bookMats[k], mine.length);
+      mine.forEach(([x, y, z, ry], i) => { m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), one); im.setMatrixAt(i, m4); });
+      g.add(im);
+    }
+  }
+
+  g.userData.tick = (t, dt, camera) => { for (const fn of ticks) fn(t, dt, camera); };
+  return g;
+}
+
 /* ==================================================================
    Realm architecture.
 
@@ -795,6 +1000,59 @@ const ARCH = {
     return { group: g, hw, hd, height: ht };
   },
 
+  /** Axiom: a scholar's hall — limestone, a colonnade, arched windows, a gilded cupola. */
+  axiom({ W, D, F, seed }) {
+    const r = rng(seed);
+    const g = new THREE.Group();
+    const stone = stoneMat('#C9B98E', 0.88), pale = stoneMat('#E0D3AC', 0.8);
+    const gold = cached('ax-gold', () => new THREE.MeshStandardMaterial({ color: '#FAC86B', roughness: 0.3, metalness: 0.75 }));
+    const hw = W * 0.5 + 0.4, hd = D * 0.5 + 0.4, ht = 4.2 + F * 3.0;
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(hw * 2.3, 0.7, hd * 2.3), pale);
+    plinth.position.y = 0.35; plinth.receiveShadow = true; g.add(plinth);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, ht, hd * 2), stone);
+    body.position.y = 0.7 + ht / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+    // a colonnade across the road face
+    const cols = Math.max(3, Math.round(hw));
+    const colGeo = new THREE.CylinderGeometry(0.26, 0.3, ht * 0.78, 10);
+    const cim = new THREE.InstancedMesh(colGeo, pale, cols);
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < cols; i++) {
+      m4.makeTranslation((i / (cols - 1) - 0.5) * hw * 1.8, 0.7 + ht * 0.39, hd + 0.75);
+      cim.setMatrixAt(i, m4);
+    }
+    cim.castShadow = true; g.add(cim);
+    const porch = new THREE.Mesh(new THREE.BoxGeometry(hw * 2.1, 0.4, 2.0), pale);
+    porch.position.set(0, 0.7 + ht * 0.78, hd + 0.75); porch.castShadow = true; g.add(porch);
+    // arched windows, warm from the reading lamps inside
+    for (let f = 0; f < F; f++) {
+      for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        for (const k of [-0.5, 0.5]) {
+          const w = new THREE.Mesh(new THREE.BoxGeometry(nx ? 0.2 : 0.9, 1.6, nx ? 0.9 : 0.2), emissive('#FFE0A0', 0.5));
+          w.position.set(nx ? nx * (hw + 0.02) : hw * 2 * k * 0.5, 2.3 + f * 3.0, nz ? nz * (hd + 0.02) : hd * 2 * k * 0.5);
+          g.add(w);
+        }
+      }
+    }
+    // cornice, low pitched roof and a gilded cupola
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(hw * 2.2, 0.4, hd * 2.2), pale);
+    cornice.position.y = 0.7 + ht + 0.2; cornice.castShadow = true; g.add(cornice);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(hw * 2.24, 0.14, hd * 2.24), gold);
+    cornice.add(band); band.position.y = 0.3;
+    const rise = hd * 0.5, pitch = Math.atan2(rise, hd);
+    for (const sz of [-1, 1]) {
+      const slope = new THREE.Mesh(new THREE.BoxGeometry(hw * 2.1, 0.24, hd / Math.cos(pitch) + 0.4), stone);
+      slope.position.set(0, 0.7 + ht + 0.4 + rise / 2, sz * hd * 0.5);
+      slope.rotation.x = -sz * pitch; slope.castShadow = true; g.add(slope);
+    }
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(hw * 0.32, hw * 0.32, 1.2, 10), pale);
+    drum.position.y = 0.7 + ht + 0.4 + rise + 0.5; drum.castShadow = true; g.add(drum);
+    const cupola = new THREE.Mesh(new THREE.SphereGeometry(hw * 0.34, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), gold);
+    cupola.position.y = drum.position.y + 0.6; g.add(cupola);
+    const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), emissive('#F0D246', 1.4 + r() * 0.5));
+    finial.position.y = cupola.position.y + hw * 0.34 + 0.3; g.add(finial);
+    return { group: g, hw, hd, height: ht };
+  },
+
   /** Forgehaven: a workshop — brick shell, steel roof, a glowing furnace door, a flue. */
   forgehaven({ W, D, F, seed }) {
     const r = rng(seed);
@@ -870,6 +1128,11 @@ const MOODS = {
     { sky: { elevation: 2, azimuth: 330, turbidity: 7, tint: '#6E86BC', exposure: 0.3 }, exposure: 1.06, fog: ['#141E36', 0.0082] },  // night shift
     { sky: { elevation: 19, azimuth: 86, turbidity: 4, tint: '#A8BCDC', exposure: 0.46 }, exposure: 1.0, fog: ['#2A3C58', 0.0056] },  // cold-start morning
   ],
+  axiom: [
+    {},                                                                   // long parchment afternoon (base hour)
+    { sky: { elevation: 6, azimuth: 262, turbidity: 6, tint: '#E0A878', exposure: 0.34 }, exposure: 1.04, fog: ['#6E5438', 0.0052] },  // lamplit evening
+    { sky: { elevation: 34, azimuth: 110, turbidity: 3, tint: '#E8E2C8', exposure: 0.44 }, exposure: 0.98, fog: ['#C6C2A0', 0.0028] }, // pale study morning
+  ],
 };
 
 /** Time-of-day override for one district, or null for the realm's default hour. */
@@ -878,7 +1141,7 @@ export function realmMood(key, index) {
   return list ? list[index % list.length] : null;
 }
 
-const BUILDERS = { cognara: buildCognara, aegis: buildAegis, forgehaven: buildForgehaven };
+const BUILDERS = { cognara: buildCognara, aegis: buildAegis, forgehaven: buildForgehaven, axiom: buildAxiom };
 
 /** Does this realm replace the village kit with its own architecture? */
 export const hasRealmArch = (key) => !!ARCH[key];
