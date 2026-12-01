@@ -8,7 +8,8 @@ import { REALMS } from '../data/realms.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
 import { MAT, lanterns } from '../art/buildings.js';
 import { preloadHumans, buildHuman, playerDesign, TUTOR_AVATAR } from '../art/human.js';
-import { makeTutorGuide, makeHintGuide } from '../art/npc.js';
+import { makeTutorGuide } from '../art/npc.js';
+import { companionForMajor } from '../art/companion.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, scatter, clusterPoints } from '../engine/kit.js';
@@ -87,7 +88,8 @@ export async function createStudio({ mode = 'title', body = 'm', major = 'se', e
   let shownBody = body, shownMajor = major;
   let hero = buildHuman({ design: fitFor(body, major) }); hero.position.y = 0.31; scene.add(hero);
   const tutor = makeTutorGuide(); tutor.position.set(3.2, H(3.2, -2.6), -2.6); tutor.rotation.y = -0.5; scene.add(tutor);
-  const hint = makeHintGuide(); scene.add(hint);
+  // on campus the companion is the player's own realm's animal
+  let hint = companionForMajor(major); hint.scale.setScalar(1.4); scene.add(hint);
   await texturesReady();
 
   // camera framing: subject offset to one side so the panel has room
@@ -101,7 +103,10 @@ export async function createStudio({ mode = 'title', body = 'm', major = 'se', e
     setBody(b) { shownBody = b; this._rebuild(); hero.userData.anim.play('wave', 2.4); },
     /** The realm picker calls this so the uniform changes as you choose your house. */
     setRealm(mj) { if (mj === shownMajor) return; shownMajor = mj; this._rebuild(); hero.userData.anim.play('yes', 1.6); },
-    _rebuild() { scene.remove(hero); hero = buildHuman({ design: fitFor(shownBody, shownMajor) }); hero.position.y = 0.31; hero.rotation.y = spin; scene.add(hero); },
+    _rebuild() {
+      scene.remove(hero); hero = buildHuman({ design: fitFor(shownBody, shownMajor) }); hero.position.y = 0.31; hero.rotation.y = spin; scene.add(hero);
+      scene.remove(hint); hint = companionForMajor(shownMajor); hint.scale.setScalar(1.4); scene.add(hint);
+    },
     rotate(dx) { drag += dx * 0.01; },
     cheer() { hero.userData.anim.play('cheer', 2.6); },
     update(dt, t) {
@@ -115,7 +120,9 @@ export async function createStudio({ mode = 'title', body = 'm', major = 'se', e
       hero.userData.anim.update(dt, { speed: 0 });
       if (mode === 'title' && Math.floor(t) % 9 === 0 && !hero.userData.anim.oneShot && t % 1 < dt * 1.5) hero.userData.anim.play('wave', 2.6);
       crystal.userData.tick(t); tutor.userData.tick(t, dt);
-      hint.position.set(0.9 + Math.cos(t * 0.9) * 0.5, 2.15 + Math.sin(t * 2) * 0.12, Math.sin(t * 0.9) * 0.6 - 0.3); hint.userData.tick(t);
+      { const fly = hint.userData.flies;
+        hint.position.set(0.95 + Math.cos(t * 0.9) * 0.5, (fly ? 1.95 : 0.31 + hint.userData.stand * hint.scale.y) + (fly ? Math.sin(t * 2) * 0.12 : 0), Math.sin(t * 0.9) * 0.6 - 0.3);
+        hint.rotation.y = -t * 0.9 + Math.PI / 2; hint.userData.tick(t, 0.016, { speed: 0.8 }); }
       // portrait screens: centre the explorer in the upper half, above the bottom sheet
       if (innerHeight > innerWidth * 1.05 && mode !== 'title') { camera.position.x += (0 - camera.position.x) * Math.min(1, dt * 4); camera.position.z += (8.6 - camera.position.z) * Math.min(1, dt * 4); camera.lookAt(0, 0.35, 0); }
       else camera.lookAt(look);

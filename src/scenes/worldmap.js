@@ -9,6 +9,7 @@ import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/ki
 import { hasRealmArch, realmBuilding } from './realm-world.js';
 import { makeCrystal } from '../art/crystal.js';
 import { realmByBiome } from '../data/realms.js';
+import { companionForMajor } from '../art/companion.js';
 import { disposeScene } from '../engine/renderer.js';
 import { GFX, softShadow } from '../engine/quality.js';
 
@@ -76,6 +77,10 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
   const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 6.5, 32), MAT.roof('#4a5262')); roof.position.y = 20.2; roof.castShadow = true; cit.add(roof);
   const big = makeCrystal(100, { scale: 2.6 }); big.position.y = 23; cit.add(big);
   cit.position.y = 6; scene.add(cit);
+  // The player's own companion waits over their own island rather than the citadel:
+  // the citadel's crystal is the brightest thing on the map and swallowed it whole.
+  const comp = companionForMajor(myMajor); comp.scale.setScalar(5); scene.add(comp);
+  const compHome = (islands.find((g) => g.userData.id === myMajor) || islands[0]);
   const ctag = document.createElement('div'); ctag.className = 'tag3d lib'; ctag.innerHTML = '<b>College of Computer Science & Engineering</b>'; labelsEl.appendChild(ctag);
   await texturesReady();
 
@@ -118,6 +123,11 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
         g.userData.tick?.(t, dt);
       });
       big.userData.tick(t); cit.rotation.y = t * 0.03;
+      { const a = t * 0.4, r = 13;
+        // kept over the island, where the dark rock gives a glowing spirit something to
+        // read against; out in the cloud haze it vanished
+        comp.position.set(compHome.position.x + Math.cos(a) * r, compHome.position.y + 9 + Math.sin(t * 0.9) * 1.4, compHome.position.z + Math.sin(a) * r);
+        comp.rotation.y = -a + Math.PI / 2; comp.userData.tick(t, dt, { speed: 1.2 }); }
       if (!focus && !gsap.isTweening(camera.position)) { orbit += dt * 0.04; camera.position.x = Math.sin(orbit) * 150; camera.position.z = Math.cos(orbit) * 150; }
       camera.lookAt(look);
       const w = innerWidth, h = innerHeight;

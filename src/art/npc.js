@@ -26,8 +26,9 @@ export function makeTutorGuide() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Hint Guide — a will-o'-the-wisp: soft glowing core with a trailing    */
-/* halo and drifting motes. Only gives short hints.                       */
+/* Hint Guide — a will-o'-the-wisp. Superseded in the game by the realm  */
+/* companions in art/companion.js, which took over the same job; kept    */
+/* because makeMonster() borrows glowTexture() from it.                   */
 /* ------------------------------------------------------------------ */
 let glowTex;
 function glowTexture() {

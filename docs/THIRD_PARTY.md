@@ -61,6 +61,12 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 - Character designs: the Tutor Guide, the pre-uniform Wayfarers kept for the dev lineup,
   and the part mixes, palettes, skin tones and hair colours throughout — `src/art/human.js`.
+- **The realm companions** (`src/art/companion.js`): the owl, wolf, dragon, stag, bee and
+  spider spirits that follow the player. Original geometry built from primitives in code
+  — no third-party animal model is used, so there is no licence to verify.
+  They are built in code rather than modelled and exported because each
+  needs articulated parts the game drives every frame (beating wings, trotting legs, the
+  spider's thread); a baked mesh would have to be cut apart again at load.
 - **The academy uniform** (`src/art/uniform.js`): one cut for the whole college, worn by
   every player and student NPC. The cloth is CC0 Quaternius garment geometry with our
   recoloured maps; everything that carries a realm colour is our own geometry — the

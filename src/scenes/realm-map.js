@@ -10,6 +10,7 @@ import { disposeScene } from '../engine/renderer.js';
 import { softShadow } from '../engine/quality.js';
 import { islandUnderside } from './worldmap.js';
 import { topicLandmark } from './topics.js';
+import { companionForMajor } from '../art/companion.js';
 
 /* ==================================================================
    One realm, close up.
@@ -225,6 +226,7 @@ export async function createRealmMap({ realm, major, areas, labelsEl, engine, on
     trees.forEach((t, k) => island.add(scatter(t, lists[k], biome, { shadow: false })));
   }
 
+  const comp = companionForMajor(major.id); comp.scale.setScalar(4.5); scene.add(comp);
   const motes = makeParticles({ kind: 'fireflies', color: P.glow, count: low ? 40 : 80, box: [120, 30, 120], size: 0.5 });
   scene.add(motes);
 
@@ -316,6 +318,9 @@ export async function createRealmMap({ realm, major, areas, labelsEl, engine, on
     update(dt, t) {
       sky.userData.tick(t); wind.uTime.value = t; motes.userData.tick(t, new THREE.Vector3());
       seal?.userData.tick(t);
+      { const a = t * 0.3;
+        comp.position.set(Math.cos(a) * 17, H(0, 0) + 11 + Math.sin(t * 0.8) * 1.4, Math.sin(a) * 17);
+        comp.rotation.y = -a + Math.PI / 2; comp.userData.tick(t, dt, { speed: 1.2 }); }
       for (const b of built) {
         const want = hovered === b.id ? 1 : 0;
         b.hover += (want - b.hover) * Math.min(1, dt * 8);

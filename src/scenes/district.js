@@ -8,7 +8,8 @@ import { BIOMES, REAL, terrainFns, splatFn } from './biomes.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeRealWater, makeIce, mountainRing, palmGeometry, palmInstances, cactusGeometry, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
 import { realHouse, realKeep, realWalls, lanterns, realMesa, MAT } from '../art/buildings.js';
 import { preloadHumans, buildHuman, playerDesign, TUTOR_AVATAR, VILLAGER_POOL } from '../art/human.js';
-import { makeVillager, makeTutorGuide, makeHintGuide, makeMonster, villagerIds } from '../art/npc.js';
+import { makeVillager, makeTutorGuide, makeMonster, villagerIds } from '../art/npc.js';
+import { companionForBiome } from '../art/companion.js';
 import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/kit.js';
@@ -331,7 +332,8 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   player.position.copy(spawn);
   const pAnim = player.userData.anim;
 
-  const hint = makeHintGuide(); scene.add(hint);
+  // the realm's own animal spirit, in place of the old wisp
+  const hint = companionForBiome(biome); hint.scale.setScalar(1.5); scene.add(hint);
   const tutor = makeTutorGuide(); const tutorPos = new THREE.Vector3(4.5, 0, -6); tutorPos.y = H(4.5, -6);
   const lect = lectern(); lect.position.copy(tutorPos).add(new THREE.Vector3(0, 0, 0.9)); lect.rotation.y = Math.PI; scene.add(lect);
   tutor.position.copy(tutorPos); tutor.userData.baseY = tutorPos.y; tutor.rotation.y = Math.atan2(spawn.x - tutorPos.x, spawn.z - tutorPos.z); lect.rotation.y = tutor.rotation.y; lect.position.copy(tutorPos).add(new THREE.Vector3(Math.sin(tutor.rotation.y) * 0.75, 0, Math.cos(tutor.rotation.y) * 0.75)); scene.add(tutor);
@@ -357,8 +359,8 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   /* ---------- interactables ---------- */
   const interact = [];
   crystalObjs.forEach((c) => interact.push({ pos: c.obj.position, r: 2.6, label: `${c.name} — ${c.locked ? 'locked' : c.m + '%'}`, verb: 'Inspect', action: () => hooks.onCrystal(c) }));
-  villagers.forEach((x) => { const it = { pos: x.v.position, r: 2.6, verb: 'Talk', get label() { return x.q ? (x.q.kind === 'main' ? 'Main quest' : 'Side quest') : 'Villager'; }, action: () => { x.v.userData.anim.play('wave', 1.2); faceTo(x.v, player.position); if (x.q) hooks.onQuest(x.q); } }; interact.push(it); });
-  interact.push({ pos: tutorPos, r: 3, label: 'Tutor Guide', verb: 'Ask', action: () => hooks.onTutor() });
+  villagers.forEach((x) => { const it = { pos: x.v.position, r: 2.6, verb: 'Talk', get label() { return x.q ? (x.q.kind === 'main' ? 'Main quest' : 'Side quest') : 'Villager'; }, action: () => { x.v.userData.anim.play('wave', 1.2); faceTo(x.v, player.position); hint.userData.cheer?.(1.5); if (x.q) hooks.onQuest(x.q); } }; interact.push(it); });
+  interact.push({ pos: tutorPos, r: 3, label: 'Tutor Guide', verb: 'Ask', action: () => { hint.userData.cheer?.(1.5); hooks.onTutor(); } });
   interact.push({ pos: gatePos, r: 4.5, label: bossOpen ? 'Boss gate — open' : 'Boss gate — sealed', verb: bossOpen ? 'Enter' : 'Inspect', action: () => hooks.onBoss() });
   interact.push({ pos: wayPos, r: 3, label: 'Waystone — world map', verb: 'Travel', action: () => hooks.onMap() });
   if (library) { const lp = new THREE.Vector3(library.x + 4.2, 0, library.z); lp.y = H(lp.x, lp.z); interact.push({ pos: lp, r: 3.4, label: 'Course library', verb: 'Enter', action: () => hooks.onLibrary() }); }
@@ -375,7 +377,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   /* ---------- camera rig ---------- */
   let yaw = 0, pitch = 0.26, dist = 6.8, vy = 0, grounded = true;
   const camTarget = new THREE.Vector3();
-  const tmp = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), compTo = new THREE.Vector3();
   camera.position.copy(spawn).add(new THREE.Vector3(0, 4, 8));
   let near = null;
   let cutscene = null;
@@ -425,8 +427,20 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       shafts.userData.tick(t, camera, player.position);
       realmWorld?.userData.tick?.(t, dt, camera);
       landmarks?.userData.tick?.(t, dt, camera);
-      scene.traverse((o) => { if (o.userData.tick && o !== sky && o !== clouds && o !== parts && o !== flies && o !== pollen && o !== mist && o !== shafts && o !== realmWorld && o !== landmarks && o.userData.kind !== 'anim') o.userData.tick(t, dt); });
-      hint.position.lerp(tmp.copy(player.position).add(new THREE.Vector3(Math.cos(t * 0.8) * 1.1, 2.2 + Math.sin(t * 2) * 0.12, Math.sin(t * 0.8) * 1.1)), Math.min(1, dt * 3));
+      scene.traverse((o) => { if (o.userData.tick && o !== sky && o !== clouds && o !== parts && o !== flies && o !== pollen && o !== mist && o !== shafts && o !== realmWorld && o !== landmarks && o !== hint && o.userData.kind !== 'anim') o.userData.tick(t, dt); });
+      {
+        // the companion keeps station beside the player: ground animals walk at the
+        // player's shoulder, fliers hold a little higher and circle
+        const fly = hint.userData.flies;
+        const orbit = fly ? 1.25 : 1.05, hgt = fly ? 1.95 : 0;
+        compTo.copy(player.position).add(tmp.set(Math.cos(t * 0.8) * orbit, hgt + (fly ? Math.sin(t * 2) * 0.12 : 0), Math.sin(t * 0.8) * orbit));
+        if (!fly) compTo.y = H(compTo.x, compTo.z) + hint.userData.stand * hint.scale.y;
+        const prev = tmp.copy(hint.position);
+        hint.position.lerp(compTo, Math.min(1, dt * 3));
+        const moved = hint.position.distanceTo(prev) / Math.max(1e-4, dt);
+        if (moved > 0.15) hint.rotation.y += (Math.atan2(hint.position.x - prev.x, hint.position.z - prev.z) - hint.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+        hint.userData.tick(t, dt, { speed: moved });
+      }
       villagers.forEach(({ v }) => v.userData.anim.update(dt, { speed: 0, talking: false }));
       ambient.forEach((a) => {
         a.wait -= dt; const p = a.v.position;
@@ -467,7 +481,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       return out;
     },
     player, playerAnim: pAnim, villagers, crystals: crystalObjs, gate, tutor,
-    celebrate() { pAnim.play('cheer', 1.8); },
+    celebrate() { pAnim.play('cheer', 1.8); hint.userData.cheer?.(2.2); },
     // Crystal duel / boss: spawn a monster in front of the player and frame it
     spawnMonster({ boss = false } = {}) {
       const tint = { forest: '#e0a84a', snow: '#8ac8f0', desert: '#f08040', castle: '#e05a40', blossom: '#f08ab0', lagoon: '#5ae0d0' }[biome];

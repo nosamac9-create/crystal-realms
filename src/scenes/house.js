@@ -3,7 +3,7 @@ import { softShadow } from '../engine/quality.js';
 import gsap from 'gsap';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { preloadHumans, buildHuman, playerDesign } from '../art/human.js';
-import { makeHintGuide } from '../art/npc.js';
+import { companionForMajor } from '../art/companion.js';
 import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
 import { texturesReady, wind, tex } from '../engine/nature.js';
@@ -139,7 +139,7 @@ export async function createHouse({ body, major = 'se', placed, equipped, level,
 
   const makeHero = (items) => { const h = buildHuman({ design: fit, scarf: items.includes('scarf') ? '#a8432e' : null, cape: items.includes('cape') ? '#2c3e5c' : null, hat: items.includes('hat') }); h.position.set(-1.2, 0, 0.4); h.rotation.y = 0.3; return h; };
   let hero = makeHero(equipped); scene.add(hero);
-  const hint = makeHintGuide(); scene.add(hint);
+  const hint = companionForMajor(major); hint.scale.setScalar(1.3); scene.add(hint);
   const placedObjs = {};
   const place = (slot, id) => {
     placedObjs[slot] && scene.remove(placedObjs[slot]); delete placedObjs[slot];
@@ -162,7 +162,9 @@ export async function createHouse({ body, major = 'se', placed, equipped, level,
       wind.uTime.value = t * 0.2;
       camera.position.set(Math.sin(yaw) * 11.5, 4.6, Math.cos(yaw) * 11.5); camera.lookAt(0.2, 1.4, -0.8);
       if (camera.view?.offsetX !== innerWidth * 0.17 || camera.view?.fullWidth !== innerWidth) camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.17, 0, innerWidth, innerHeight);
-      hero.userData.anim.update(dt, { speed: 0 }); hint.position.set(-0.5 + Math.cos(t) * 0.8, 2.3 + Math.sin(t * 2) * 0.15, 0.6 + Math.sin(t) * 0.8); hint.userData.tick(t);
+      hero.userData.anim.update(dt, { speed: 0 }); { const fly = hint.userData.flies;
+        hint.position.set(-0.5 + Math.cos(t) * 0.8, fly ? 1.85 + Math.sin(t * 2) * 0.15 : hint.userData.stand * hint.scale.y, 0.6 + Math.sin(t) * 0.8);
+        hint.rotation.y = -t + Math.PI / 2; hint.userData.tick(t, dt, { speed: 0.9 }); }
       flames.forEach((f, i) => { f.scale.set(0.42 + Math.sin(t * 9 + i) * 0.05, 0.75 + Math.sin(t * 13 + i * 2) * 0.15, 1); }); fire.intensity = 9 + Math.sin(t * 17) * 2;
       Object.values(placedObjs).forEach((o) => o.userData.tick?.(t));
     },
