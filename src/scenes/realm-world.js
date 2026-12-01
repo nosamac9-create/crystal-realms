@@ -162,6 +162,14 @@ const VARIANTS = {
     // the deep stacks: library at the far end, stacks everywhere, no orrery
     { marks: [[-26, 24, 0.85]], stacks: [[-18, -10, 6, 0.0], [20, 10, 5, 0.5], [-26, -32, 4, 0.8]], lecterns: 4, orrery: 0, arches: [20, -6, -30] },
   ],
+  honeyvale: [
+    // the orchard terrace: the hive on the left, three big beds, one long histogram
+    { marks: [[-30, -18, 0.78]], terraces: [[-19, 10, 6, 3], [21, -8, 5, 2], [-24, -32, 5.5, 3]], pillars: [[14, 22, 9]], trellises: [16, -18] },
+    // the survey yard: hive at the far end, many small beds, two histograms
+    { marks: [[28, 16, 0.62]], terraces: [[-17, -4, 4, 2], [19, 14, 4, 3], [-22, 26, 4, 2], [17, -28, 4.5, 3]], pillars: [[-16, -26, 7], [15, 2, 6]], trellises: [26, 0, -26] },
+    // the long beds: one huge terrace, a single sweeping histogram, no trellis on the road
+    { marks: [[-26, 22, 0.9]], terraces: [[18, -16, 8, 4], [-20, -34, 5, 2]], pillars: [[-18, 6, 13]], trellises: [-6] },
+  ],
   forgehaven: [
     // the main works: one great foundry, a molten channel down the valley
     { marks: [[-30, -20, 0.95]], gears: 3, vents: 6, channel: [[30, -42], [21, 4], [17, 40]], rails: true },
@@ -223,6 +231,17 @@ const LANDMARK = {
     },
     test: (s) => 7 * s, blockR: (s) => 15 * s, phys: (s) => [12 * s, 24], sink: 0.5,
     face: (x, z) => Math.atan2(-x, -z) + Math.PI / 2,            // entrance to the road
+  },
+  honeyvale: {
+    model: 'honeyvale-hive',
+    shade: {
+      Hive_Wax: () => stoneMat('#D8A040', 0.75),
+      Hive_Wood: () => stoneMat('#51401F', 0.9),
+      Hive_Cell: () => emissive('#64F0DC', 0.4),
+      Hive_Leaf: () => stoneMat('#3E9A74', 0.85),
+    },
+    test: (s) => 6 * s, blockR: (s) => 13 * s, phys: (s) => [11 * s, 22], sink: 0.5,
+    face: (x, z, R) => R() * Math.PI * 2,
   },
   forgehaven: {
     model: 'forgehaven-foundry',
@@ -913,6 +932,188 @@ async function buildAxiom(ctx) {
   return g;
 }
 
+/* ================================================================== */
+/* Honeyvale — the Pattern Gardens                                     */
+/* Hex terraces, honeycomb trellises, reading pillars that stand like   */
+/* a histogram, data blossoms and drifting pollen lights.               */
+/* ================================================================== */
+async function buildHoneyvale(ctx) {
+  const { H, low, physics, block, free, T } = ctx;
+  const g = new THREE.Group(); g.name = 'realm-honeyvale';
+  const R = rng(ctx.seed + 53);
+  const ticks = [];
+
+  const HONEY = '#FBBE5A', TEAL = '#64F0DC', LEAF = '#47AF86';
+  const V = variantFor('honeyvale', ctx.index);
+
+  const wax = stoneMat('#D8A040', 0.75), wood = stoneMat('#51401F', 0.9);
+  const soil = stoneMat('#6E5A32', 0.95), leaf = stoneMat('#3E9A74', 0.85);
+
+  /** A hexagonal planting terrace: a wax rim, dark soil and a crop of blossoms. */
+  const terrace = (x, z, radius, tiers) => {
+    const y = H(x, z), t = new THREE.Group();
+    for (let i = 0; i < tiers; i++) {
+      const rr = radius * (1 - i * 0.22);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 0.5, 6), wax);
+      rim.position.y = 0.25 + i * 0.45; rim.castShadow = rim.receiveShadow = true; t.add(rim);
+      const bed = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.92, rr * 0.92, 0.5, 6), soil);
+      bed.position.y = 0.38 + i * 0.45; t.add(bed);
+    }
+    // blossoms in a hex grid on the top bed — the realm's "every pattern tells a story"
+    const bloomGeo = new THREE.ConeGeometry(0.2, 0.5, 6);
+    const stemGeo = new THREE.CylinderGeometry(0.04, 0.05, 0.55, 4);
+    const pts = [];
+    const top = radius * (1 - (tiers - 1) * 0.22) * 0.8;
+    for (let q = -4; q <= 4; q++) {
+      for (let r2 = -4; r2 <= 4; r2++) {
+        const px = (q + r2 / 2) * 0.72, pz = r2 * 0.62;
+        if (Math.hypot(px, pz) > top) continue;
+        pts.push([px, 0.38 + (tiers - 1) * 0.45 + 0.25, pz]);
+      }
+    }
+    const m4 = new THREE.Matrix4();
+    const bim = new THREE.InstancedMesh(bloomGeo, emissive(HONEY, 0.3), pts.length);
+    const sim = new THREE.InstancedMesh(stemGeo, leaf, pts.length);
+    pts.forEach(([px, py, pz], i) => {
+      m4.makeTranslation(px, py + 0.55, pz); bim.setMatrixAt(i, m4);
+      m4.makeTranslation(px, py + 0.28, pz); sim.setMatrixAt(i, m4);
+    });
+    t.add(bim, sim);
+    t.position.set(x, y, z);
+    g.add(t);
+    physics.addCylinder(x, y, z, radius * 0.95, 0.45 * tiers);
+    block(x, z, radius + 1.5);
+    return t;
+  };
+
+  // --- terraces along the valley ---
+  const place = placer(ctx);
+  const beds = [];
+  for (const [dx, z0, rad, tiers] of V.terraces) {
+    const at = place(z0, dx, rad * 0.85);
+    if (!at) continue;
+    terrace(at.x, at.z, rad, tiers);
+    beds.push(at);
+  }
+
+  // --- pattern pillars: hex columns standing like a histogram ---
+  {
+    const geo = new THREE.CylinderGeometry(0.85, 0.9, 1, 6);
+    for (const [dx, z0, n] of V.pillars) {
+      const items = [];
+      for (let i = 0; i < n; i++) {
+        const x = T.pathX(z0) + dx + i * 2.1;
+        const zz = z0 + Math.sin(i * 0.7) * 1.2;
+        if (!free(x, zz, 1)) continue;
+        // heights follow a smooth distribution — a chart you can walk along
+        const h = 1.4 + Math.exp(-Math.pow((i - n / 2) / (n * 0.3), 2)) * 5.6;
+        items.push([x, H(x, zz) + h / 2, zz, h]);
+        block(x, zz, 1.1);
+        physics.addCylinder(x, H(x, zz), zz, 0.9, h);
+      }
+      if (!items.length) continue;
+      const im = new THREE.InstancedMesh(geo, wax, items.length);
+      const cap = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.95, 0.95, 0.22, 6), emissive(TEAL, 0.9), items.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3();
+      items.forEach(([x, y, z, h], i) => {
+        m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, 0, 0)), new THREE.Vector3(1, h, 1)); im.setMatrixAt(i, m4);
+        m4.compose(v.set(x, y + h / 2 + 0.1, z), q.setFromEuler(e.set(0, 0, 0)), new THREE.Vector3(1, 1, 1)); cap.setMatrixAt(i, m4);
+      });
+      im.castShadow = im.receiveShadow = true;
+      g.add(im, cap);
+    }
+  }
+
+  // --- honeycomb trellises arching over the road ---
+  {
+    const barGeo = new THREE.BoxGeometry(0.22, 0.22, 1.5);
+    for (const z of V.trellises) {
+      const cx = T.pathX(z), y = H(cx, z);
+      const arch = new THREE.Group();
+      const bars = [], cells = [];
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 6.0, 6), wood);
+        post.position.set(side * 5.0, 3.0, 0); post.castShadow = true; arch.add(post);
+        physics.addCylinder(cx + side * 5.0, y, z, 0.3, 6);
+      }
+      // a lattice of hexagons across the span
+      for (let i = -3; i <= 3; i++) {
+        for (let k = 0; k < 2; k++) {
+          const hx = i * 1.5 + (k ? 0.75 : 0), hy = 6.3 + k * 1.3;
+          for (let e2 = 0; e2 < 6; e2++) {
+            const a = (e2 / 6) * Math.PI * 2 + Math.PI / 6;
+            const a2 = ((e2 + 1) / 6) * Math.PI * 2 + Math.PI / 6;
+            const mx = hx + (Math.cos(a) + Math.cos(a2)) * 0.37;
+            const my = hy + (Math.sin(a) + Math.sin(a2)) * 0.37;
+            bars.push([mx, my, 0, a + Math.PI / 2]);
+          }
+          if (R() < 0.45) cells.push([hx, hy, 0]);
+        }
+      }
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+      const bim = new THREE.InstancedMesh(barGeo, wood, bars.length);
+      bars.forEach(([bx, by, bz, rz], i) => { m4.compose(v.set(bx, by, bz), q.setFromEuler(e3.set(Math.PI / 2, 0, rz)), one); bim.setMatrixAt(i, m4); });
+      bim.castShadow = true; arch.add(bim);
+      if (cells.length) {
+        const cim = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.62, 0.62, 0.3, 6), emissive(HONEY, 0.8), cells.length);
+        cells.forEach(([hx, hy], i) => { m4.compose(v.set(hx, hy, 0), q.setFromEuler(e3.set(Math.PI / 2, 0, 0)), one); cim.setMatrixAt(i, m4); });
+        arch.add(cim);
+      }
+      const beam2 = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.34, 0.9), wood);
+      beam2.position.y = 6.0; beam2.castShadow = true; arch.add(beam2);
+      arch.position.set(cx, y, z);
+      g.add(arch);
+      block(cx, z, 5);
+    }
+  }
+
+  // --- pollen lights drifting over the beds ---
+  {
+    const geo = new THREE.SphereGeometry(0.11, 6, 5);
+    const mat = emissive(TEAL, 2.2);
+    const n = low ? 24 : 54;
+    const im = new THREE.InstancedMesh(geo, mat, n);
+    const seeds = [];
+    for (let i = 0; i < n; i++) {
+      const a = R() * Math.PI * 2, d = 8 + R() * 36;
+      seeds.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: 0, r: 1.4 + R() * 2.6, s: 0.3 + R() * 0.6, p: R() * 6.28 });
+      seeds[i].y = H(seeds[i].x, seeds[i].z) + 1.4 + R() * 2.4;
+    }
+    const m4 = new THREE.Matrix4();
+    ticks.push((t) => {
+      seeds.forEach((s, i) => {
+        const a = s.p + t * s.s;
+        m4.makeTranslation(s.x + Math.cos(a) * s.r, s.y + Math.sin(t * 0.8 + s.p) * 0.5, s.z + Math.sin(a) * s.r);
+        im.setMatrixAt(i, m4);
+      });
+      im.instanceMatrix.needsUpdate = true;
+    });
+    g.add(im);
+  }
+
+  // --- bee paths: light ribbons arcing between the terraces ---
+  {
+    const mat = cached('hv-path', () => new THREE.LineBasicMaterial({
+      color: HONEY, transparent: true, opacity: 0.35, toneMapped: false }));
+    const spots = beds.map(({ x, z }) => new THREE.Vector3(x, H(x, z) + 2, z));
+    for (let i = 0; i + 1 < spots.length; i++) {
+      const a = spots[i], c = spots[i + 1];
+      const mid = a.clone().lerp(c, 0.5); mid.y += 7;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+        new THREE.QuadraticBezierCurve3(a, mid, c).getPoints(28)), mat);
+      g.add(line);
+      // a courier light running the arc
+      const bee = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), emissive(HONEY, 2.4));
+      g.add(bee);
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, c), ph = R();
+      ticks.push((t) => { bee.position.copy(curve.getPoint((t * 0.12 + ph) % 1)); });
+    }
+  }
+
+  g.userData.tick = (t, dt, camera) => { for (const fn of ticks) fn(t, dt, camera); };
+  return g;
+}
+
 /* ==================================================================
    Realm architecture.
 
@@ -998,6 +1199,51 @@ const ARCH = {
     const fire = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 0), emissive('#FA7864', 2.2 + r() * 0.6));
     fire.position.set(hw * 0.6, topY + 0.75, hd * 0.6); g.add(fire);
     return { group: g, hw, hd, height: ht };
+  },
+
+  /** Honeyvale: a garden pavilion — a hex drum of comb under a tiered roof, on a planter. */
+  honeyvale({ W, D, F, seed }) {
+    const r = rng(seed);
+    const g = new THREE.Group();
+    const wax = stoneMat('#D8A040', 0.75), wood = stoneMat('#51401F', 0.9);
+    const soil = stoneMat('#6E5A32', 0.95), leaf = stoneMat('#3E9A74', 0.85);
+    const rad = Math.max(W, D) * 0.46, ht = 3.0 + F * 2.4;
+    // planter base the pavilion grows out of
+    const bed = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.35, rad * 1.4, 0.8, 6), wax);
+    bed.position.y = 0.4; bed.receiveShadow = true; g.add(bed);
+    const dirt = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.26, rad * 1.26, 0.8, 6), soil);
+    dirt.position.y = 0.5; g.add(dirt);
+    // comb drum
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.9, rad, ht, 6), wax);
+    body.position.y = 0.8 + ht / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+    // hex cell windows, two rows, offset like real comb
+    const cellGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.3, 6);
+    const cells = [];
+    for (let row = 0; row < Math.max(2, F); row++) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + (row % 2 ? Math.PI / 6 : 0);
+        cells.push([Math.cos(a) * rad * 0.95, 1.6 + row * 2.1, Math.sin(a) * rad * 0.95, a]);
+      }
+    }
+    const cim = new THREE.InstancedMesh(cellGeo, emissive('#FBBE5A', 0.45), cells.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+    cells.forEach(([cx, cy, cz, a], i) => { m4.compose(v.set(cx, cy, cz), q.setFromEuler(e.set(Math.PI / 2, 0, -a + Math.PI / 2)), one); cim.setMatrixAt(i, m4); });
+    g.add(cim);
+    // tiered roof: two hex cones with a gallery between them
+    const eaves = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.26, rad * 1.26, 0.22, 6), wood);
+    eaves.position.y = 0.8 + ht; eaves.castShadow = true; g.add(eaves);
+    const roof1 = new THREE.Mesh(new THREE.ConeGeometry(rad * 1.22, ht * 0.5, 6), wax);
+    roof1.position.y = 0.8 + ht + ht * 0.25 + 0.1; roof1.castShadow = true; g.add(roof1);
+    const roof2 = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.82, ht * 0.5, 6), wax);
+    roof2.position.y = roof1.position.y + ht * 0.4; roof2.castShadow = true; g.add(roof2);
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.9, 6), emissive('#64F0DC', 1.2 + r() * 0.5));
+    finial.position.y = roof2.position.y + ht * 0.3 + 0.4; g.add(finial);
+    // a climbing vine up one face
+    const vineGeo = new THREE.SphereGeometry(0.3, 6, 5);
+    const vim = new THREE.InstancedMesh(vineGeo, leaf, 9);
+    for (let i = 0; i < 9; i++) { m4.makeTranslation(rad * 0.98 + (i % 2) * 0.12, 0.9 + i * 0.6, (i % 3 - 1) * 0.3); vim.setMatrixAt(i, m4); }
+    g.add(vim);
+    return { group: g, hw: rad, hd: rad, height: ht };
   },
 
   /** Axiom: a scholar's hall — limestone, a colonnade, arched windows, a gilded cupola. */
@@ -1133,6 +1379,11 @@ const MOODS = {
     { sky: { elevation: 6, azimuth: 262, turbidity: 6, tint: '#E0A878', exposure: 0.34 }, exposure: 1.04, fog: ['#6E5438', 0.0052] },  // lamplit evening
     { sky: { elevation: 34, azimuth: 110, turbidity: 3, tint: '#E8E2C8', exposure: 0.44 }, exposure: 0.98, fog: ['#C6C2A0', 0.0028] }, // pale study morning
   ],
+  honeyvale: [
+    {},                                                                   // high clear day (base hour)
+    { sky: { elevation: 15, azimuth: 96, turbidity: 3.4, tint: '#D8E4B8', exposure: 0.38 }, exposure: 1.0, fog: ['#B2CE9E', 0.0042] },  // honey morning
+    { sky: { elevation: 6, azimuth: 252, turbidity: 5, tint: '#D8C090', exposure: 0.3 }, exposure: 1.04, fog: ['#8A9A7A', 0.005] },     // lantern dusk
+  ],
 };
 
 /** Time-of-day override for one district, or null for the realm's default hour. */
@@ -1141,7 +1392,7 @@ export function realmMood(key, index) {
   return list ? list[index % list.length] : null;
 }
 
-const BUILDERS = { cognara: buildCognara, aegis: buildAegis, forgehaven: buildForgehaven, axiom: buildAxiom };
+const BUILDERS = { cognara: buildCognara, aegis: buildAegis, forgehaven: buildForgehaven, axiom: buildAxiom, honeyvale: buildHoneyvale };
 
 /** Does this realm replace the village kit with its own architecture? */
 export const hasRealmArch = (key) => !!ARCH[key];

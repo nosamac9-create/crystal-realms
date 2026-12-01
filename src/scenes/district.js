@@ -161,7 +161,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
 
   // trees (stylized kit, instanced per piece)
   const treeItems = [];
-  const target = (low ? 46 : 78) * (biome === 'forest' ? 1.6 : biome === 'desert' ? 0.5 : 1);
+  const target = (low ? 46 : 78) * (X.treeDensity ?? 1);
   let tries = 0;
   while (treeItems.length < target && tries < 5000) {
     tries++;

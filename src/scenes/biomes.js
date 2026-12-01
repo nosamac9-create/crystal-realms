@@ -26,12 +26,12 @@ export const BIOMES = {
   },
   desert: {
     name: realmByBiome('desert').world.name, majorId: 'ds',
-    sky: { top: '#4a8ad0', horizon: '#ffc78a', bottom: '#f6b47a', sun: '#ffd28a', sunDir: [0.6, 0.12, -1] },
-    fog: ['#f7c99a', 65, 240], hemi: ['#fff0d8', '#c0784a', 1.15], sun: ['#ffd6a0', 2.8],
-    ground: { low: '#e8b47a', high: '#f2cc94', path: '#c98a5a', cliff: '#c0683a', accent: '#d99a5a' },
-    leaves: ['#7a9a4a', '#8aaa52', '#6a8a42'], bark: '#5a3a24',
-    trees: ['acacia', 'cactus', 'cactus'], house: 'adobe', particles: { kind: 'dust', color: '#ffe2b8', count: 400 },
-    flowers: ['#ff6fb0', '#ff9ac8', '#ffd45a'], grass: '#b8a050', rock: '#c0703a', mountains: ['#c0683a', '#d98a52', '#a85a32'], mesas: ['#b8562e', '#d9824a', '#e8a868', '#c96a3a'], water: null,
+    sky: { top: '#5EC0D8', horizon: '#DFF4E2', bottom: '#CDEEDC', sun: '#FFF4CC', sunDir: [0.6, 0.35, -1] },
+    fog: ['#A8D4C2', 65, 240], hemi: ['#DFF6EE', '#2E5A42', 1.15], sun: ['#FFF0C8', 2.8],
+    ground: { low: '#6FB88E', high: '#A8E0B4', path: '#F6D898', cliff: '#9A9A68', accent: '#FBBE5A' },
+    leaves: ['#47AF86', '#6FC8A0', '#2E8A68'], bark: '#6A5A34',
+    trees: ['round', 'round', 'forest'], house: 'round', particles: { kind: 'dust', color: '#FBE4A8', count: 320 },
+    flowers: ['#FBBE5A', '#64F0DC', '#F8E2BF'], grass: '#4FA87C', rock: '#C8C090', mountains: ['#6FA888', '#8AC0A0', '#548A70'], water: null,
   },
   castle: {
     name: realmByBiome('castle').world.name, majorId: 'cs',
@@ -151,7 +151,7 @@ export const REAL = {
     shafts: { color: '#FFB268', count: 6, opacity: 0.12 }, mist: { color: '#2E3C58', opacity: 0.4, height: 2.2 },
     layers: { base: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 5, tint: '#4A5878', nStr: 0.75 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 3.5, tint: '#38405C' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.25, tint: '#8E9AB8', rough: 0.55, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#3E4868' } },
     trees: [['pine', 11, 15], ['oak', 10, 13]], bushes: [], grass: { tint: ['#4A6A5A', '#38504A'], dens: 0.5 }, flowers: [],
-    rockTint: '#6E7C9A', mountains: { height: 120, snowLine: 0.88, base: 'rock.jpg', tint: '#38425E' }, houseStyle: 'stone', lamp: '#FAA93E',
+    rockTint: '#6E7C9A', mountains: { height: 120, snowLine: 0.88, base: 'rock.jpg', tint: '#38425E' }, houseStyle: 'stone', lamp: '#FAA93E', treeDensity: 0.85,
   },
   // Cognara — the Cognitive Citadel. Violet dusk, luminous ground, futuristic.
   snow: {
@@ -163,14 +163,16 @@ export const REAL = {
     trees: [['pineSnow', 12, 17], ['pine', 13, 18], ['pineL', 15, 21]], bushes: [], grass: { tint: ['#8A5AD8', '#5A3A9A'], dens: 0.3 }, flowers: [3],
     rockTint: '#6A58A0', mountains: { height: 140, snowLine: 0.78, base: 'rock.jpg', tint: '#4A3A72' }, houseStyle: 'longhouse',
   },
+  // Honeyvale — the Pattern Gardens. Terraced beds and honeycomb trellises in teal-green
+  // and honey gold, under a high clear day.
   desert: {
-    sky: { elevation: 8, azimuth: 205, turbidity: 6, rayleigh: 2.6, mie: 0.008, mieG: 0.86, clouds: 0.18, envIntensity: 0.7, groundColor: '#b8784a' },
-    sun: ['#ffb070', 3.8], hemi: ['#ffd8b0', '#a0603a', 0.6], fog: ['#e3ad84', 0.0036], exposure: 1.08, aerial: 0.5,
-    grade: { sat: 1.14, contrast: 1.05, vignette: 0.36, lift: [0.0, 0.008, 0.026], gain: [1.07, 1.0, 0.92] },
-    shafts: { color: '#ffc488', count: 4, opacity: 0.07 }, mist: { color: '#e7bb92', opacity: 0.2, height: 1.2 },
-    layers: { base: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#f0c49a', rough: 0.95, nStr: 0.6 }, alt: { map: 'cracked.jpg', normal: 'dirt_n.jpg', scale: 5, tint: '#e0b088' }, path: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 2.5, tint: '#c89870' }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 6, tint: '#d08860' } },
-    trees: [['dead', 7, 10], ['acacia', 6, 8]], cactus: true, bushes: [], grass: { tint: ['#e8d090', '#c0a868'], dens: 0.18 }, flowers: [],
-    rockTint: '#e0a070', mountains: { height: 75, snowLine: 2, base: 'sand.jpg', tint: '#d89870' }, houseStyle: 'adobe',
+    sky: { elevation: 33, azimuth: 126, turbidity: 2.6, rayleigh: 1.3, mie: 0.005, clouds: 0.35, envIntensity: 1.0, groundColor: '#2E5A42', tint: '#A8D8BE', exposure: 0.22, fogTone: 0.6 },
+    sun: ['#FFECB4', 3.0], hemi: ['#A6D4CC', '#2E5A42', 0.7], fog: ['#7FB89C', 0.0046], exposure: 0.84, aerial: 0.6,
+    grade: { sat: 1.2, contrast: 1.05, vignette: 0.32, lift: [0.0, 0.014, 0.012], gain: [1.03, 1.04, 0.98] },
+    shafts: { color: '#FFE6A8', count: 6, opacity: 0.09 }, mist: { color: '#B6DCC8', opacity: 0.24, height: 1.3 },
+    layers: { base: { map: 'grass2.jpg', normal: 'grass_n.jpg', scale: 3.2, tint: '#7EC08E', nStr: 0.55 }, alt: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 3.4, tint: '#5EA886' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#F6D898', rough: 0.7, nStr: 0.9 }, cliff: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 5, tint: '#9A9A68' } },
+    trees: [['oak', 9, 12], ['ash', 9, 12]], bushes: ['bush', 'bush2'], grass: { tint: ['#6FC08A', '#4A9A74'], dens: 1.1 }, flowers: [0, 1, 2],
+    rockTint: '#C8C090', mountains: { height: 85, snowLine: 1.4, base: 'grass2.jpg', tint: '#6FA888' }, houseStyle: 'round', lamp: '#FBBE5A', treeDensity: 1.0,
   },
   // Axiom — the Arcane Library. A scholars' plateau: warm limestone and gold under a
   // long parchment afternoon, the grass burnt down to dry sage.
@@ -181,7 +183,7 @@ export const REAL = {
     shafts: { color: '#FFE6A8', count: 7, opacity: 0.12 }, mist: { color: '#CBBB92', opacity: 0.26, height: 1.5 },
     layers: { base: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#D8C79A', nStr: 0.55 }, alt: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 3.2, tint: '#A8A070' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#F2E2BE', rough: 0.6, nStr: 0.85 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#B0A078' } },
     trees: [['oakL', 13, 17], ['ashL', 13, 17], ['pine', 13, 17]], bushes: [], grass: { tint: ['#A09A58', '#7A7442'], dens: 0.6 }, flowers: [0],
-    rockTint: '#CCBE96', mountains: { height: 130, snowLine: 0.84, base: 'dirt.jpg', tint: '#A8976C' }, houseStyle: 'stone', lamp: '#F0D246',
+    rockTint: '#CCBE96', mountains: { height: 130, snowLine: 0.84, base: 'dirt.jpg', tint: '#A8976C' }, houseStyle: 'stone', lamp: '#F0D246', treeDensity: 0.9,
   },
   // Aegis Hold — the Secure Fortress. Slate crags under a smoke-red overcast; nothing
   // grows here that a sentry could not see past.
@@ -192,7 +194,7 @@ export const REAL = {
     shafts: { color: '#D8D4DC', count: 5, opacity: 0.07 }, mist: { color: '#4C4E5C', opacity: 0.4, height: 2.0 },
     layers: { base: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 5.5, tint: '#7E86A0', nStr: 0.8 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#5A5E70' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.3, tint: '#A2A6B8', rough: 0.7, nStr: 0.95 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 7, tint: '#646A82' } },
     trees: [['pine', 11, 15], ['pineSnow', 10, 14], ['deadTree', 8, 11]], bushes: [], grass: { tint: ['#5E6A58', '#424C42'], dens: 0.35 }, flowers: [],
-    rockTint: '#8A90A4', mountains: { height: 150, snowLine: 0.86, base: 'rock.jpg', tint: '#5E6478' }, houseStyle: 'stone', lamp: '#FA7864',
+    rockTint: '#8A90A4', mountains: { height: 150, snowLine: 0.86, base: 'rock.jpg', tint: '#5E6478' }, houseStyle: 'stone', lamp: '#FA7864', treeDensity: 0.7,
   },
   lagoon: {
     sky: { elevation: 40, azimuth: 130, turbidity: 2.0, rayleigh: 1.1, mie: 0.004, clouds: 0.45, envIntensity: 0.8, groundColor: '#4a7a6a' },
