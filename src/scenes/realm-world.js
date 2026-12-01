@@ -162,6 +162,14 @@ const VARIANTS = {
     // the deep stacks: library at the far end, stacks everywhere, no orrery
     { marks: [[-26, 24, 0.85]], stacks: [[-18, -10, 6, 0.0], [20, 10, 5, 0.5], [-26, -32, 4, 0.8]], lecterns: 4, orrery: 0, arches: [20, -6, -30] },
   ],
+  voltreach: [
+    // the uplink: one big relay, a dense node mesh, the hub ring high over the plaza
+    { marks: [[-28, -16, 0.85]], nodes: 7, dishes: 3, dishZ: [18, -10, -30], hub: 7 },
+    // the exchange: two relays, fewer nodes, a wide hub ring
+    { marks: [[-24, 18, 0.65], [26, -22, 0.6]], nodes: 5, dishes: 4, dishZ: [24, 4, -16, -34], hub: 9.5 },
+    // the outstation: one relay at the far end, long cable runs, no hub
+    { marks: [[30, -28, 0.95]], nodes: 9, dishes: 2, dishZ: [10, -24], hub: 0 },
+  ],
   honeyvale: [
     // the orchard terrace: the hive on the left, three big beds, one long histogram
     { marks: [[-30, -18, 0.78]], terraces: [[-19, 10, 6, 3], [21, -8, 5, 2], [-24, -32, 5.5, 3]], pillars: [[14, 22, 9]], trellises: [16, -18] },
@@ -231,6 +239,18 @@ const LANDMARK = {
     },
     test: (s) => 7 * s, blockR: (s) => 15 * s, phys: (s) => [12 * s, 24], sink: 0.5,
     face: (x, z) => Math.atan2(-x, -z) + Math.PI / 2,            // entrance to the road
+  },
+  voltreach: {
+    model: 'voltreach-relay',
+    shade: {
+      Volt_Stone: () => stoneMat('#22384E', 0.85),
+      Volt_Metal: () => metalMat('#6E7E90', 0.4),
+      Volt_Core: () => emissive('#03BEF1', 1.1),
+      Volt_Panel: () => cached('vr-panel', () => new THREE.MeshStandardMaterial({
+        color: '#8EA2AE', roughness: 0.35, metalness: 0.5 })),
+    },
+    test: (s) => 5 * s, blockR: (s) => 12 * s, phys: (s) => [7.4 * s, 26], sink: 0.4,
+    face: (x, z, R) => R() * Math.PI * 2,
   },
   honeyvale: {
     model: 'honeyvale-hive',
@@ -1114,6 +1134,195 @@ async function buildHoneyvale(ctx) {
   return g;
 }
 
+/* ================================================================== */
+/* Voltreach — the Network Citadel                                     */
+/* Relay towers wired together by cables carrying packets of light, a   */
+/* hub ring over the plaza, dish arrays and marker buoys in the lagoon. */
+/* ================================================================== */
+async function buildVoltreach(ctx) {
+  const { H, low, physics, block, free, T } = ctx;
+  const g = new THREE.Group(); g.name = 'realm-voltreach';
+  const R = rng(ctx.seed + 67);
+  const ticks = [];
+  const place = placer(ctx);
+
+  const CYAN = '#03BEF1', GLOW = '#3CF0FA', EMBER = '#F07E3D';
+  const V = variantFor('voltreach', ctx.index);
+
+  const hull = stoneMat('#22384E', 0.85), steel = metalMat('#6E7E90', 0.4);
+
+  // --- node pylons: short masts that terminate the cable network ---
+  const nodes = [];
+  {
+    for (let i = 0; i < (low ? 4 : V.nodes); i++) {
+      const a = R() * Math.PI * 2, d = 16 + R() * 30;
+      const at = free(Math.cos(a) * d, Math.sin(a) * d, 2.4)
+        ? { x: Math.cos(a) * d, z: Math.sin(a) * d } : null;
+      if (!at) continue;
+      const { x, z } = at, y = H(x, z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.0, 8), hull);
+      base.position.set(x, y + 0.5, z); base.castShadow = base.receiveShadow = true; g.add(base);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 7.2, 6), steel);
+      mast.position.set(x, y + 4.4, z); mast.castShadow = true; g.add(mast);
+      for (let k = 0; k < 3; k++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62 - k * 0.1, 0.07, 5, 16), emissive(CYAN, 1.3));
+        ring.position.set(x, y + 3.2 + k * 1.6, z); ring.rotation.x = Math.PI / 2; g.add(ring);
+        const ph = R() * 6.28;
+        ticks.push((t) => { ring.scale.setScalar(1 + Math.sin(t * 2 + ph + k) * 0.08); });
+      }
+      const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), emissive(GLOW, 1.6));
+      head.position.set(x, y + 8.4, z); g.add(head);
+      ticks.push((t) => { head.rotation.y = t * 0.7; });
+      nodes.push(new THREE.Vector3(x, y + 8.4, z));
+      physics.addCylinder(x, y, z, 1.4, 8);
+      block(x, z, 2.6);
+    }
+  }
+
+  // --- the cable network: catenaries between nodes, packets running the wires ---
+  {
+    const cableMat = cached('vr-cable', () => new THREE.LineBasicMaterial({
+      color: '#4E6880', transparent: true, opacity: 0.8 }));
+    const packetGeo = new THREE.SphereGeometry(0.22, 7, 6);
+    const packetMat = emissive(GLOW, 2.6);
+    const links = [];
+    // link every node to its two nearest neighbours — a mesh network, not a chain
+    for (let i = 0; i < nodes.length; i++) {
+      const order = nodes.map((n, j) => [j, n.distanceTo(nodes[i])]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]);
+      for (const [j] of order.slice(0, 2)) if (i < j || !links.some(([p, q]) => p === j && q === i)) links.push([i, j]);
+    }
+    const seen = new Set();
+    for (const [i, j] of links) {
+      const k = Math.min(i, j) + ':' + Math.max(i, j);
+      if (seen.has(k)) continue; seen.add(k);
+      const a = nodes[i], c = nodes[j];
+      const mid = a.clone().lerp(c, 0.5); mid.y -= a.distanceTo(c) * 0.16;   // sag
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, c);
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(18)), cableMat));
+      const packet = new THREE.Mesh(packetGeo, packetMat);
+      g.add(packet);
+      const ph = R(), sp = 0.1 + R() * 0.1, dir = R() < 0.5 ? 1 : -1;
+      ticks.push((t) => {
+        const u = ((t * sp + ph) % 1);
+        packet.position.copy(curve.getPoint(dir > 0 ? u : 1 - u));
+      });
+    }
+  }
+
+  // --- the hub ring: a broken torus of segments turning over the plaza ---
+  if (V.hub) {
+    const hub = new THREE.Group();
+    const seg = new THREE.BoxGeometry(2.6, 0.5, 1.1);
+    const n = 10;
+    const parts = [];
+    for (let i = 0; i < n; i++) {
+      if (i % 4 === 3) continue;                         // gaps: the ring is never closed
+      const m = new THREE.Mesh(seg, hull);
+      const a = (i / n) * Math.PI * 2;
+      m.position.set(Math.cos(a) * V.hub, 0, Math.sin(a) * V.hub);
+      m.rotation.y = -a; m.castShadow = true; hub.add(m);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.14, 0.3), emissive(CYAN, 1.5));
+      lamp.position.set(Math.cos(a) * V.hub, -0.3, Math.sin(a) * V.hub);
+      lamp.rotation.y = -a; hub.add(lamp);
+      parts.push(m);
+    }
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8, 1), emissive(GLOW, 0.9));
+    hub.add(core);
+    const cage = new THREE.Mesh(new THREE.IcosahedronGeometry(2.9, 1),
+      new THREE.MeshBasicMaterial({ color: CYAN, wireframe: true, transparent: true, opacity: 0.4, toneMapped: false }));
+    hub.add(cage);
+    // spokes from the core out to the ring
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(V.hub, 0.12, 0.12), steel);
+      spoke.position.set(Math.cos(a) * V.hub / 2, 0, Math.sin(a) * V.hub / 2);
+      spoke.rotation.y = -a; hub.add(spoke);
+    }
+    hub.position.set(0, H(0, -2) + 14, -2);
+    g.add(hub);
+    const light = new THREE.PointLight(CYAN, 34, 50, 2); hub.add(light);
+    ticks.push((t) => {
+      hub.rotation.y = t * 0.1; core.rotation.x = t * 0.2; cage.rotation.y = -t * 0.25;
+      light.intensity = 28 + Math.sin(t * 1.1) * 7;
+    });
+  }
+
+  // --- dish arrays: ground stations pointed at the sky ---
+  {
+    for (let i = 0; i < (low ? 2 : V.dishes); i++) {
+      const at = place(V.dishZ[i % V.dishZ.length], (i % 2 ? 1 : -1) * (13 + R() * 10), 3);
+      if (!at) continue;
+      const { x, z } = at, y = H(x, z);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.5, 8), hull);
+      pad.position.set(x, y + 0.25, z); pad.receiveShadow = true; g.add(pad);
+      const pivot = new THREE.Object3D(); pivot.position.set(x, y + 1.8, z); g.add(pivot);
+      const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 2.6, 6), steel);
+      mount.position.set(x, y + 1.3, z); mount.castShadow = true; g.add(mount);
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 0.6, 1.0, 14, 1, true), steel);
+      d.rotation.x = Math.PI / 2 - 0.5; d.position.set(0, 1.1, 0); d.castShadow = true;
+      const face = new THREE.Mesh(new THREE.CircleGeometry(2.3, 14), emissive(CYAN, 0.45));
+      face.rotation.x = Math.PI / 2 - 0.5 + Math.PI; face.position.set(0, 1.35, 0.3);
+      pivot.add(d, face);
+      const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 5), steel);
+      horn.rotation.x = Math.PI / 2 - 0.5; horn.position.set(0, 1.6, 0.6); pivot.add(horn);
+      const ph = R() * 6.28;
+      ticks.push((t) => { pivot.rotation.y = Math.sin(t * 0.14 + ph) * 1.1; });
+      physics.addCylinder(x, y, z, 2.6, 3);
+      block(x, z, 3.4);
+    }
+  }
+
+  // --- marker buoys blinking out in the water ---
+  {
+    const B = ctx.biome === 'lagoon' ? 0.45 : null;
+    if (B !== null) {
+      const buoyGeo = new THREE.ConeGeometry(0.55, 1.8, 7);
+      const lampGeo = new THREE.SphereGeometry(0.26, 7, 6);
+      for (let i = 0; i < (low ? 5 : 12); i++) {
+        const a = R() * Math.PI * 2, d = 34 + R() * 26;
+        const x = Math.cos(a) * d, z = Math.sin(a) * d;
+        if (H(x, z) > B - 0.1) continue;                 // only where there is water
+        const body = new THREE.Mesh(buoyGeo, i % 3 === 0 ? emissive(EMBER, 0.5) : hull);
+        body.position.set(x, B + 0.6, z); g.add(body);
+        const lamp = new THREE.Mesh(lampGeo, emissive(i % 3 === 0 ? EMBER : GLOW, 2.2));
+        lamp.position.set(x, B + 1.6, z); g.add(lamp);
+        const ph = R() * 6.28;
+        ticks.push((t) => {
+          const bob = Math.sin(t * 1.1 + ph) * 0.18;
+          body.position.y = B + 0.6 + bob; lamp.position.y = B + 1.6 + bob;
+          lamp.scale.setScalar(0.7 + Math.pow(Math.max(0, Math.sin(t * 1.6 + ph)), 6) * 0.8);
+        });
+      }
+    }
+  }
+
+  // --- cable ducts along the road, with a status light every few metres ---
+  {
+    const duct = new THREE.BoxGeometry(0.9, 0.3, 2.4);
+    const lampGeo = new THREE.BoxGeometry(0.34, 0.1, 0.34);
+    const ducts = [], lamps = [];
+    for (const side of [-1, 1]) {
+      for (let z = 28; z > -42; z -= 2.4) {
+        const x = T.pathX(z) + side * 4.0;
+        ducts.push([x, H(x, z) + 0.12, z]);
+        if ((Math.round(z) / 2.4) % 3 === 0) lamps.push([x, H(x, z) + 0.3, z]);
+      }
+    }
+    const m4 = new THREE.Matrix4();
+    const dim = new THREE.InstancedMesh(duct, hull, ducts.length);
+    ducts.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); dim.setMatrixAt(i, m4); });
+    dim.receiveShadow = true; g.add(dim);
+    if (lamps.length) {
+      const lim = new THREE.InstancedMesh(lampGeo, emissive(GLOW, 1.8), lamps.length);
+      lamps.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); lim.setMatrixAt(i, m4); });
+      g.add(lim);
+    }
+  }
+
+  g.userData.tick = (t, dt, camera) => { for (const fn of ticks) fn(t, dt, camera); };
+  return g;
+}
+
 /* ==================================================================
    Realm architecture.
 
@@ -1199,6 +1408,55 @@ const ARCH = {
     const fire = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 0), emissive('#FA7864', 2.2 + r() * 0.6));
     fire.position.set(hw * 0.6, topY + 0.75, hd * 0.6); g.add(fire);
     return { group: g, hw, hd, height: ht };
+  },
+
+  /** Voltreach: a node station — a drum on stilts, panel windows, a dish and an aerial. */
+  voltreach({ W, D, F, seed }) {
+    const r = rng(seed);
+    const g = new THREE.Group();
+    const hull = stoneMat('#22384E', 0.85), steel = metalMat('#6E7E90', 0.4);
+    const rad = Math.max(W, D) * 0.44, ht = 3.2 + F * 2.4;
+    // stilts and deck — these stations stand in the shallows
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.6, 6), steel);
+      leg.position.set(Math.cos(a) * rad * 0.82, -0.6, Math.sin(a) * rad * 0.82);
+      leg.castShadow = true; g.add(leg);
+    }
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.18, rad * 1.14, 0.42, 10), hull);
+    deck.position.y = 0.7; deck.receiveShadow = deck.castShadow = true; g.add(deck);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.92, rad, ht, 10), hull);
+    body.position.y = 0.9 + ht / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+    // panel windows in bands, and a lit band between floors
+    const panelGeo = new THREE.BoxGeometry(0.9, 0.8, 0.16);
+    const panels = [];
+    for (let f = 0; f < Math.max(1, F); f++) {
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + (f % 2 ? Math.PI / 8 : 0);
+        panels.push([Math.cos(a) * rad * 0.97, 1.9 + f * 2.3, Math.sin(a) * rad * 0.97, -a]);
+      }
+    }
+    const pim = new THREE.InstancedMesh(panelGeo, emissive('#03BEF1', 0.6), panels.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+    panels.forEach(([x, y, z, ry], i) => { m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry + Math.PI / 2, 0)), one); pim.setMatrixAt(i, m4); });
+    g.add(pim);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.02, 0.09, 5, 20), emissive('#3CF0FA', 1.1));
+    band.rotation.x = Math.PI / 2; band.position.y = 0.9 + ht * 0.52; g.add(band);
+    // roof deck, rail, dish and aerial
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.14, rad * 1.14, 0.3, 10), hull);
+    roof.position.y = 0.9 + ht + 0.15; roof.castShadow = true; g.add(roof);
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.08, 0.05, 5, 20), steel);
+    rail.rotation.x = Math.PI / 2; rail.position.y = 0.9 + ht + 0.9; g.add(rail);
+    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.2, 6), steel);
+    mount.position.set(rad * 0.4, 0.9 + ht + 0.75, 0); g.add(mount);
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.3, 0.5, 12, 1, true), steel);
+    dish.rotation.set(Math.PI / 2 - 0.6, 0, 0); dish.position.set(rad * 0.4, 0.9 + ht + 1.6, 0);
+    dish.castShadow = true; g.add(dish);
+    const aerial = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.4, 5), steel);
+    aerial.position.set(-rad * 0.4, 0.9 + ht + 2.0, 0); g.add(aerial);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), emissive('#F07E3D', 2 + r() * 0.6));
+    tip.position.set(-rad * 0.4, 0.9 + ht + 3.8, 0); g.add(tip);
+    return { group: g, hw: rad, hd: rad, height: ht };
   },
 
   /** Honeyvale: a garden pavilion — a hex drum of comb under a tiered roof, on a planter. */
@@ -1384,6 +1642,11 @@ const MOODS = {
     { sky: { elevation: 15, azimuth: 96, turbidity: 3.4, tint: '#D8E4B8', exposure: 0.38 }, exposure: 1.0, fog: ['#B2CE9E', 0.0042] },  // honey morning
     { sky: { elevation: 6, azimuth: 252, turbidity: 5, tint: '#D8C090', exposure: 0.3 }, exposure: 1.04, fog: ['#8A9A7A', 0.005] },     // lantern dusk
   ],
+  voltreach: [
+    {},                                                                   // clear signal day (base hour)
+    { sky: { elevation: 3, azimuth: 298, turbidity: 4, tint: '#4E80B8', exposure: 0.22 }, exposure: 1.1, fog: ['#123A54', 0.0056] },  // night traffic
+    { sky: { elevation: 11, azimuth: 92, turbidity: 5, tint: '#C8A890', exposure: 0.3 }, exposure: 1.0, fog: ['#6E6E78', 0.0044] },   // orange dawn
+  ],
 };
 
 /** Time-of-day override for one district, or null for the realm's default hour. */
@@ -1392,7 +1655,10 @@ export function realmMood(key, index) {
   return list ? list[index % list.length] : null;
 }
 
-const BUILDERS = { cognara: buildCognara, aegis: buildAegis, forgehaven: buildForgehaven, axiom: buildAxiom, honeyvale: buildHoneyvale };
+const BUILDERS = {
+  cognara: buildCognara, aegis: buildAegis, forgehaven: buildForgehaven,
+  axiom: buildAxiom, honeyvale: buildHoneyvale, voltreach: buildVoltreach,
+};
 
 /** Does this realm replace the village kit with its own architecture? */
 export const hasRealmArch = (key) => !!ARCH[key];

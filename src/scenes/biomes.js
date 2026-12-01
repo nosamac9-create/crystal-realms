@@ -53,12 +53,12 @@ export const BIOMES = {
   },
   lagoon: {
     name: realmByBiome('lagoon').world.name, majorId: 'cn',
-    sky: { top: '#3aa0e8', horizon: '#c8f0ff', bottom: '#bde8f0', sun: '#fff8d8', sunDir: [0.4, 0.45, -1] },
-    fog: ['#c6eef6', 70, 250], hemi: ['#f0fbff', '#3aa0a0', 1.2], sun: ['#fff6e0', 2.8],
-    ground: { low: '#f2dca8', high: '#7ccc6a', path: '#d8b880', cliff: '#c8a06a', accent: '#f6e8c0' },
-    leaves: ['#3ab05a', '#5ac86a', '#2a9a4a'], bark: '#8a6a42',
-    trees: ['palm', 'palm', 'round'], house: 'stilt', particles: { kind: 'spray', color: '#ffffff', count: 260 },
-    flowers: ['#ff6a6a', '#ffd45a', '#ff9ac8'], grass: '#6ac05a', rock: '#c8a06a', mountains: ['#4aa07a', '#5ab08a', '#3a906a'], water: { y: 0.45, deep: '#1aa0c8', shallow: '#6ff0e0' }, islands: true,
+    sky: { top: '#1E6AA8', horizon: '#9FD8EE', bottom: '#8CCCE2', sun: '#E8F6FF', sunDir: [0.4, 0.45, -1] },
+    fog: ['#2E6686', 70, 250], hemi: ['#9FDCF4', '#0B2438', 1.2], sun: ['#E8F6FF', 2.8],
+    ground: { low: '#44607A', high: '#5E7E96', path: '#8AB6CE', cliff: '#36506A', accent: '#03BEF1' },
+    leaves: ['#2E9A96', '#3EB4A8', '#1E7A7A'], bark: '#3A4E5E',
+    trees: ['palm', 'palm', 'round'], house: 'stilt', particles: { kind: 'spray', color: '#9FE4FF', count: 260 },
+    flowers: ['#3CF0FA', '#F07E3D'], grass: '#2E8A86', rock: '#5E7E96', mountains: ['#3A5670', '#4A6884', '#2E465E'], water: { y: 0.45, deep: '#063D6E', shallow: '#3CF0FA' }, islands: true,
   },
 };
 
@@ -196,14 +196,16 @@ export const REAL = {
     trees: [['pine', 11, 15], ['pineSnow', 10, 14], ['deadTree', 8, 11]], bushes: [], grass: { tint: ['#5E6A58', '#424C42'], dens: 0.35 }, flowers: [],
     rockTint: '#8A90A4', mountains: { height: 150, snowLine: 0.86, base: 'rock.jpg', tint: '#5E6478' }, houseStyle: 'stone', lamp: '#FA7864', treeDensity: 0.7,
   },
+  // Voltreach — the Network Citadel. Dark basalt islands in a cyan lagoon, every node
+  // wired to the next; orange is the only warm colour in the realm.
   lagoon: {
-    sky: { elevation: 40, azimuth: 130, turbidity: 2.0, rayleigh: 1.1, mie: 0.004, clouds: 0.45, envIntensity: 0.8, groundColor: '#4a7a6a' },
-    sun: ['#ffe6bc', 3.3], hemi: ['#b4e0ff', '#6aa08a', 0.5], fog: ['#96c5db', 0.0032], exposure: 0.94, aerial: 0.4,
-    grade: { sat: 1.2, contrast: 1.06, vignette: 0.32, lift: [0.0, 0.012, 0.026], gain: [1.05, 1.01, 0.96] },
-    shafts: { color: '#ffeec4', count: 4, opacity: 0.07 }, mist: { color: '#aed3e2', opacity: 0.22, height: 1.2 },
-    layers: { base: { map: 'grass.jpg', normal: 'grass_n.jpg', scale: 4, tint: '#b8d080', nStr: 0.5 }, alt: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#fff0d0', rough: 0.9 }, path: { map: 'sand.jpg', normal: 'dirt_n.jpg', scale: 3, tint: '#e8d0a8' }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 6, tint: '#c8b8a0' } },
-    palms: true, trees: [], bushes: ['bush', 'bush2'], grass: { tint: ['#8ab850', '#6a9a40'], dens: 0.35 }, flowers: [1, 3, 0],
-    water: { color: '#0f6f80' }, rockTint: '#d8c8b0', mountains: { height: 45, snowLine: 2, base: 'grass.jpg', tint: '#7aa070' }, houseStyle: 'stilt',
+    sky: { elevation: 30, azimuth: 134, turbidity: 2.4, rayleigh: 1.4, mie: 0.005, clouds: 0.4, envIntensity: 0.85, groundColor: '#0B2438', tint: '#8FC8E8', exposure: 0.3, fogTone: 0.68 },
+    sun: ['#CFE8FF', 3.1], hemi: ['#7FC6E8', '#0B2438', 0.8], fog: ['#2E6686', 0.0042], exposure: 0.95, aerial: 0.45,
+    grade: { sat: 1.18, contrast: 1.08, vignette: 0.34, lift: [0.0, 0.01, 0.03], gain: [1.0, 1.02, 1.06] },
+    shafts: { color: '#9FE4FF', count: 5, opacity: 0.09 }, mist: { color: '#3E7A96', opacity: 0.26, height: 1.4 },
+    layers: { base: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 4.5, tint: '#44607A', nStr: 0.7 }, alt: { map: 'dirt.jpg', normal: 'dirt_n.jpg', scale: 4, tint: '#2E4A62' }, path: { map: 'cobble.jpg', normal: 'cobble_n.jpg', scale: 1.4, tint: '#8AB6CE', rough: 0.55, nStr: 0.9 }, cliff: { map: 'rock.jpg', normal: 'rock_n.jpg', scale: 6, tint: '#36506A' } },
+    palms: true, trees: [], bushes: [], grass: { tint: ['#3E9A96', '#2A7272'], dens: 0.4 }, flowers: [1],
+    water: { color: '#0A6E9A' }, rockTint: '#5E7E96', mountains: { height: 55, snowLine: 2, base: 'rock.jpg', tint: '#3A5670' }, houseStyle: 'stilt', lamp: '#3CF0FA', treeDensity: 0.8,
   },
 };
 
