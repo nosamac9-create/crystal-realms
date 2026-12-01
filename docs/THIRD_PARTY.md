@@ -19,7 +19,12 @@ Every asset and library that ships in this build is listed here with its licence
 | Universal Animation Library 1 & 2 (Standard) | Quaternius | quaternius.com (same mirrors) | CC0 1.0 | Mocap-style clips on the same skeleton (idle, walk, jog, sprint, jump, talk, interact, spell, hit, yes/no, fold arms, chest open, pick up, dance…) | **Modified.** 23 clips selected, resampled to 24 fps and packed into one int16 binary (`tools/pack_clips.py`); the gesture mapping and blend logic are ours | No |
 | Medieval Village MegaKit (Standard) | Quaternius | quaternius.com (GitHub mirror: `J-Ponzo/gltf-medieval-village-megakit`, which includes the CC0 LICENSE file) | CC0 1.0 | Modular walls, doors, windows, roofs, chimneys, props | **Modified.** 67 pieces merged into one compressed bundle; roof tiles and plaster recoloured into per-country palettes; houses are assembled procedurally by our code | No |
 | Stylized Nature MegaKit (Standard) | Quaternius | quaternius.com (GitHub mirror: `gustavolasch/fjordheim`, includes `License_Standard.txt`) | CC0 1.0 | Trees, pines, twisted/dead trees, bushes, ferns, flowers, grass clumps, mushrooms, rocks, path stones | **Modified.** Merged into one bundle; leaf textures recoloured (autumn, blossom, dry, deep-forest); snow-cover and glow shading added at runtime | No |
+| **Companion animals** — wolf, stag, dragon, bee, spider | Quaternius | poly.pizza/u/Quaternius — wolf [`/m/P1gU3Qkr9r`](https://poly.pizza/m/P1gU3Qkr9r), stag [`/m/tQdzbZ1Cmw`](https://poly.pizza/m/tQdzbZ1Cmw), spider [`/m/yRYJiAJyiM`](https://poly.pizza/m/yRYJiAJyiM), dragon [`/m/3rUm1cN3yp`](https://poly.pizza/m/3rUm1cN3yp), bee ("Armabee") [`/m/42djT5zJnx`](https://poly.pizza/m/42djT5zJnx) | CC0 1.0 | Rigged, animated low-poly animals (1.9k–4.6k tris, no textures) for the realm companions | **Modified.** `tools/build_pets.py` keeps three clips of each (idle, move, happy), garbage-collects the accessors the rest leave behind and re-embeds the buffer as `.gltf.json`; every material is replaced at runtime with our crystal-spirit shading, and the crystal armour, rune ring, glow trail and motes are ours | No (credit given anyway) |
 | Grass clump, rock meshes and textures (`grass.gltf.json`, `rock1–3`, `rockA_*`, `grass_blade.png`) | Daniel Greenheck (ez-tree demo assets) | github.com/dgreenheck/ez-tree | MIT | Ground grass and two boulder sets | Re-encoded only | Keep MIT notice (in `public/assets/env/`) |
+
+**Companion model checks.** Each of the five pages was opened and read before download: licence "CC0 1.0", creator "Quaternius", `Animated: true`. The downloaded GLBs were then checked to carry no external image references (they are vertex-coloured only), which is also what lets them load under the strict CSP.
+
+**No CC0 owl.** Cognara's companion is an owl and there is no rigged, animated CC0 owl: Poly Pizza has eight owls, all CC-BY 3.0; OpenGameArt's owls are 2D sprites or CC-BY-SA; Quaternius has no bird pack. Cognara therefore keeps the code-built owl spirit from the previous pass until a licensed model is chosen — see `docs/reports/prompt3b.md` for the options.
 
 Why Quaternius: the packs are CC0, consistently stylized (the "stylized realism" look the brief asks for), share one skeleton across characters and animations, and are complete enough to build original characters and towns rather than placeholder geometry. The GitHub mirrors were used only because the original download hosts were unreachable from the build environment; the files match the official Standard packs.
 
@@ -61,17 +66,22 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 - Character designs: the Tutor Guide, the pre-uniform Wayfarers kept for the dev lineup,
   and the part mixes, palettes, skin tones and hair colours throughout — `src/art/human.js`.
-- **The realm companions** (`src/art/companion.js`): the owl, wolf, dragon, stag, bee and
-  spider spirits that follow the player. Original geometry built from primitives in code
-  — no third-party animal model is used, so there is no licence to verify.
-  They are built in code rather than modelled and exported because each
-  needs articulated parts the game drives every frame (beating wings, trotting legs, the
-  spider's thread); a baked mesh would have to be cut apart again at load.
+- **The realm companions** (`src/art/companion.js`): five are the CC0 Quaternius animals
+  above, re-shaded as realm spirits — crystal materials mixed from the realm palette with
+  glowing eyes and horns, a crystal gorget and back crest hung off the model's own bones,
+  a drawn rune ring, rim light, a glow trail and motes, plus the idle/move/happy clip
+  blending. Cognara's owl is still built from primitives in code, because no CC0 rigged
+  owl exists (see above).
 - **The academy uniform** (`src/art/uniform.js`): one cut for the whole college, worn by
   every player and student NPC. The cloth is CC0 Quaternius garment geometry with our
   recoloured maps; everything that carries a realm colour is our own geometry — the
   standing collar, tie and knot, front piping, cuff bands, house buckle, pleated skirt
-  and the flowing cape with its realm hem. The chest badge paints the realm's own 32px
+  and the flowing cape with its realm hem. The **female cut** carries no trousers: the
+  bare legs are cut out of the CC0 base character by bone weight, and the thigh-high
+  stockings are that same cut pushed out along its normals, so they share its vertices
+  and skin weights. The skirt and both capes are simulated (`src/art/cloth.js`): verlet
+  strands driving a bone chain, with segment-versus-capsule collision against the legs.
+  The chest badge paints the realm's own 32px
   mark onto a canvas by replaying its SVG through Path2D, so no image is fetched and no
   data: URL is involved.
 - Character accessories modelled in code: knitted cowl scarf with trailing tail, crystal pendant, leather satchel with crystal vial, scholar's mantle and mortarboard.
@@ -100,4 +110,4 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 ## Attribution text shown in the game
 
-"3D characters, animations, village and nature kits by Quaternius (CC0). Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Realm landmarks modelled by us in Blender — no AI-generated models or textures."
+"3D characters, animations, village and nature kits by Quaternius (CC0). Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Companion animals by Quaternius (CC0), via Poly Pizza. Realm landmarks modelled by us in Blender — no AI-generated models or textures."

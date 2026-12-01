@@ -9,7 +9,7 @@ import { RealTerrain, terrainMaterial, makeSkyRig, makeRealWater, makeIce, mount
 import { realHouse, realKeep, realWalls, lanterns, realMesa, MAT } from '../art/buildings.js';
 import { preloadHumans, buildHuman, playerDesign, TUTOR_AVATAR, VILLAGER_POOL } from '../art/human.js';
 import { makeVillager, makeTutorGuide, makeMonster, villagerIds } from '../art/npc.js';
-import { companionForBiome } from '../art/companion.js';
+import { companionForBiome, preloadCompanions } from '../art/companion.js';
 import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/kit.js';
@@ -33,7 +33,8 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   // the player wears their own realm's uniform wherever they are; the students wear
   // the uniform of the realm whose district this is
   const playerFit = playerDesign(profile.body, profile.major);
-  const humansP = preloadHumans([playerFit, TUTOR_AVATAR, ...villagerIds(biome)]);
+  const humansP = Promise.all([preloadHumans([playerFit, TUTOR_AVATAR, ...villagerIds(biome)]),
+    preloadCompanions([realmByBiome(biome).key])]);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2600);
   scene.fog = new THREE.FogExp2(X.fog[0], X.fog[1]);

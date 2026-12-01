@@ -1,27 +1,47 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { fetchGlb } from '../engine/gltfjson.js';
 import { realmByKey, realmById, realmByBiome } from '../data/realms.js';
 
 /* ==================================================================
    Realm companions.
 
-   The glowing wisp that used to follow the player is now the animal
-   from their realm's emblem, as a spirit: faceted crystal lit from
-   inside in the realm's glow colour. Cognara sends an owl, Aegis Hold
-   a wolf, Forgehaven a dragon, Axiom a stag, Honeyvale a bee and
-   Voltreach a spider.
+   The animal from the player's realm emblem, following them as a
+   crystal spirit: Cognara an owl, Aegis Hold a wolf, Forgehaven a
+   dragon, Axiom a stag, Honeyvale a bee, Voltreach a spider.
 
-   They are built here from primitives rather than shipped as meshes.
-   Each one needs articulated parts the game drives every frame —
-   beating wings, trotting legs, a thread the spider hangs from — and
-   building the hierarchy in code gives those joints names for free,
-   where a baked mesh would have to be cut apart again at load. It is
-   also original geometry with no licence to verify and nothing extra
-   to download. No AI generation anywhere in this file.
+   Five of the six are real rigged, animated models — Quaternius, CC0
+   1.0, from Poly Pizza; every model page was checked for the licence,
+   the animated flag and any mention of AI generation. See
+   docs/THIRD_PARTY.md for the list. tools/build_pets.py trims each one
+   to the three clips a companion needs and re-embeds the buffer as the
+   .gltf.json form fetchGlb() rebuilds, because the strict CSP forbids
+   fetching data: URLs.
+
+   Our own work on top: the spirit treatment (crystal materials in the
+   realm palette, glowing eyes and horns, crystal gorget and crest, a
+   rune ring, rim light, glow trail and motes), the clip blending, and
+   the owl below.
+
+   The owl is the exception: there is no CC0 rigged owl on Poly Pizza,
+   OpenGameArt or Quaternius — every one found is CC-BY. Rather than
+   quietly downgrade Cognara, it keeps the code-built owl until a
+   licensed model is chosen. No AI generation anywhere in this file.
 
    makeCompanion(realmKey) returns a group with:
-     userData.tick(t, dt, { speed, moving })  drive the animation
-     userData.cheer()                         a short happy burst
+     userData.tick(t, dt, { speed })  drive the animation
+     userData.cheer()                 a short happy burst
    ================================================================== */
+
+const BASE = (import.meta.env?.BASE_URL ?? './') + 'assets/pets/';
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const loaded = new Map();
+function pet(name) {
+  if (!loaded.has(name)) loaded.set(name, fetchGlb(BASE + name + '.gltf.json').then((ab) => loader.parseAsync(ab, BASE)));
+  return loaded.get(name);
+}
 
 /* ------------------------------------------------------------------ */
 /* Spirit materials                                                     */
@@ -29,18 +49,37 @@ import { realmByKey, realmById, realmByBiome } from '../data/realms.js';
 const matCache = new Map();
 const cached = (k, make) => { if (!matCache.has(k)) matCache.set(k, make()); return matCache.get(k); };
 
+/** Rim light, so a dark spirit still reads against a dark district. */
+function rimLit(mat, color, amount = 0.8) {
+  const c = new THREE.Color(color);
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uRim = { value: c };
+    sh.uniforms.uRimAmt = { value: amount };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uRimAmt;')
+      .replace('#include <dithering_fragment>', `
+        {
+          float rim = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+          gl_FragColor.rgb += uRim * pow(rim, 2.4) * uRimAmt;
+        }
+        #include <dithering_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'petRim' + c.getHexString() + amount;
+  return mat;
+}
+
 /** The body: faceted, translucent, lit from within in the realm's glow. */
-const crystal = (P, { deep = false } = {}) => cached(`c${P.glow}${deep}`, () => new THREE.MeshPhysicalMaterial({
+const crystal = (P, { deep = false } = {}) => cached(`c${P.glow}${deep}`, () => rimLit(new THREE.MeshPhysicalMaterial({
   color: deep ? P.deep : P.primary,
   // glow enough to read as a spirit, not so much that the facets wash out — at 0.85
   // every animal came out as one bright blob with no silhouette inside it
   emissive: new THREE.Color(P.glow), emissiveIntensity: deep ? 0.18 : 0.34,
   roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1,
   transparent: true, opacity: 0.94, flatShading: true,
-}));
+}), P.glow, 0.5));
 /** Wings, webs and other thin membranes. */
 const film = (P) => cached(`f${P.glow}`, () => new THREE.MeshBasicMaterial({
-  color: P.glow, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending,
+  color: P.glow, transparent: true, opacity: 0.33, blending: THREE.AdditiveBlending,
   depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
 }));
 /** The brightest bits: eyes, the core, the tip of a thread. */
@@ -70,6 +109,41 @@ function glowTexture() {
   return glowTex;
 }
 
+/** The rune band that turns under the spirit: glyphs drawn round a ring. */
+let runeTex;
+function runeTexture() {
+  if (runeTex) return runeTex;
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d');
+  x.translate(S / 2, S / 2);
+  x.strokeStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
+  const R = S * 0.42;
+  x.lineWidth = 5; x.globalAlpha = 0.5;
+  x.beginPath(); x.arc(0, 0, R * 1.06, 0, Math.PI * 2); x.stroke();
+  x.beginPath(); x.arc(0, 0, R * 0.8, 0, Math.PI * 2); x.stroke();
+  // twelve angular glyphs, each a short walk on a 3x3 grid — drawn, not a font
+  x.globalAlpha = 1; x.lineWidth = 9;
+  const STEPS = [[1, 0], [0, 1], [-1, 1], [1, 1], [0, -1], [1, -1]];
+  for (let i = 0; i < 12; i++) {
+    x.save();
+    x.rotate((i / 12) * Math.PI * 2);
+    x.translate(0, -R * 0.93);
+    const u = S * 0.022;
+    x.beginPath(); x.moveTo(-u, -u * 1.4);
+    let px = -u, py = -u * 1.4;
+    for (let k = 0; k < 3; k++) {
+      const [dx, dy] = STEPS[(i * 5 + k * 3) % STEPS.length];
+      px += dx * u; py += dy * u * 1.2;
+      x.lineTo(px, py);
+    }
+    x.stroke();
+    x.restore();
+  }
+  runeTex = new THREE.CanvasTexture(c);
+  runeTex.colorSpace = THREE.SRGBColorSpace;
+  return runeTex;
+}
+
 const put = (g, geo, mat, x = 0, y = 0, z = 0, rot = [0, 0, 0], s = 1) => {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z); m.rotation.set(rot[0], rot[1], rot[2]); m.scale.setScalar(s);
@@ -82,11 +156,10 @@ function pair(parent, build) {
 }
 
 /* ------------------------------------------------------------------ */
-/* The six animals                                                      */
-/* Each returns { parts }, and the behaviour table below animates them.  */
+/* Cognara's owl — the one animal with no CC0 rigged model             */
 /* ------------------------------------------------------------------ */
 const BUILD = {
-  /** Cognara — an owl, round-bodied, wings beating in slow flight. */
+  /** Round-bodied, ear tufts, big glowing eyes, wings beating in slow flight. */
   owl(g, P) {
     const body = crystal(P), sp = spark(P);
     put(g, new THREE.IcosahedronGeometry(0.125, 1), body, 0, -0.02, 0).scale.set(0.95, 1.1, 0.9);
@@ -108,155 +181,22 @@ const BUILD = {
     const tail = put(g, new THREE.ConeGeometry(0.07, 0.17, 4), crystal(P, { deep: true }), 0, -0.1, -0.1, [1.2, 0, 0]);
     return { head, wings, tail, kind: 'fly' };
   },
+};
 
-  /** Aegis Hold — a wolf that trots beside the player. */
-  wolf(g, P) {
-    const body = crystal(P), deep = crystal(P, { deep: true }), sp = spark(P);
-    const torso = put(g, new THREE.IcosahedronGeometry(0.115, 1), body, 0, 0, -0.02);
-    torso.scale.set(0.78, 0.8, 1.6);          // lean, not round: a round torso reads as a pig
-    put(g, new THREE.CylinderGeometry(0.05, 0.062, 0.14, 6), body, 0, 0.055, 0.14, [0.75, 0, 0]);  // neck
-    const head = new THREE.Group(); head.position.set(0, 0.105, 0.21); g.add(head);
-    put(head, new THREE.IcosahedronGeometry(0.058, 1), body).scale.set(0.9, 0.9, 1.1);
-    put(head, new THREE.ConeGeometry(0.036, 0.16, 5), body, 0, -0.022, 0.1, [Math.PI / 2, 0, 0]);   // long muzzle
-    for (const s of [-1, 1]) {
-      put(head, new THREE.ConeGeometry(0.026, 0.08, 4), deep, s * 0.032, 0.058, -0.015, [-0.2, 0, s * 0.22]);
-      put(head, new THREE.SphereGeometry(0.015, 8, 6), sp, s * 0.03, 0.012, 0.05);
-    }
-    const legs = pair(g, (p, s) => {
-      p.position.set(s * 0.055, -0.055, 0);
-      [0.12, -0.14].forEach((z, i) => {
-        const l = new THREE.Group(); l.position.z = z; p.add(l);
-        // a haunch joins the leg to the body; bare cylinders read as loose sticks
-        put(l, new THREE.IcosahedronGeometry(0.042, 0), body, 0, 0.01, 0).scale.set(0.8, 1, 1.1);
-        put(l, new THREE.CylinderGeometry(0.014, 0.01, 0.2, 5), deep, 0, -0.105, 0);
-        l.userData.phase = (i + (s > 0 ? 1 : 0)) % 2;     // diagonal pairs, like a real trot
-      });
-    });
-    const tail = put(g, new THREE.ConeGeometry(0.034, 0.2, 5), deep, 0, 0.02, -0.19, [-1.1, 0, 0]);
-    return { head, legs, tail, kind: 'ground' };
-  },
-
-  /** Forgehaven — a small dragon, hovering on quick wingbeats. */
-  dragon(g, P) {
-    const body = crystal(P), deep = crystal(P, { deep: true }), sp = spark(P);
-    const torso = put(g, new THREE.IcosahedronGeometry(0.13, 1), body, 0, 0, -0.01);
-    torso.scale.set(0.9, 0.95, 1.35);
-    put(g, new THREE.CylinderGeometry(0.038, 0.055, 0.14, 6), body, 0, 0.09, 0.12, [0.85, 0, 0]);   // neck
-    const head = new THREE.Group(); head.position.set(0, 0.16, 0.19); g.add(head);
-    put(head, new THREE.IcosahedronGeometry(0.062, 0), body).scale.set(0.9, 0.85, 1.35);
-    put(head, new THREE.ConeGeometry(0.034, 0.1, 4), body, 0, -0.012, 0.085, [Math.PI / 2, 0, 0]);
-    for (const s of [-1, 1]) {
-      put(head, new THREE.ConeGeometry(0.018, 0.09, 3), deep, s * 0.035, 0.06, -0.03, [-0.5, 0, s * 0.3]);  // horns
-      put(head, new THREE.SphereGeometry(0.017, 8, 6), sp, s * 0.034, 0.012, 0.055);
-    }
-    // a crest of plates down the spine
-    for (let i = 0; i < 5; i++) {
-      put(g, new THREE.ConeGeometry(0.026 - i * 0.003, 0.07, 3), sp, 0, 0.1 - i * 0.012, 0.06 - i * 0.065, [0.2, 0, 0]);
-    }
-    const wings = pair(g, (p, s) => {
-      p.position.set(s * 0.09, 0.07, -0.01);
-      const w = put(p, wingGeo(0.34, 0.3), film(P), 0, 0.02, -0.02, [Math.PI / 2, 0, 0]);
-      w.scale.x = s;
-      for (let i = 0; i < 3; i++) {
-        put(p, new THREE.CylinderGeometry(0.006, 0.004, 0.3, 4), deep, s * 0.16, 0.02 - i * 0.015, -0.02,
-          [0, 0, -s * (Math.PI / 2 - 0.16 + i * 0.16)]);
-      }
-    });
-    const tail = new THREE.Group(); tail.position.set(0, -0.01, -0.17); g.add(tail);
-    put(tail, new THREE.ConeGeometry(0.045, 0.3, 5), deep, 0, 0, -0.13, [-Math.PI / 2, 0, 0]);
-    put(tail, new THREE.ConeGeometry(0.05, 0.09, 3), sp, 0, 0.02, -0.3, [-Math.PI / 2, 0, 0]);
-    return { head, wings, tail, kind: 'hover' };
-  },
-
-  /** Axiom — a stag, trotting, antlers lit like a constellation. */
-  stag(g, P) {
-    const body = crystal(P), deep = crystal(P, { deep: true }), sp = spark(P);
-    const torso = put(g, new THREE.IcosahedronGeometry(0.125, 1), body, 0, 0.01, -0.02);
-    torso.scale.set(0.7, 0.82, 1.5);
-    const neck = put(g, new THREE.CylinderGeometry(0.045, 0.06, 0.16, 6), body, 0, 0.11, 0.12, [0.5, 0, 0]);
-    const head = new THREE.Group(); head.position.set(0, 0.2, 0.19); g.add(head);
-    put(head, new THREE.IcosahedronGeometry(0.058, 0), body).scale.set(0.85, 0.9, 1.35);
-    put(head, new THREE.ConeGeometry(0.026, 0.065, 5), body, 0, -0.012, 0.06, [Math.PI / 2, 0, 0]);
-    for (const s of [-1, 1]) {
-      put(head, new THREE.SphereGeometry(0.015, 8, 6), sp, s * 0.03, 0.01, 0.04);
-      // antlers: a beam with three tines, each tipped with a star
-      // the antlers read best at about two-thirds of head height; the first pass had
-      // them three times taller than the skull and they floated free of it
-      const beam = new THREE.Group(); beam.position.set(s * 0.024, 0.042, -0.012);
-      beam.scale.setScalar(0.45); beam.rotation.x = -0.35; head.add(beam);
-      put(beam, new THREE.CylinderGeometry(0.009, 0.013, 0.15, 5), body, s * 0.025, 0.075, -0.01, [0.2, 0, s * 0.3]);
-      [[0.04, 0.1, -0.045], [0.06, 0.135, 0.0], [0.045, 0.155, 0.045]].forEach(([tx, ty, tz], i) => {
-        put(beam, new THREE.CylinderGeometry(0.006, 0.008, 0.06 + i * 0.01, 5), body, s * tx, ty, tz, [0.3 - i * 0.3, 0, s * 0.85]);
-        put(beam, new THREE.OctahedronGeometry(0.011), sp, s * (tx + 0.025), ty + 0.026, tz);
-      });
-    }
-    const legs = pair(g, (p, s) => {
-      p.position.set(s * 0.05, -0.055, 0);
-      [0.11, -0.13].forEach((z, i) => {
-        const l = new THREE.Group(); l.position.z = z; p.add(l);
-        put(l, new THREE.IcosahedronGeometry(0.036, 0), body, 0, 0.008, 0).scale.set(0.8, 1, 1.1);
-        put(l, new THREE.CylinderGeometry(0.012, 0.008, 0.2, 5), deep, 0, -0.105, 0);
-        l.userData.phase = (i + (s > 0 ? 1 : 0)) % 2;
-      });
-    });
-    const tail = put(g, new THREE.ConeGeometry(0.028, 0.08, 4), sp, 0, 0.05, -0.19, [-0.8, 0, 0]);
-    return { head, legs, tail, neck, kind: 'ground' };
-  },
-
-  /** Honeyvale — a bee, hovering on a fast blur of wings. */
-  bee(g, P) {
-    const body = crystal(P), deep = crystal(P, { deep: true }), sp = spark(P);
-    const abdomen = put(g, new THREE.IcosahedronGeometry(0.1, 1), body, 0, -0.01, -0.08);
-    abdomen.scale.set(0.95, 0.95, 1.35);
-    // banding: three rings of the deep tone round the abdomen
-    for (let i = 0; i < 3; i++) {
-      put(g, new THREE.TorusGeometry(0.086 - i * 0.013, 0.022, 5, 14), deep, 0, -0.01, -0.03 - i * 0.045, [0, 0, 0]);
-    }
-    put(g, new THREE.ConeGeometry(0.03, 0.08, 4), sp, 0, -0.01, -0.21, [-Math.PI / 2, 0, 0]);    // sting
-    const thorax = put(g, new THREE.IcosahedronGeometry(0.075, 1), deep, 0, 0.015, 0.06);
-    const head = new THREE.Group(); head.position.set(0, 0.025, 0.15); g.add(head);
-    put(head, new THREE.IcosahedronGeometry(0.055, 0), body);
-    for (const s of [-1, 1]) {
-      put(head, new THREE.SphereGeometry(0.026, 8, 6), sp, s * 0.035, 0.008, 0.028);
-      put(head, new THREE.CylinderGeometry(0.004, 0.003, 0.09, 4), sp, s * 0.025, 0.06, 0.02, [0.4, 0, s * 0.5]);
-      put(head, new THREE.SphereGeometry(0.011, 6, 5), sp, s * 0.05, 0.1, 0.035);
-    }
-    const wings = pair(g, (p, s) => {
-      p.position.set(s * 0.045, 0.07, 0.04);
-      put(p, wingGeo(0.2, 0.13), film(P), 0, 0.01, -0.01, [Math.PI / 2 - 0.2, 0, 0]).scale.x = s;
-      put(p, wingGeo(0.14, 0.1), film(P), 0, 0.0, -0.06, [Math.PI / 2 - 0.2, 0, 0]).scale.x = s;
-    });
-    return { head, wings, thorax, kind: 'fly', fast: true };
-  },
-
-  /** Voltreach — a spider that skitters, and drops on a lit thread when idle. */
-  spider(g, P) {
-    const body = crystal(P), deep = crystal(P, { deep: true }), sp = spark(P);
-    const abdomen = put(g, new THREE.IcosahedronGeometry(0.1, 1), body, 0, 0, -0.07);
-    abdomen.scale.set(1, 0.9, 1.15);
-    const cephalo = put(g, new THREE.IcosahedronGeometry(0.065, 1), deep, 0, 0.005, 0.06);
-    const head = new THREE.Group(); head.position.set(0, 0.015, 0.1); g.add(head);
-    for (const s of [-1, 1]) {
-      put(head, new THREE.SphereGeometry(0.018, 8, 6), sp, s * 0.028, 0.012, 0.03);
-      put(head, new THREE.SphereGeometry(0.011, 6, 5), sp, s * 0.05, 0.0, 0.016);
-    }
-    // eight legs, four a side, each a two-segment knee
-    const legs = pair(g, (p, s) => {
-      p.position.set(s * 0.05, 0.0, 0.02);
-      [0.09, 0.02, -0.05, -0.12].forEach((z, i) => {
-        const l = new THREE.Group(); l.position.set(0, 0, z); p.add(l);
-        const thigh = put(l, new THREE.CylinderGeometry(0.009, 0.007, 0.13, 4), deep, s * 0.055, 0.045, 0, [0, 0, -s * 1.0]);
-        const shin = new THREE.Group(); shin.position.set(s * 0.105, 0.085, 0); l.add(shin);
-        put(shin, new THREE.CylinderGeometry(0.007, 0.004, 0.14, 4), deep, s * 0.035, -0.06, 0, [0, 0, -s * 0.45]);
-        l.userData.phase = (i % 2 + (s > 0 ? 1 : 0)) % 2;
-        l.userData.spread = 1 + i * 0.12;
-      });
-    });
-    // the thread it hangs from when it is not walking
-    const thread = put(g, new THREE.CylinderGeometry(0.0035, 0.0035, 1, 4), film(P), 0, 0.5, 0);
-    thread.visible = false;
-    return { head, legs, thread, abdomen, kind: 'skitter' };
-  },
+/* ------------------------------------------------------------------ */
+/* The five CC0 models                                                  */
+/* ------------------------------------------------------------------ */
+/**
+ * height — what the model is scaled to, so one group scale suits every realm
+ * yaw    — the model's facing, turned so +Z is forward (what the follow code assumes)
+ * clips  — our three roles against the pack's clip names
+ */
+const SPEC = {
+  wolf: { height: 0.34, flies: false, yaw: Math.PI, clips: { idle: 'Idle', move: 'Walk', run: 'Gallop', happy: 'Gallop_Jump' } },
+  stag: { height: 0.40, flies: false, yaw: Math.PI, clips: { idle: 'Idle', move: 'Walk', run: 'Gallop', happy: 'Gallop_Jump' } },
+  spider: { height: 0.22, flies: false, yaw: Math.PI, clips: { idle: 'Spider_Idle', move: 'Spider_Walk', happy: 'Spider_Jump' } },
+  dragon: { height: 0.34, flies: true, yaw: Math.PI, clips: { idle: 'Flying_Idle', move: 'Fast_Flying', happy: 'Yes' } },
+  bee: { height: 0.26, flies: true, yaw: Math.PI, clips: { idle: 'Flying_Idle', move: 'Fast_Flying', happy: 'Yes' } },
 };
 
 const ANIMAL = {
@@ -264,6 +204,105 @@ const ANIMAL = {
   axiom: 'stag', honeyvale: 'bee', voltreach: 'spider',
 };
 export const companionAnimal = (realmKey) => ANIMAL[realmKey] || 'owl';
+
+/** Warm the models up before a scene starts, so nothing pops in. */
+export function preloadCompanions(keys) {
+  const want = [...new Set((keys || Object.keys(ANIMAL)).map(companionAnimal))].filter((a) => SPEC[a]);
+  return Promise.all(want.map(pet));
+}
+
+/**
+ * Re-shade a pack model as a realm spirit.
+ *
+ * The packs give every part a named material, which is enough to tell the roles
+ * apart: horns and antlers become bright crystal, wings become film, eyes light
+ * up. Everything else keeps its own light-or-dark reading — a wolf has a pale
+ * belly and a dark back, and flattening both to one realm colour throws the
+ * silhouette away — but is pulled most of the way to the realm palette.
+ */
+function spiritise(root, P) {
+  const primary = new THREE.Color(P.primary), deep = new THREE.Color(P.deep), accent = new THREE.Color(P.accent);
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+    const src = o.material;
+    const name = src.name || '';
+    const lum = src.color ? src.color.r * 0.3 + src.color.g * 0.6 + src.color.b * 0.1 : 0.5;
+    let role = 'body';
+    if (/wing/i.test(name)) role = 'film';
+    else if (/white/i.test(name) && /eye/i.test(name)) role = 'glow';
+    else if (/eye|pupil|nose/i.test(name)) role = 'dark';
+    else if (/horn|antler|claw|teeth|tusk/i.test(name)) role = 'horn';
+    else if (/light|secondary|accent|stripe/i.test(name)) role = 'accent';
+    // the stag's parts are all called Material.0xx, so the antlers can only be told
+    // by being the pale one. Named packs are left to their names: a wolf is pale all
+    // over, and on luminance alone the whole animal came out as antler.
+    else if (/^material/i.test(name) && lum > 0.68) role = 'horn';
+    const key = `p${P.glow}${role}${name}${lum.toFixed(2)}`;
+    o.material = cached(key, () => {
+      if (role === 'film') return film(P);
+      if (role === 'glow') return spark(P);
+      if (role === 'dark') return new THREE.MeshStandardMaterial({ color: '#0B0E18', roughness: 0.35, metalness: 0.1 });
+      const base = src.color ? src.color.clone() : new THREE.Color('#888');
+      if (role === 'horn') base.lerp(primary, 0.55).lerp(new THREE.Color('#ffffff'), 0.15);
+      else if (role === 'accent') base.lerp(accent, 0.7).multiplyScalar(0.9);
+      else base.lerp(deep, 0.78).multiplyScalar(0.85);
+      return rimLit(new THREE.MeshPhysicalMaterial({
+        color: base, emissive: new THREE.Color(P.glow),
+        emissiveIntensity: role === 'horn' ? 0.6 : role === 'accent' ? 0.34 : 0.2,
+        roughness: role === 'horn' ? 0.1 : 0.3, metalness: 0,
+        clearcoat: 1, clearcoatRoughness: 0.12, flatShading: true,
+      }), P.glow, role === 'horn' ? 1.0 : 0.65);
+    });
+  });
+}
+
+/**
+ * Crystal armour: a gorget of shards at the neck, a crest down the back and a
+ * pair on the head.
+ *
+ * The pieces hang off bones, and a bone's own scale in these packs runs to 40x,
+ * so every size here is divided back out of the bone's world scale. `target` is
+ * the companion's height in the scene, which is what the sizes are fractions of.
+ */
+function armour(root, P, target) {
+  const by = (re) => { let f = null; root.traverse((o) => { if (!f && o.isBone && re.test(o.name)) f = o; }); return f; };
+  const shard = new THREE.OctahedronGeometry(1, 0);
+  const sc = new THREE.Vector3();
+  const unit = (bone) => target / (sc.setFromMatrixScale(bone.matrixWorld).x || 1);
+  const mat = cached(`a${P.glow}`, () => rimLit(new THREE.MeshPhysicalMaterial({
+    color: P.primary, emissive: new THREE.Color(P.glow), emissiveIntensity: 0.55,
+    roughness: 0.1, metalness: 0.2, clearcoat: 1, flatShading: true,
+  }), P.glow, 1.1));
+
+  const neck = by(/^(neck1?|thorax)$/i) || by(/neck/i);
+  if (neck) {
+    const u = unit(neck);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const s = put(neck, shard, mat, Math.cos(a) * u * 0.13, 0, Math.sin(a) * u * 0.13);
+      s.scale.set(u * 0.045, u * (i % 2 ? 0.17 : 0.12), u * 0.045);
+      s.rotation.z = Math.cos(a) * 0.8; s.rotation.x = -Math.sin(a) * 0.8;
+    }
+  }
+  const back = by(/^(back|torso2|abdomen|body1)$/i) || by(/torso|body/i);
+  if (back) {
+    const u = unit(back);
+    for (let i = 0; i < 3; i++) {
+      const s = put(back, shard, mat, 0, u * 0.12, (i - 1) * u * 0.11);
+      s.scale.set(u * 0.035, u * (0.15 - Math.abs(i - 1) * 0.05), u * 0.055);
+    }
+  }
+  const head = by(/^head$/i);
+  if (head) {
+    const u = unit(head);
+    for (const sd of [-1, 1]) {
+      const s = put(head, shard, mat, sd * u * 0.075, u * 0.1, -u * 0.02);
+      s.scale.set(u * 0.032, u * 0.12, u * 0.032);
+      s.rotation.z = -sd * 0.45;
+    }
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Behaviour                                                            */
@@ -276,22 +315,67 @@ export const companionAnimal = (realmKey) => ANIMAL[realmKey] || 'owl';
 export function makeCompanion(realmKey) {
   const realm = realmByKey(realmKey);
   const P = realm.palette;
+  const animal = companionAnimal(realm.key);
+  const spec = SPEC[animal];
   const g = new THREE.Group();
   g.name = 'companion-' + realm.key;
 
   const inner = new THREE.Group(); g.add(inner);
-  const parts = BUILD[companionAnimal(realm.key)](inner, P);
-  g.userData.animal = companionAnimal(realm.key);
+  g.userData.animal = animal;
   // how far above the ground the group origin has to sit for the feet to land on it
-  g.userData.stand = parts.kind === 'ground' ? 0.32 : 0;
-  g.userData.flies = parts.kind !== 'ground';
+  g.userData.stand = 0;
+  g.userData.flies = spec ? spec.flies : true;
+
+  let parts = null, mixer = null, act = null, body = null;
+  if (!spec) {
+    parts = BUILD[animal](inner, P);
+    g.userData.stand = 0.32;
+    g.userData.flies = true;
+  } else {
+    pet(animal).then((gltf) => {
+      body = SkeletonUtils.clone(gltf.scene);
+      body.rotation.y = spec.yaw;
+      body.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(body);
+      const k = spec.height / Math.max(1e-4, box.max.y - box.min.y);
+      body.scale.setScalar(k);
+      body.position.y = -box.min.y * k;            // stand the model on the origin
+      // updated while body is still parentless, so a bone's matrixWorld carries
+      // exactly the model's own scale and nothing the caller has done to the group
+      body.updateMatrixWorld(true);
+      spiritise(body, P);
+      armour(body, P, spec.height);
+      inner.add(body);
+      mixer = new THREE.AnimationMixer(body);
+      const find = (n) => gltf.animations.find((c) => c.name === n);
+      act = {};
+      for (const [role, name] of Object.entries(spec.clips)) {
+        const clip = find(name);
+        if (!clip) continue;
+        const a = mixer.clipAction(clip);
+        a.play(); a.setEffectiveWeight(role === 'idle' ? 1 : 0);
+        act[role] = a;
+      }
+      if (act.happy) { act.happy.setLoop(THREE.LoopOnce); act.happy.clampWhenFinished = true; act.happy.stop(); }
+    });
+  }
 
   // the spirit haze and a soft light, so it reads as a spirit rather than a toy
+  // The haze used to be a 0.85 sprite straight over the animal, which washed the
+  // whole thing to one bright colour. It sits low and small now: a glow the spirit
+  // stands in, not a filter over it.
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTexture(), color: P.glow, blending: THREE.AdditiveBlending,
-    depthWrite: false, transparent: true, opacity: 0.5 }));
-  halo.scale.setScalar(0.85); g.add(halo);
-  const light = new THREE.PointLight(P.glow, 2.0, 4.5, 2); g.add(light);
+    depthWrite: false, transparent: true, opacity: 0.22 }));
+  halo.scale.setScalar(0.5); halo.position.y = 0.08; g.add(halo);
+  const light = new THREE.PointLight(P.glow, 0.8, 3.2, 2); light.position.y = 0.2; g.add(light);
+
+  // a rune band turning under the spirit
+  const runes = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({
+    map: runeTexture(), color: P.glow, transparent: true, opacity: 0.5,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  runes.rotation.x = -Math.PI / 2; runes.position.y = 0.01; g.add(runes);
+
   const motes = [];
   for (let i = 0; i < 5; i++) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -301,73 +385,106 @@ export function makeCompanion(realmKey) {
     motes.push({ m, a: Math.random() * 6.28, r: 0.18 + Math.random() * 0.2, s: 0.5 + Math.random() });
   }
 
-  let cheer = 0;
-  /** A short happy burst: used when the player talks to someone or finishes a mission. */
-  g.userData.cheer = (dur = 1.6) => { cheer = dur; };
+  // the glow trail: sprites left at where the spirit has been. They live under g, so
+  // each world sample is converted back through g's own position, yaw and scale
+  // rather than by asking three.js to re-walk the graph every frame.
+  const trailHost = new THREE.Group(); g.add(trailHost);
+  const trail = [];
+  for (let i = 0; i < 7; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture(), color: P.glow, blending: THREE.AdditiveBlending,
+      depthWrite: false, transparent: true, opacity: 0 }));
+    s.scale.setScalar(0.2); trailHost.add(s);
+    trail.push({ s, w: new THREE.Vector3(), age: 9 });
+  }
+  let trailAt = 0, sinceDrop = 0;
+  const tmp = new THREE.Vector3();
 
-  const kind = parts.kind;
+  let cheer = 0, speedSm = 0;
+  /** A short happy burst: used when the player talks to someone or finishes a mission. */
+  g.userData.cheer = (dur = 1.6) => {
+    cheer = dur;
+    if (act?.happy) { act.happy.reset(); act.happy.setEffectiveWeight(1); act.happy.play(); }
+  };
+
+  const kind = parts?.kind;
   g.userData.tick = (t, dt = 0.016, state = {}) => {
+    // `__pets = false` from the console hides the companion's geometry, for A/B
+    // profiling. The point light stays on: dropping a light changes the light count
+    // every material in the scene is compiled against, and the recompile stall is
+    // far bigger than anything being measured.
+    const show = window.__pets !== false;
+    if (inner.visible !== show) { inner.visible = show; halo.visible = show; runes.visible = show; trailHost.visible = show; motes.forEach((o) => (o.m.visible = show)); }
+    if (!show) return;
     const speed = state.speed || 0;
-    const moving = speed > 0.4;
+    speedSm += (speed - speedSm) * Math.min(1, dt * 6);
+    const moving = speedSm > 0.4;
     if (cheer > 0) cheer = Math.max(0, cheer - dt);
     const joy = cheer > 0 ? Math.min(1, cheer / 0.3) : 0;
 
-    // --- the body's own carriage ---
-    if (kind === 'fly' || kind === 'hover') {
-      const beat = parts.fast ? 26 : (kind === 'hover' ? 9 : 5.5);
-      const amp = (kind === 'hover' ? 0.5 : 0.75) + (moving ? 0.25 : 0) + joy * 0.5;
+    if (mixer) {
+      // idle / walk / run blended by speed, with the happy clip laid over the top
+      const run = Math.min(1, Math.max(0, (speedSm - 2.4) / 2.0));
+      const walk = Math.min(1, Math.max(0, (speedSm - 0.35) / 0.9)) * (1 - run);
+      const over = act.happy && act.happy.isRunning() ? 1 : 0;
+      const base = 1 - over * 0.85;
+      act.idle?.setEffectiveWeight((1 - walk - run) * base);
+      act.move?.setEffectiveWeight(walk * base);
+      act.run?.setEffectiveWeight(run * base);
+      if (!act.run && act.move) act.move.setEffectiveTimeScale(1 + run * 0.8);
+      if (act.happy) act.happy.setEffectiveWeight(over * 0.85);
+      mixer.update(dt);
+      inner.position.y = spec.flies ? 0.1 + Math.sin(t * 2.2) * 0.035 + joy * 0.07 : joy * 0.1;
+      inner.rotation.z = Math.sin(t * 1.4) * 0.03;
+    } else if (kind === 'fly') {
+      const amp = 0.75 + (moving ? 0.25 : 0) + joy * 0.5;
       parts.wings?.forEach((w) => {
-        w.rotation.z = -w.userData.side * (Math.sin(t * beat) * amp + 0.18);
-        w.rotation.x = Math.sin(t * beat + 1) * 0.12;
+        w.rotation.z = -w.userData.side * (Math.sin(t * 5.5) * amp + 0.18);
+        w.rotation.x = Math.sin(t * 5.5 + 1) * 0.12;
       });
-      inner.position.y = Math.sin(t * (parts.fast ? 6 : 2.2)) * 0.035 + joy * 0.07;
+      inner.position.y = Math.sin(t * 2.2) * 0.035 + joy * 0.07;
       inner.rotation.x = moving ? 0.22 : 0.04 + Math.sin(t * 1.5) * 0.03;
       if (parts.tail) parts.tail.rotation.y = Math.sin(t * 2) * 0.18;
-    } else if (kind === 'ground') {
-      // a trot: diagonal pairs swing opposite, and the body bobs at twice leg rate
-      const stride = moving ? 7.5 : 1.6;
-      const swing = moving ? 0.6 : 0.07;
-      parts.legs?.forEach((p) => p.children.forEach((l) => {
-        l.rotation.x = Math.sin(t * stride + l.userData.phase * Math.PI) * swing;
-      }));
-      inner.position.y = (moving ? Math.abs(Math.sin(t * stride)) * 0.035 : Math.sin(t * 1.6) * 0.012) + joy * 0.12;
-      inner.rotation.x = moving ? -0.06 : 0;
-      if (parts.tail) { parts.tail.rotation.y = Math.sin(t * (moving ? 7 : 2.2)) * (0.25 + joy * 0.5); }
-      if (parts.head) parts.head.rotation.x = Math.sin(t * 1.3) * 0.06 - joy * 0.3;
-    } else if (kind === 'skitter') {
-      // walking: eight legs in two alternating sets. Idle: hangs from a lit thread.
-      const hang = !moving;
-      const stride = moving ? 13 : 2.2;
-      parts.legs?.forEach((p) => p.children.forEach((l) => {
-        const s = Math.sin(t * stride + l.userData.phase * Math.PI);
-        l.rotation.x = s * (moving ? 0.5 : 0.1) * l.userData.spread;
-        l.rotation.z = (hang ? 0.25 : 0) + s * 0.08;
-      }));
-      if (parts.thread) {
-        parts.thread.visible = hang;
-        if (hang) {
-          const drop = 0.34 + Math.sin(t * 1.1) * 0.1;
-          inner.position.y = -drop;
-          parts.thread.scale.y = Math.max(0.05, drop + 0.6);
-          parts.thread.position.y = (drop + 0.6) / 2 - drop;
-        } else inner.position.y = Math.sin(t * 9) * 0.02;
-      }
-      inner.rotation.z = Math.sin(t * 1.7) * 0.05;
     }
 
     // --- the spirit itself ---
     const pulse = 0.85 + Math.sin(t * 3.4) * 0.09 + joy * 0.35;
-    halo.scale.setScalar(0.85 * pulse);
-    halo.material.opacity = 0.42 + joy * 0.3;
-    light.intensity = 1.8 * pulse;
+    halo.scale.setScalar(0.5 * pulse);
+    halo.material.opacity = 0.2 + joy * 0.25;
+    light.intensity = 0.8 * pulse;
+    runes.rotation.z = t * 0.5;
+    runes.material.opacity = (0.28 + Math.sin(t * 2.1) * 0.08 + joy * 0.4) * (g.userData.flies ? 0.7 : 1);
+    runes.position.y = g.userData.flies ? -0.26 + Math.sin(t * 1.6) * 0.03 : 0.012;
     motes.forEach((o, i) => {
       const a = o.a + t * o.s * (1 + joy);
-      o.m.position.set(Math.cos(a) * o.r, Math.sin(t * 2 + i) * 0.1, Math.sin(a) * o.r);
+      o.m.position.set(Math.cos(a) * o.r, 0.12 + Math.sin(t * 2 + i) * 0.1, Math.sin(a) * o.r);
       o.m.material.opacity = (0.35 + Math.sin(t * 3 + i) * 0.3) * (1 + joy);
     });
-    // the happy burst: a quick spin and a lift
-    if (joy > 0) { g.rotation.y += dt * 7 * joy; inner.scale.setScalar(1 + joy * 0.14); }
-    else inner.scale.setScalar(1);
+
+    // --- the glow trail ---
+    sinceDrop += dt;
+    if (moving && sinceDrop > 0.045) {
+      sinceDrop = 0;
+      const slot = trail[trailAt++ % trail.length];
+      slot.w.copy(g.position); slot.w.y += (g.userData.flies ? 0.1 : 0.14) * g.scale.y;
+      slot.age = 0;
+    }
+    const cy = Math.cos(-g.rotation.y), sy = Math.sin(-g.rotation.y), inv = 1 / (g.scale.x || 1);
+    for (const o of trail) {
+      o.age += dt;
+      const f = Math.max(0, 1 - o.age / 0.65);
+      o.s.material.opacity = f * 0.45;
+      o.s.visible = f > 0;
+      if (!o.s.visible) continue;
+      tmp.subVectors(o.w, g.position).multiplyScalar(inv);
+      o.s.position.set(tmp.x * cy - tmp.z * sy, tmp.y, tmp.x * sy + tmp.z * cy);
+      o.s.scale.setScalar(0.1 + (1 - f) * 0.22);
+    }
+
+    // the happy burst: a quick spin and a lift. The scene owns g.rotation.y (it
+    // turns the companion to face where it is going), so the spin goes on `inner`.
+    if (joy > 0) { inner.rotation.y += dt * 7 * joy; inner.scale.setScalar(1 + joy * 0.14); }
+    else { inner.rotation.y *= 1 - Math.min(1, dt * 4); inner.scale.setScalar(1); }
   };
   return g;
 }

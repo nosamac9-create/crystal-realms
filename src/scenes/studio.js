@@ -9,7 +9,7 @@ import { RealTerrain, terrainMaterial, makeSkyRig, makeGrass, makeFlowers, rockG
 import { MAT, lanterns } from '../art/buildings.js';
 import { preloadHumans, buildHuman, playerDesign, TUTOR_AVATAR } from '../art/human.js';
 import { makeTutorGuide } from '../art/npc.js';
-import { companionForMajor } from '../art/companion.js';
+import { companionForMajor, preloadCompanions } from '../art/companion.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
 import { loadKits, scatter, clusterPoints } from '../engine/kit.js';
@@ -23,7 +23,7 @@ export async function createStudio({ mode = 'title', body = 'm', major = 'se', e
   const fits = {};
   for (const r of REALMS) for (const b of ['m', 'f']) fits[r.id + b] = playerDesign(b, r.id);
   const fitFor = (b, mj) => fits[mj + b] || fits['se' + b];
-  await Promise.all([preloadHumans([...Object.values(fits), TUTOR_AVATAR]), loadKits()]);
+  await Promise.all([preloadHumans([...Object.values(fits), TUTOR_AVATAR]), loadKits(), preloadCompanions()]);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 2400);
   scene.fog = new THREE.FogExp2('#a9b8ae', 0.012);
