@@ -209,10 +209,11 @@ function stockingShell(geo, keep, mesh) {
     m4.copy(mesh.skeleton.boneInverses[slot.get(name)]).invert());
   const hip = restOf('thigh_l'), toe = restOf('foot_l');
   const axis = toe.clone().sub(hip); const legLen = axis.length(); axis.normalize();
-  // Opaque tights, starting at the hip rather than mid-thigh: a thigh-high top line
-  // means bare skin as soon as the skirt swings, whatever its length. The welt stays
-  // where the thigh-high used to end, as a band on the tights.
-  const top = hip.clone().addScaledVector(axis, legLen * 0.02);
+  // Opaque tights covering the whole leg cut, hip included — the reference point
+  // sits above the thigh joint so no triangle of the cut is left bare. Anything
+  // short of that shows skin the moment the skirt swings. The welt stays at the
+  // old thigh-high line, as a band on the tights.
+  const top = hip.clone().addScaledVector(axis, -legLen * 0.12);
   const lift = legLen * 0.009, bandAt = legLen * 0.27, bandEnd = legLen * 0.33;
 
   const P = geo.attributes.position, N = geo.attributes.normal;
@@ -248,6 +249,47 @@ function stockingShell(geo, keep, mesh) {
   g.addGroup(0, body.length, 0);          // the stocking
   g.addGroup(body.length, band.length, 1); // its realm-trimmed welt
   return g;
+}
+
+// The female uniform's jacket ends at the waist. The Ranger coat carries its own
+// coat-skirt and quilted front flaps below the belt, and over the pleated skirt
+// they read as an open slit with leg behind it — so for the female cut they are
+// cut off the body mesh. Same bind-matrix trick as the tights: the geometry is
+// quantised and its scale lives in the inverse bind matrices.
+function croppedBody(name) {
+  const key = name + ':waist';
+  if (!cache.glb.has(key)) cache.glb.set(key, part(name).then((g) => {
+    const scene = SkeletonUtils.clone(g.scene);
+    scene.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      const names = o.skeleton.bones.map((b) => b.name);
+      if (!names.includes('pelvis')) return;
+      const m4 = new THREE.Matrix4();
+      const restOf = (n) => new THREE.Vector3().setFromMatrixPosition(
+        m4.copy(o.skeleton.boneInverses[names.indexOf(n)]).invert());
+      const pelvisY = restOf('pelvis').y;
+      const cut = pelvisY - (pelvisY - restOf('calf_l').y) * 0.05;   // just under the belt
+      const LOWER = new Set(['pelvis', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r']);
+      const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight;
+      // only triangles that are both below the cut AND ride the lower body go — in
+      // the bind pose the hands can hang below the waist, and they must survive
+      const low = (v) => {
+        if (P.getY(v) >= cut) return false;
+        let w = 0;
+        for (let k = 0; k < 4; k++) if (LOWER.has(names[SI.getComponent(v, k)])) w += SW.getComponent(v, k);
+        return w > 0.6;
+      };
+      const idx = o.geometry.index.array, keep = [];
+      for (let i = 0; i < idx.length; i += 3) {
+        if (low(idx[i]) && low(idx[i + 1]) && low(idx[i + 2])) continue;
+        keep.push(idx[i], idx[i + 1], idx[i + 2]);
+      }
+      const ng = o.geometry.clone(); ng.setIndex(keep);
+      o.geometry = ng;
+    });
+    return { scene };
+  }));
+  return cache.glb.get(key);
 }
 
 async function legPieces(sex) {
@@ -328,7 +370,7 @@ export async function preloadHumans(list) {
   clipLib = await clips();
   await Promise.all(ds.map(async (d) => {
     const key = JSON.stringify(d); if (ready.has(key)) return;
-    const [parts, head, hair, legs] = await Promise.all([Promise.all(d.parts.map(part)), headPieces(d.sex), d.hair ? hairPieces(d.sex, d.hair) : null, d.bareLegs ? legPieces(d.sex) : null]);
+    const [parts, head, hair, legs] = await Promise.all([Promise.all(d.parts.map((p, i) => (d.bareLegs && i === 0 ? croppedBody(p) : part(p)))), headPieces(d.sex), d.hair ? hairPieces(d.sex, d.hair) : null, d.bareLegs ? legPieces(d.sex) : null]);
     const mats = {};
     const names = new Set(); parts.forEach((g) => g.scene.traverse((o) => o.isMesh && names.add(o.material.name))); head.pieces.forEach((p) => names.add(p.matName)); (hair || []).forEach((h) => names.add(h.matName));
     if (legs) names.add(legs.matName);

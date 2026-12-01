@@ -176,44 +176,80 @@ function makeBuckle(P) {
 /* ------------------------------------------------------------------ */
 /* The pleated skirt                                                    */
 /* ------------------------------------------------------------------ */
-// Twelve strands round the waist, two joints each. A rigid cone on the pelvis
-// bone is what used to put the hem through the thighs; a simulated strand gets
-// pushed aside by the leg capsules instead, so the skirt swings round a stride
-// rather than through it.
-// Duplicated ring positions give the trim bands a hard edge instead of a gradient.
-const SKIRT_RINGS = [0, 0.9, 1.75, 2.35, 2.55, 2.55, 2.67, 2.67, 2.88, 2.88, 3.0];
-const SKIRT_TRIM = new Set([5, 6, 9, 10]);         // ring indices that take the realm colour
+// One closed ring with the pleats modelled into the geometry, skinned to the
+// pelvis and both thighs. The strand-cloth skirt before it could be pushed
+// apart between columns, which opened a slit down the front; a single welded
+// mesh with smoothly varying weights cannot open anywhere, in any pose. The
+// hem follows the near leg enough that a stride reads through the cloth.
+// Duplicated ring positions give the trim bands a hard edge, not a gradient.
+const SKIRT_T = [0, 0.25, 0.5, 0.68, 0.78, 0.78, 0.86, 0.86, 0.94, 0.94, 1];
+const SKIRT_TRIM = new Set([5, 6, 9, 10]);         // ring indices in realm colour
 
-function makeSkirt(P) {
-  // Long enough to reach just above the knee, and wide enough at the waist to sit
-  // outside the jacket's front panel — tucked inside it, the panel's silhouette
-  // showed leg between itself and the skirt.
-  const N = 12, SEG = 0.168, R0 = 0.148, PLEAT = 0.03;
-  const FLARE = [0.24, 0.36, 0.5];                  // radians out from straight down
-  const ang = (i) => (i / N) * Math.PI * 2;
-  const rig = new ClothRig({
-    count: N, links: 3, segLen: SEG,
-    anchor: (i) => new THREE.Vector3(Math.sin(ang(i)) * R0, 0, Math.cos(ang(i)) * R0),
-    dir: (i, k) => new THREE.Vector3(
-      Math.sin(ang(i)) * Math.sin(FLARE[k]), -Math.cos(FLARE[k]), Math.cos(ang(i)) * Math.sin(FLARE[k])),
-    stiffness: 0.24, damping: 0.76, gravity: -12, margin: PLEAT,
-  });
-  // two columns per strand: the outer fold, then the box pleat tucked in behind it
-  const columns = [];
-  for (let i = 0; i < N; i++) {
-    columns.push({ strand: i, blend: 0 });
-    columns.push({ strand: i, blend: 0.5, radial: -PLEAT });
-  }
+function makeSkirt(P, bone) {
+  const pelvis = bone('pelvis'), tl = bone('thigh_l'), tr = bone('thigh_r'), knee = bone('calf_l');
+  if (!pelvis || !tl || !tr || !knee) return null;
+  const pw = new THREE.Vector3().setFromMatrixPosition(pelvis.matrixWorld);
+  const kneeY = new THREE.Vector3().setFromMatrixPosition(knee.matrixWorld).y;
+  const sideL = Math.sign(new THREE.Vector3().setFromMatrixPosition(tl.matrixWorld).x - pw.x) || 1;
+  const SEG = 48, PLEATS = 12;
+  const topY = pw.y + 0.05, hemY = kneeY + 0.055;   // waist, to just above the knee
+  const R0 = 0.14, R1 = 0.215;
   const grey = new THREE.Color('#515A6B'), band = new THREE.Color(P.primary);
-  const geo = skinPanel(rig, {
-    columns, rings: SKIRT_RINGS, closed: true,
-    color: (c, r) => (SKIRT_TRIM.has(r) ? band : grey),
-  });
+  const pos = [], col = [], si = [], sw = [], idx = [];
+  for (let c = 0; c < SEG; c++) {
+    const a = (c / SEG) * Math.PI * 2;
+    // the pleats: a triangle wave on the radius, deeper toward the hem
+    const saw = Math.abs(((a * PLEATS) / (Math.PI * 2)) % 1 - 0.5) * 2 - 0.5;
+    for (let r = 0; r < SKIRT_T.length; r++) {
+      const t = SKIRT_T[r];
+      // widens quickly at the top so the hips sit inside it, then eases to the hem
+      const rad = (R0 + (R1 - R0) * Math.pow(t, 0.72)) * (1 + saw * 0.085 * (0.25 + 0.75 * t));
+      // more room in front than behind: that is where the stride swings the thigh
+      const oz = Math.cos(a) > 0 ? 1.13 : 1.04;
+      pos.push(pw.x + Math.sin(a) * rad, topY + (hemY - topY) * t, pw.z - 0.012 + Math.cos(a) * rad * oz);
+      const cc = SKIRT_TRIM.has(r) ? band : grey; col.push(cc.r, cc.g, cc.b);
+      // waist on the pelvis; toward the hem the near thigh pulls, gently — at high
+      // thigh weight the hem wraps each leg and rides up the forward one, so the
+      // legs stay a minority share and the skirt swings as a bell. Continuous
+      // weights round the ring are what make it tear-proof.
+      const sl = 0.5 + 0.5 * Math.sin(a) * sideL;
+      // the front panel follows the legs hardest — a sprinting knee lifts straight
+      // through it otherwise; the back stays calmer so it hangs like cloth
+      const amp = 0.45 + 0.21 * Math.max(0, Math.cos(a));
+      const wl = t * sl * amp, wr = t * (1 - sl) * amp;
+      si.push(0, 1, 2, 0); sw.push(1 - wl - wr, wl, wr, 0);
+    }
+  }
+  const NR = SKIRT_T.length;
+  for (let c = 0; c < SEG; c++) {
+    const A = c * NR, B = ((c + 1) % SEG) * NR;
+    for (let r = 0; r < NR - 1; r++) idx.push(A + r, B + r, B + r + 1, A + r, B + r + 1, A + r + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  // wind the faces outward, whichever way the loop above happened to go
+  const nrm = geo.attributes.normal; let facing = 0;
+  for (let i = 0; i < nrm.count; i++) {
+    facing += nrm.getX(i) * (pos[i * 3] - pw.x) + nrm.getZ(i) * (pos[i * 3 + 2] - pw.z);
+  }
+  if (facing < 0) {
+    for (let i = 0; i < idx.length; i += 3) { const t2 = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t2; }
+    geo.setIndex(idx); geo.computeVertexNormals();
+  }
   const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({
     vertexColors: true, side: THREE.DoubleSide, roughness: 0.86, metalness: 0.02,
   }));
-  mesh.castShadow = true; mesh.receiveShadow = true;
-  return { rig, mesh };
+  mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  // The geometry is authored in world space at build time, so the bind matrix is
+  // identity: with the default 'attached' bind mode three.js recomputes
+  // bindMatrixInverse from the mesh's world matrix every frame, which cancels the
+  // model transform and leaves pure bone-space deformation — root motion included.
+  mesh.bind(new THREE.Skeleton([pelvis, tl, tr]), new THREE.Matrix4());
+  return mesh;
 }
 
 /** Stocking shell materials: the leg, then its realm-trimmed welt. */
@@ -381,7 +417,10 @@ export function dressUniform(realmKey, { attach, bone, sex, host }) {
     rig.bind(mesh);
     rigs.push(rig);
   };
-  if (sex === 'f') wear(makeSkirt(P), 'pelvis', new THREE.Vector3(0, 0.075, 0));
+  if (sex === 'f') {
+    const skirt = makeSkirt(P, bone);
+    if (skirt) host.add(skirt);
+  }
   attach(bone('spine_03'), makeMantle(P), new THREE.Vector3(0, 0.18, -0.005));
   wear(makeCapePanel(P), 'spine_03', new THREE.Vector3(0, 0.185, -0.01));
   return { rigs };
