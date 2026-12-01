@@ -209,8 +209,11 @@ function stockingShell(geo, keep, mesh) {
     m4.copy(mesh.skeleton.boneInverses[slot.get(name)]).invert());
   const hip = restOf('thigh_l'), toe = restOf('foot_l');
   const axis = toe.clone().sub(hip); const legLen = axis.length(); axis.normalize();
-  const top = hip.clone().addScaledVector(axis, legLen * 0.30);   // thigh-high, as on the board
-  const lift = legLen * 0.009, bandEnd = legLen * 0.1;
+  // Opaque tights, starting at the hip rather than mid-thigh: a thigh-high top line
+  // means bare skin as soon as the skirt swings, whatever its length. The welt stays
+  // where the thigh-high used to end, as a band on the tights.
+  const top = hip.clone().addScaledVector(axis, legLen * 0.02);
+  const lift = legLen * 0.009, bandAt = legLen * 0.27, bandEnd = legLen * 0.33;
 
   const P = geo.attributes.position, N = geo.attributes.normal;
   const SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
@@ -232,7 +235,8 @@ function stockingShell(geo, keep, mesh) {
   for (let t = 0; t < keep.length; t += 3) {
     const [a, b, c] = [keep[t], keep[t + 1], keep[t + 2]];
     if (depth[a] < 0 || depth[b] < 0 || depth[c] < 0) continue;
-    const tri = (depth[a] < bandEnd && depth[b] < bandEnd && depth[c] < bandEnd) ? band : body;
+    const inBand = (d) => d > bandAt && d < bandEnd;
+    const tri = (inBand(depth[a]) && inBand(depth[b]) && inBand(depth[c])) ? band : body;
     tri.push(vid(a), vid(b), vid(c));
   }
   const g = new THREE.BufferGeometry();

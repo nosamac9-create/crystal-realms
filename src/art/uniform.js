@@ -185,8 +185,11 @@ const SKIRT_RINGS = [0, 0.9, 1.75, 2.35, 2.55, 2.55, 2.67, 2.67, 2.88, 2.88, 3.0
 const SKIRT_TRIM = new Set([5, 6, 9, 10]);         // ring indices that take the realm colour
 
 function makeSkirt(P) {
-  const N = 12, SEG = 0.133, R0 = 0.134, PLEAT = 0.03;
-  const FLARE = [0.26, 0.4, 0.58];                  // radians out from straight down
+  // Long enough to reach just above the knee, and wide enough at the waist to sit
+  // outside the jacket's front panel — tucked inside it, the panel's silhouette
+  // showed leg between itself and the skirt.
+  const N = 12, SEG = 0.168, R0 = 0.148, PLEAT = 0.03;
+  const FLARE = [0.24, 0.36, 0.5];                  // radians out from straight down
   const ang = (i) => (i / N) * Math.PI * 2;
   const rig = new ClothRig({
     count: N, links: 3, segLen: SEG,
