@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { ClothRig, skinPanel } from './cloth.js';
 import { realmById, realmByBiome, realmByKey, REALMS } from '../data/realms.js';
 import cognaraMark from '../assets/realms/cognara-mark.svg?raw';
 import aegisMark from '../assets/realms/aegis-mark.svg?raw';
@@ -172,34 +173,155 @@ function makeBuckle(P) {
   return g;
 }
 
-/** The pleated skirt of the female cut. */
+/* ------------------------------------------------------------------ */
+/* The pleated skirt                                                    */
+/* ------------------------------------------------------------------ */
+// Twelve strands round the waist, two joints each. A rigid cone on the pelvis
+// bone is what used to put the hem through the thighs; a simulated strand gets
+// pushed aside by the leg capsules instead, so the skirt swings round a stride
+// rather than through it.
+// Duplicated ring positions give the trim bands a hard edge instead of a gradient.
+const SKIRT_RINGS = [0, 0.9, 1.75, 2.35, 2.55, 2.55, 2.67, 2.67, 2.88, 2.88, 3.0];
+const SKIRT_TRIM = new Set([5, 6, 9, 10]);         // ring indices that take the realm colour
+
 function makeSkirt(P) {
-  const g = new THREE.Group();
-  const len = 0.3, top = 0.105, bot = 0.17;
-  const geo = new THREE.CylinderGeometry(top, bot, len, 40, 4, true);
-  geo.translate(0, -len / 2, 0);
-  const a = geo.attributes.position;
-  for (let i = 0; i < a.count; i++) {
-    const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
-    const ang = Math.atan2(x, z), t = -y / len;
-    const f = 1 + Math.sin(ang * 14) * 0.055 * (0.25 + t);   // the pleats
-    a.setXYZ(i, x * f, y, z * f);
+  const N = 12, SEG = 0.133, R0 = 0.134, PLEAT = 0.03;
+  const FLARE = [0.26, 0.4, 0.58];                  // radians out from straight down
+  const ang = (i) => (i / N) * Math.PI * 2;
+  const rig = new ClothRig({
+    count: N, links: 3, segLen: SEG,
+    anchor: (i) => new THREE.Vector3(Math.sin(ang(i)) * R0, 0, Math.cos(ang(i)) * R0),
+    dir: (i, k) => new THREE.Vector3(
+      Math.sin(ang(i)) * Math.sin(FLARE[k]), -Math.cos(FLARE[k]), Math.cos(ang(i)) * Math.sin(FLARE[k])),
+    stiffness: 0.24, damping: 0.76, gravity: -12, margin: PLEAT,
+  });
+  // two columns per strand: the outer fold, then the box pleat tucked in behind it
+  const columns = [];
+  for (let i = 0; i < N; i++) {
+    columns.push({ strand: i, blend: 0 });
+    columns.push({ strand: i, blend: 0.5, radial: -PLEAT });
   }
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, cloth('#232B40', { side: THREE.DoubleSide, roughness: 0.88 }));
-  m.castShadow = true; g.add(m);
-  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.016, 40, 1, true), trim(P.primary));
-  hem.position.y = -len + 0.008; g.add(hem);
+  const grey = new THREE.Color('#515A6B'), band = new THREE.Color(P.primary);
+  const geo = skinPanel(rig, {
+    columns, rings: SKIRT_RINGS, closed: true,
+    color: (c, r) => (SKIRT_TRIM.has(r) ? band : grey),
+  });
+  const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, roughness: 0.86, metalness: 0.02,
+  }));
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  return { rig, mesh };
+}
+
+/** Stocking shell materials: the leg, then its realm-trimmed welt. */
+export function stockingMats(realmKey) {
+  const P = realmByKey(realmKey).palette;
+  return [
+    new THREE.MeshStandardMaterial({ color: '#15171E', roughness: 0.62, metalness: 0.05 }),
+    new THREE.MeshStandardMaterial({ color: P.primary, roughness: 0.48, metalness: 0.3,
+      emissive: new THREE.Color(P.glow), emissiveIntensity: 0.1 }),
+  ];
+}
+
+/* ------------------------------------------------------------------ */
+/* The cape                                                            */
+/* ------------------------------------------------------------------ */
+// Nine strands along a shoulder arc, three joints each, so it wraps the
+// shoulders and falls in folds instead of hanging as one flat panel. Gold edging
+// all the way round, as on the board, with a thin line of realm light inside it.
+const CAPE_RINGS = [0, 0.3, 0.8, 1.4, 2.0, 2.5, 2.78, 2.78, 2.92, 2.92, 3.0];
+const GOLD = '#C7A357';
+
+function makeCapePanel(P) {
+  const N = 9, SEG = 0.33, SPAN = Math.PI * 1.46, FOLD = 0.05;
+  const az = (i) => Math.PI + ((i / (N - 1)) - 0.5) * SPAN;     // PI = centre back
+  // the odd strands stand a little proud, so the cape falls in folds rather than
+  // as one smooth cone
+  const rad = (i) => 0.135 + Math.sin((i / (N - 1)) * Math.PI) * 0.058 + (i % 2 ? 0.014 : 0);
+  const rig = new ClothRig({
+    count: N, links: 3, segLen: SEG,
+    anchor: (i) => new THREE.Vector3(Math.sin(az(i)) * rad(i),
+      -0.012 - Math.sin((i / (N - 1)) * Math.PI) * 0.028, Math.cos(az(i)) * rad(i)),
+    // down, drifting outward and back so the hem clears the heels
+    dir: (i, k) => {
+      const out = [0.07, 0.12, 0.18][k] + (i === 0 || i === N - 1 ? 0.04 : 0);
+      return new THREE.Vector3(Math.sin(az(i)) * out, -1, Math.cos(az(i)) * out - 0.05 * k);
+    },
+    stiffness: 0.1, damping: 0.88, gravity: -9, margin: FOLD,
+  });
+  // thin columns hugging both front edges so the gold border stays a border; a
+  // valley between every pair of strands gives the cape its hanging folds
+  const columns = [{ strand: 0, blend: 0 }, { strand: 0, blend: 0.08 }];
+  for (let i = 0; i < N - 1; i++) {
+    if (i > 0) columns.push({ strand: i, blend: 0 });
+    columns.push({ strand: i, blend: 0.5, radial: -FOLD });
+  }
+  columns.push({ strand: N - 2, blend: 0.92 }, { strand: N - 2, blend: 1 });
+  const last = columns.length - 1;
+  const body = new THREE.Color(P.deep), gold = new THREE.Color(GOLD), glow = new THREE.Color(P.glow);
+  const geo = skinPanel(rig, {
+    columns, rings: CAPE_RINGS,
+    // gold down both front edges and round the hem, with a line of realm light inside it
+    color: (c, r) => (c <= 1 || c >= last - 1 || r >= 9 ? gold : r >= 7 ? glow : body),
+  });
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, roughness: 0.78, metalness: 0.12,
+  });
+  // the lining is a lift of the realm colour, not the realm colour: a full-strength
+  // primary on the inside turns the whole cape that colour as soon as it opens
+  lineCape(mat, new THREE.Color(P.primary).lerp(new THREE.Color('#0B1120'), 0.68));
+  const mesh = new THREE.SkinnedMesh(geo, mat);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  return { rig, mesh };
+}
+
+/** Tint the inside of the cape, the way the board's capes show a lighter lining. */
+function lineCape(mat, color) {
+  const c = new THREE.Color(color);
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uLining = { value: c };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform vec3 uLining;\nvoid main() {')
+      .replace('#include <color_fragment>',
+        '#include <color_fragment>\n\tif (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, uLining, 0.72);');
+  };
+  mat.customProgramCacheKey = () => 'capeLining' + c.getHexString();
+  return mat;
+}
+
+/** The static mantle the cape hangs from: a yoke over the shoulders and a clasp. */
+function makeMantle(P) {
+  const g = new THREE.Group();
+  const prof = [];
+  for (let i = 0; i <= 6; i++) { const t = i / 6; prof.push(new THREE.Vector2(0.1 + t * 0.075, 0.035 - t * 0.085)); }
+  const geo = new THREE.LatheGeometry(prof, 28, Math.PI * 0.33, Math.PI * 1.34);
+  const yoke = new THREE.Mesh(geo, cloth(P.deep, { side: THREE.DoubleSide, roughness: 0.8 }));
+  g.add(yoke);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.102, 0.009, 6, 26, Math.PI * 1.34),
+    trim(GOLD));
+  edge.rotation.set(Math.PI / 2, 0, -Math.PI * 0.33 - Math.PI * 1.34 + Math.PI / 2);
+  edge.position.y = 0.033; g.add(edge);
+  // the clasp at the throat, a house gem in a gold ring
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.006, 8, 18), trim(GOLD));
+  ring.position.set(0, 0.012, 0.108); g.add(ring);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 0), new THREE.MeshStandardMaterial({
+    color: P.primary, emissive: new THREE.Color(P.glow), emissiveIntensity: 0.9,
+    roughness: 0.2, metalness: 0.4, flatShading: true }));
+  gem.scale.z = 0.5; gem.position.set(0, 0.012, 0.11); g.add(gem);
+  g.traverse((m) => m.isMesh && (m.castShadow = true));
   return g;
 }
 
 /* ------------------------------------------------------------------ */
 /* The design                                                           */
 /* ------------------------------------------------------------------ */
-// One part set per body type, so the cut is identical across the whole college.
+// One part set per body type. The male cut is coat, sleeves, trousers and tall
+// boots; the female cut from the board is the same jacket over a pleated skirt,
+// so it carries no trousers at all — bare legs are cut from the base character
+// and the stockings are built onto them (see legPieces in human.js).
 const PARTS = {
   m: ['Male_Ranger_Body', 'Male_Ranger_Arms', 'Male_Ranger_Legs', 'Male_Ranger_Feet_Boots'],
-  f: ['Female_Ranger_Body', 'Female_Ranger_Arms', 'Female_Ranger_Legs', 'Female_Ranger_Feet'],
+  f: ['Female_Ranger_Body', 'Female_Ranger_Arms', 'Female_Peasant_Feet'],
 };
 
 /**
@@ -218,6 +340,7 @@ export function academyDesign(realmKey, { sex = 'm', skin = 'warm', hair, hairCo
     hair: hair || (sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted'),
     hairColor,
     uniform: realm.key,
+    bareLegs: sex === 'f',
     scale,
   };
 }
@@ -232,13 +355,13 @@ export const uniformForBiome = (biome, opts) => academyDesign(realmByBiome(biome
 /**
  * Hang the uniform's own layers on an assembled body.
  * @param {string} realmKey
- * @param {object} api  { attach, bone, sex, root } from buildHuman
- * @returns {{cape: THREE.Object3D|null}} pieces the animator should drive
+ * @param {object} api  { attach, bone, sex, host } from buildHuman
+ * @returns {{rigs: ClothRig[]}} the simulated garments the animator should step
  */
-export function dressUniform(realmKey, { attach, bone, sex, makeCape }) {
+export function dressUniform(realmKey, { attach, bone, sex, host }) {
   const realm = realmByKey(realmKey);
   const P = realm.palette;
-  const out = { cape: null };
+  const rigs = [];
 
   attach(bone('neck_01'), makeCollarAndTie(P, sex), new THREE.Vector3(0, 0.02, 0.005));
   attach(bone('spine_03'), makeBadge(realm), new THREE.Vector3(sex === 'f' ? -0.066 : -0.074, 0.155, sex === 'f' ? 0.112 : 0.118));
@@ -246,13 +369,19 @@ export function dressUniform(realmKey, { attach, bone, sex, makeCape }) {
   for (const [b, s] of [['lowerarm_l', -1], ['lowerarm_r', 1]]) {
     attach(bone(b), makeCuff(P), new THREE.Vector3(s * 0.11, -0.01, 0));
   }
-  if (sex === 'f') attach(bone('pelvis'), makeSkirt(P), new THREE.Vector3(0, 0.02, 0));
 
-  // the cape: realm primary outside, accent collar, reusing the existing cloth sim hook
-  // the board's capes are deep and sober with bright trim, not a block of realm colour
-  const cape = makeCape(P.deep, { collar: P.primary, edge: P.glow, full: true });
-  if (attach(bone('spine_03'), cape, new THREE.Vector3(0, 0.14, -0.06))) out.cape = cape.userData.pivot;
-  return out;
+  // A simulated garment hangs its bones off the body, and its skin lives next to
+  // the rest of the character's meshes — attach() places the rig, host holds the mesh.
+  const wear = ({ rig, mesh }, boneName, offset) => {
+    if (!attach(bone(boneName), rig.root, offset)) return;
+    host.add(mesh);
+    rig.bind(mesh);
+    rigs.push(rig);
+  };
+  if (sex === 'f') wear(makeSkirt(P), 'pelvis', new THREE.Vector3(0, 0.075, 0));
+  attach(bone('spine_03'), makeMantle(P), new THREE.Vector3(0, 0.18, -0.005));
+  wear(makeCapePanel(P), 'spine_03', new THREE.Vector3(0, 0.185, -0.01));
+  return { rigs };
 }
 
 /** Every realm key, for the lineup tooling. */

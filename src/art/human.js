@@ -5,7 +5,8 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { fetchGlb } from '../engine/gltfjson.js';
 import { GFX } from '../engine/quality.js';
-import { dressUniform, uniformForMajor, uniformForBiome } from './uniform.js';
+import { dressUniform, uniformForMajor, uniformForBiome, stockingMats } from './uniform.js';
+import { updateChain } from './cloth.js';
 
 /* ==================================================================
    Crystal Realms characters — stylized, hand-designed explorers.
@@ -20,7 +21,7 @@ const BASE = (import.meta.env?.BASE_URL ?? './') + 'assets/chars/';
 const TEX = BASE + 'tex/';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const texLoader = new THREE.TextureLoader();
-const cache = { glb: new Map(), tex: new Map(), heads: new Map(), hair: new Map(), clips: null };
+const cache = { glb: new Map(), tex: new Map(), heads: new Map(), hair: new Map(), legs: new Map(), clips: null };
 
 function tex(name, srgb = true) {
   const k = name + srgb; if (cache.tex.has(k)) return cache.tex.get(k);
@@ -185,6 +186,91 @@ async function headPieces(sex) {
   });
   cache.heads.set(sex, p); return p;
 }
+/* ------------------------------------------------------------------ */
+/* Bare legs + stockings, cut from the same base character              */
+/* ------------------------------------------------------------------ */
+// The female uniform wears a skirt, so it needs legs rather than trousers. Rather
+// than add a model, the legs are cut out of the base character the head already
+// comes from (the same trick headPieces() uses, one bone set down), and the
+// stockings are that same cut pushed out along its normals — a shell that shares
+// the legs' vertices and skin weights, so it can never clip them in any pose.
+const LEG_BONES = new Set(['thigh_l', 'calf_l', 'foot_l', 'ball_l', 'ball_leaf_l',
+  'thigh_r', 'calf_r', 'foot_r', 'ball_r', 'ball_leaf_r']);
+
+function stockingShell(geo, keep, mesh) {
+  // The leg axis, in the geometry's own space. gltfpack quantises skinned positions
+  // and compensates in the inverse bind matrices rather than in the node transform
+  // (a skinned node's transform is ignored), so a bone's rest position here comes
+  // from inverting its bind matrix — the mesh's own matrix would be a factor of
+  // ~16000 out.
+  const slot = new Map(mesh.skeleton.bones.map((b, i) => [b.name, i]));
+  const m4 = new THREE.Matrix4();
+  const restOf = (name) => new THREE.Vector3().setFromMatrixPosition(
+    m4.copy(mesh.skeleton.boneInverses[slot.get(name)]).invert());
+  const hip = restOf('thigh_l'), toe = restOf('foot_l');
+  const axis = toe.clone().sub(hip); const legLen = axis.length(); axis.normalize();
+  const top = hip.clone().addScaledVector(axis, legLen * 0.30);   // thigh-high, as on the board
+  const lift = legLen * 0.009, bandEnd = legLen * 0.1;
+
+  const P = geo.attributes.position, N = geo.attributes.normal;
+  const SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
+  const depth = new Float32Array(P.count); const v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    depth[i] = v.fromBufferAttribute(P, i).sub(top).dot(axis);
+  }
+  const map = new Map(); const pos = [], nor = [], si = [], sw = [];
+  const vid = (i) => {
+    if (map.has(i)) return map.get(i);
+    const id = map.size; map.set(i, id);
+    v.fromBufferAttribute(N, i).normalize();
+    pos.push(P.getX(i) + v.x * lift, P.getY(i) + v.y * lift, P.getZ(i) + v.z * lift);
+    nor.push(v.x, v.y, v.z);
+    for (let k = 0; k < 4; k++) { si.push(SI.getComponent(i, k)); sw.push(SW.getComponent(i, k)); }
+    return id;
+  };
+  const body = [], band = [];
+  for (let t = 0; t < keep.length; t += 3) {
+    const [a, b, c] = [keep[t], keep[t + 1], keep[t + 2]];
+    if (depth[a] < 0 || depth[b] < 0 || depth[c] < 0) continue;
+    const tri = (depth[a] < bandEnd && depth[b] < bandEnd && depth[c] < bandEnd) ? band : body;
+    tri.push(vid(a), vid(b), vid(c));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  g.setIndex(body.concat(band));
+  g.addGroup(0, body.length, 0);          // the stocking
+  g.addGroup(body.length, band.length, 1); // its realm-trimmed welt
+  return g;
+}
+
+async function legPieces(sex) {
+  if (cache.legs.has(sex)) return cache.legs.get(sex);
+  const p = part(sex === 'f' ? 'Superhero_Female_FullBody' : 'Superhero_Male_FullBody').then((g) => {
+    g.scene.updateMatrixWorld(true);
+    let out = null;
+    g.scene.traverse((o) => {
+      if (out || !o.isSkinnedMesh || !/Superhero/i.test(o.material.name)) return;
+      const names = o.skeleton.bones.map((b) => b.name);
+      const geo = o.geometry, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index.array;
+      const w = (v) => { let s = 0; for (let k = 0; k < 4; k++) if (LEG_BONES.has(names[si.getComponent(v, k)])) s += sw.getComponent(v, k); return s; };
+      const keep = [];
+      // 0.3 puts the seam up at the hip, where the skirt covers it even at full stride
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+        if (w(a) > 0.3 && w(b) > 0.3 && w(c) > 0.3) keep.push(a, b, c);
+      }
+      const legs = geo.clone(); legs.setIndex(keep);
+      out = { legs, stocking: stockingShell(geo, keep, o), matName: o.material.name,
+        names, inv: o.skeleton.boneInverses, bindMatrix: o.bindMatrix.clone() };
+    });
+    return out;
+  });
+  cache.legs.set(sex, p); return p;
+}
+
 async function hairPieces(sex, hair) {
   const k = sex + hair; if (cache.hair.has(k)) return cache.hair.get(k);
   const p = Promise.all([part(hair), headPieces(sex)]).then(([g, h]) => {
@@ -238,16 +324,17 @@ export async function preloadHumans(list) {
   clipLib = await clips();
   await Promise.all(ds.map(async (d) => {
     const key = JSON.stringify(d); if (ready.has(key)) return;
-    const [parts, head, hair] = await Promise.all([Promise.all(d.parts.map(part)), headPieces(d.sex), d.hair ? hairPieces(d.sex, d.hair) : null]);
+    const [parts, head, hair, legs] = await Promise.all([Promise.all(d.parts.map(part)), headPieces(d.sex), d.hair ? hairPieces(d.sex, d.hair) : null, d.bareLegs ? legPieces(d.sex) : null]);
     const mats = {};
     const names = new Set(); parts.forEach((g) => g.scene.traverse((o) => o.isMesh && names.add(o.material.name))); head.pieces.forEach((p) => names.add(p.matName)); (hair || []).forEach((h) => names.add(h.matName));
+    if (legs) names.add(legs.matName);
     await Promise.all([...names].map(async (n) => (mats[n] = await material(n, d))));
-    ready.set(key, { d, parts, head, hair, mats });
+    ready.set(key, { d, parts, head, hair, legs, mats });
   }));
 }
 
 function assemble(entry) {
-  const { d, parts, head, hair, mats } = entry;
+  const { d, parts, head, hair, legs, mats } = entry;
   const armature = SkeletonUtils.clone(parts[0].scene);
   let skel = null; armature.traverse((o) => { if (o.isSkinnedMesh) { skel ??= o.skeleton; o.material = mats[o.material.name] || o.material; } });
   const byName = new Map(skel.bones.map((b) => [b.name, b]));
@@ -259,13 +346,17 @@ function assemble(entry) {
   };
   for (const g of parts.slice(1)) g.scene.traverse((o) => { if (o.isSkinnedMesh) addSkinned(o.geometry, mats[o.material.name], o.skeleton.bones.map((b) => b.name), o.skeleton.boneInverses, o.bindMatrix); });
   for (const p of head.pieces) addSkinned(p.geo, mats[p.matName], p.names, p.inv, p.bindMatrix);
+  if (legs) {
+    addSkinned(legs.legs, mats[legs.matName], legs.names, legs.inv, legs.bindMatrix);
+    addSkinned(legs.stocking, stockingMats(d.uniform), legs.names, legs.inv, legs.bindMatrix);
+  }
   const headBone = byName.get('Head');
   if (hair && headBone) {
     // hair was modelled in the base pose; keep its offset from the head bone, undoing the bone's world scale
     for (const h of hair) { const m = new THREE.Mesh(h.geo, mats[h.matName]); m.castShadow = true; m.matrixAutoUpdate = false; m.matrix.copy(h.local); headBone.add(m); }
   }
   armature.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-  return { armature, skel, byName };
+  return { armature, skel, byName, host };
 }
 
 /* ------------------------------------------------------------------ */
@@ -400,7 +491,7 @@ export function buildHuman(spec = {}) {
   const entry = ready.get(JSON.stringify(base));
   const root = new THREE.Group(); root.name = 'human';
   if (!entry || !clipLib) { console.warn('character not preloaded'); root.userData.anim = { play() {}, update() {}, setExpression() {}, oneShot: null }; root.userData.rig = { blob: new THREE.Object3D() }; return root; }
-  const { armature, byName } = assemble(entry);
+  const { armature, byName, host } = assemble(entry);
   const inner = new THREE.Group(); inner.add(armature); inner.scale.setScalar(d.scale || 1); root.add(inner);
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.6 }));
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02; blob.renderOrder = -1; root.add(blob);
@@ -413,20 +504,59 @@ export function buildHuman(spec = {}) {
   if (d.uniform) {
     const u = dressUniform(d.uniform, {
       attach: (bone, obj, off) => attach(root, bone, obj, off),
-      bone: B, sex: d.sex, makeCape,
+      bone: B, sex: d.sex, host,
     });
-    if (u.cape) rig.cape = u.cape;
+    if (u.rigs.length) rig.cloth = u.rigs;
   }
   if (d.scarf) { const s = makeScarf(d.scarf); if (attach(root, B('neck_01'), s, new THREE.Vector3(0, 0.03, 0.01))) rig.scarf = s.userData.tail; }
   if (d.pendant) attach(root, B('spine_03'), makePendant(), new THREE.Vector3(0, d.scarf ? 0.13 : 0.16, d.sex === 'f' ? 0.13 : 0.14));
   if (d.satchel) { const sb = makeSatchel(); attach(root, B('pelvis'), sb, new THREE.Vector3(d.sex === 'f' ? -0.15 : -0.17, -0.04, -0.12)); sb.rotateY(-Math.PI / 2.2); }
   if (d.cape) { const c = makeCape(d.cape); if (attach(root, B('spine_03'), c, new THREE.Vector3(0, 0.14, -0.06))) rig.cape = c.userData.pivot; }
   if (d.hat) attach(root, B('Head'), makeScholarHat(), new THREE.Vector3(0, 0.2, -0.005));
+  // Collision volumes the simulated garments are pushed out of: the hips so the
+  // skirt sits on them, each thigh and shin so it never passes through a stride.
+  // Radii are deliberately a touch under the body: a garment anchored inside one of
+  // these can never satisfy it, and the solver would shake the garment to pieces
+  // trying. The thigh capsules start a fifth of the way down for the same reason —
+  // their top is the hip, which the skirt is supposed to sit on.
+  let colliders = null, legBones = null;
+  if (rig.cloth) {
+    legBones = ['pelvis', 'spine_01', 'neck_01', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(B);
+    if (legBones.some((b) => !b)) legBones = null;
+    else colliders = [
+      { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.095 },   // hips
+      { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.100 },   // torso, for the cape
+      { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.092 },   // thigh l
+      { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.066 },   // shin l
+      { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.092 },   // thigh r
+      { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.066 },   // shin r
+    ];
+  }
+  const syncColliders = () => {
+    for (const b of legBones) updateChain(b);
+    const P = (i, c, k) => c[k].setFromMatrixPosition(legBones[i].matrixWorld);
+    P(0, colliders[0], 'a'); P(1, colliders[0], 'b');
+    P(1, colliders[1], 'a'); P(2, colliders[1], 'b');
+    for (const [hip, knee, ankle, thigh, shin] of [[3, 4, 5, 2, 3], [6, 7, 8, 4, 5]]) {
+      P(hip, colliders[thigh], 'a'); P(knee, colliders[thigh], 'b');
+      colliders[thigh].a.lerp(colliders[thigh].b, 0.2);
+      P(knee, colliders[shin], 'a'); P(ankle, colliders[shin], 'b');
+    }
+  };
   let t = 0;
+  const wind = new THREE.Vector3();
   anim.post = (dt, v) => {
     t += dt;
     if (rig.scarf) { rig.scarf.rotation.x = 0.32 + Math.min(1.0, v * 0.2) + Math.sin(t * 7) * 0.05 * (0.3 + Math.min(1, v / 3)); rig.scarf.rotation.z = Math.sin(t * 2.3) * 0.06; }
     if (rig.cape) rig.cape.rotation.x = -(0.05 + Math.min(0.6, v * 0.09) + Math.sin(t * 3) * 0.03);
+    // `__cloth = false` from the console freezes every garment sim, for A/B profiling
+    if (rig.cloth && window.__cloth !== false) {
+      if (legBones) syncColliders();
+      // a breath of air so cloth is never perfectly still, stronger as you run
+      const g = 0.5 + Math.min(2.4, v * 0.5);
+      wind.set(Math.sin(t * 1.7) * g, Math.sin(t * 2.6 + 1.1) * g * 0.4, Math.cos(t * 1.3) * g);
+      for (const c of rig.cloth) c.update(dt, { colliders, wind });
+    }
   };
   root.userData.anim = anim; root.userData.rig = rig; root.userData.design = d;
   return root;

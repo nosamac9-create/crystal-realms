@@ -3,10 +3,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { preloadHumans, buildHuman, DESIGNS, villagerDesign, playerDesign } from '../art/human.js';
 import { REALMS } from '../data/realms.js';
 import { makeCompanion } from '../art/companion.js';
+import { installClipTest } from './clip-test.js';
 /* Developer view.
      ?lineup                one of every legacy design
      ?lineup=uniform        the academy uniform in all six realms (male cut)
      ?lineup=uniform-f      the same in the female cut
+       add -side, -back or -walk for the other views (e.g. ?lineup=uniform-f-walk)
      ?lineup=badge          a close-up of the collar, tie and house badge
      ?lineup=companions     each realm's companion beside a student of that realm
      ?lineup=pets           the six companions on their own, large
@@ -21,14 +23,22 @@ export async function lineup(arg) {
   const ground = new THREE.Mesh(new THREE.CircleGeometry(12, 40), new THREE.MeshStandardMaterial({ color: '#6a6458', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const biome = ['forest', 'snow', 'desert', 'castle', 'blossom', 'lagoon'].includes(arg) ? arg : null;
   const uni = /^(uniform|badge|companions)/.test(arg || '');
-  const comps = arg === 'companions';
-  const petsOnly = arg === 'pets';
-  const sex = /-f$/.test(arg || '') ? 'f' : 'm';
+  const comps = /^companions/.test(arg || '');
+  const petsOnly = /^pets/.test(arg || '');
+  const sex = /(^|-)f($|-)/.test(arg || '') ? 'f' : 'm';
+  const view = (/-(side|back|walk)$/.exec(arg || '') || [])[1] || (arg === 'back' ? 'back' : 'front');
+  const walking = view === 'walk';
   const list = petsOnly ? [] : uni ? REALMS.map((r) => playerDesign(sex, r.id))
     : biome ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => villagerDesign(biome, i))
     : Object.keys(DESIGNS).map((k) => DESIGNS[k]);
   await preloadHumans(list);
-  const hs = list.map((d, i) => { const h = buildHuman({ design: d }); h.position.x = (i - (list.length - 1) / 2) * (uni ? 1.05 : 0.95); scene.add(h); return h; });
+  const hs = list.map((d, i) => {
+    const h = buildHuman({ design: d });
+    h.position.x = (i - (list.length - 1) / 2) * (uni ? 1.05 : 0.95);
+    if (view === 'side') h.rotation.y = Math.PI / 2;
+    if (view === 'back') h.rotation.y = Math.PI;
+    scene.add(h); return h;
+  });
   // each realm's companion, standing beside its student
   const pets = (comps || petsOnly) ? REALMS.map((rm, i) => {
     const c = makeCompanion(rm.key);
@@ -43,6 +53,7 @@ export async function lineup(arg) {
   if (arg === 'face') { cam.position.set(x0, 1.5, 1.6); cam.lookAt(x0, 1.4, 0); }
   else if (arg === 'badge') { cam.position.set(x0 - 0.06, 1.46, 0.58); cam.lookAt(x0 - 0.04, 1.38, 0); }
   else if (arg === 'back') { cam.position.set(x0, 1.5, -2.6); cam.lookAt(x0, 1.1, 0); }
+  else if (walking) { cam.position.set(0, 1.45, list.length * 1.15 + 1.5); cam.lookAt(0, 0.85, 0); }
   else if (petsOnly) { cam.position.set(0, 1.25, 6.4); cam.lookAt(0, 0.85, 0); }
   else if (comps) { cam.position.set(0, 1.35, list.length * 1.2 + 1.0); cam.lookAt(0, 1.0, 0); }
   else { cam.position.set(0, 1.3, list.length * 1.15 + 1.5); cam.lookAt(0, 0.95, 0); }
@@ -62,18 +73,26 @@ export async function lineup(arg) {
   const v = new THREE.Vector3();
   const step = (dt) => {
     t += dt;
-    hs.forEach((h) => h.userData.anim.update(dt, { speed: 0 }));
+    // walking has to actually move: the garment sims read world motion, so a
+    // march on the spot would never show the skirt swing or the cape trailing
+    if (walking) hs.forEach((h) => { h.position.z += dt * 1.45; if (h.position.z > 2.2) h.position.z = -7; });
+    hs.forEach((h) => h.userData.anim.update(dt, { speed: walking ? 1.45 : (h.userData.speed || 0) }));
     pets.forEach((c) => c.userData.tick(t, dt, { speed: 0 }));
     r.render(scene, cam);
     [...hs, ...(petsOnly ? pets : [])].forEach((h) => { const el = h.userData.tag; if (!el) return;
       v.copy(h.position); v.y += petsOnly ? 0.7 : 1.9; v.project(cam);
       el.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`; el.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`; });
   };
-  window.walk = () => hs.forEach((h, i) => (h.userData.speed = 1));
+  window.walk = () => hs.forEach((h) => (h.userData.speed = 1));
+  // freeze the loop so a pose can be inspected or screenshotted without it moving on
+  window.freeze = () => r.setAnimationLoop(null);
+  window.unfreeze = () => r.setAnimationLoop(() => step(Math.min(0.05, clock.getDelta())));
+  window.draw = () => r.render(scene, cam);
   window.gesture = (g) => hs.forEach((h) => h.userData.anim.play(g, 3));
   window.cheer = () => pets.forEach((c) => c.userData.cheer(2));
   window.pets = pets;
   r.setAnimationLoop(() => step(Math.min(0.05, clock.getDelta())));
   for (let i = 0; i < 30; i++) step(1 / 30);
+  installClipTest(hs);
   window.hs = hs; window.done = 1;
 }
