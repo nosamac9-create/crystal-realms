@@ -107,57 +107,79 @@ export function setup({ studio, onDone }) {
   });
 }
 
-/* ---------------- World map UI: country panel with cities (FR3.1, 3.2, 3.6, 3.7) ---------------- */
-export function mapUI({ map, focusId, onCourse, onHome }) {
+/* ---------------- The College map: pick a realm, fly into it (FR3.1, 3.2) ---------------- */
+export function mapUI({ map, onRealm, onHome }) {
   const S = St.state();
   const root = el(`<div class="map-ui">
-    <div class="map-title"><div class="title-art">The College</div><p style="color:#f3ead8;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.75)">Six realms, one academy. Tap a realm to see its courses.</p></div>
-    <div style="position:fixed;left:18px;top:18px;display:flex;gap:10px">${S.courses && Object.keys(S.courses).length ? '<button class="btn sm paper" id="back">Back to my district</button>' : ''}<button class="btn sm paper" id="all">See all realms</button></div>
-    <div class="country panel" style="display:none"></div>
+    <div class="map-title"><div class="title-art">The College</div><p style="color:#f3ead8;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.75)">Six realms, one academy. Tap a realm to fly in.</p></div>
+    <div class="map-tools">${S.courses && Object.keys(S.courses).length ? '<button class="btn sm paper" id="back">Back to my district</button>' : ''}<button class="btn sm paper" id="all">See all realms</button></div>
   </div>`);
   ui().appendChild(root);
   root.querySelector('#back')?.addEventListener('click', onHome);
-  root.querySelector('#all').addEventListener('click', () => { map.overview(); root.querySelector('.country').style.display = 'none'; });
-  const panel = root.querySelector('.country');
-  const show = (id) => {
-    const mj = majorById(id), B = BIOMES[mj.biome];
-    const R = realmById(id);
-    const mine = id === S.profile.major;
-    // visiting another realm: its colours accent this panel only
-    scopeRealm(root.querySelector('.country'), R);
-    const cities = coursesOf(id);
-    panel.style.display = '';
-    panel.innerHTML = `<div class="stack">
-      <div class="realm-head">
-        <span class="ribbon ${mine ? 'gold' : 'teal'}">${mine ? 'Your realm' : 'Visiting realm'}</span>
-        <div class="realm-head-row">
-          ${emblem(R, 'rh-emblem')}
-          <div><h2>${R.name}</h2><p class="rh-ar" lang="ar" dir="rtl">${R.nameAr}</p>
-          <p class="muted">${R.major} · ${R.world.name}</p>
-          <p class="rh-motto">${R.motto}</p></div>
-        </div>
-        ${pillarRow(R)}
-      </div>
-      ${!mine ? '<div class="card"><b>Visiting.</b> You can explore this realm. You can play missions only in your own realm\'s courses and in courses shared with it.</div>' : ''}
-      <h3>Cities</h3>
-      ${cities.map((c) => {
-        const can = St.canPlayCourse(c.id), st = S.courses[c.id], pr = St.courseProgress(c.id);
-        return `<div class="card ${st ? 'hl' : ''} stack" style="gap:8px">
-          <div class="spread"><div><span class="small muted">${c.code}</span><br><b class="h" style="font-size:18px">${c.name}</b></div>${c.shared ? '<span class="chip teal">Shared course</span>' : ''}</div>
-          <span class="small muted">${pr.total} districts${st ? ` · ${pr.done} boss challenges passed · ${St.overall(c.id)}% overall mastery` : ''}</span>
-          ${can ? `<button class="btn sm ${st ? '' : 'gold'}" data-c="${c.id}">${st ? 'Enter city' : 'Start this course'}</button>` : `<button class="btn sm paper" data-v="${c.id}">${icons.lock().replace('<svg', '<svg width="18" height="18"')} View only</button>`}
-        </div>`;
-      }).join('')}
-      ${COURSES.filter((c) => c.home !== id && c.majors.includes(id)).length ? `<h3>Shared with this realm</h3><p class="small muted">${COURSES.filter((c) => c.home !== id && c.majors.includes(id)).map((c) => c.name).join(' · ')}</p>` : ''}
-    </div>`;
-    panel.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => onCourse(b.dataset.c)));
-    panel.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => viewOnlyCourse(b.dataset.v)));
-  };
-  map.onPick = show;
-  const orig = map.pick; map.pick = (e) => orig(e);
-  map.focus = ((f) => (id) => { f(id); show(id); })(map.focus);
-  if (focusId) show(focusId);
+  root.querySelector('#all').addEventListener('click', () => map.overview());
+  // clicking a realm island flies the camera in, then hands over to its own map
+  map.onPick = (id) => setTimeout(() => onRealm(id), 620);
 }
+
+/* ---------------- One realm's map: areas, states, and the way in (FR3.2, 3.6, 3.7) ---------------- */
+let hoverCard = null;
+export function realmMapUI({ map, realm, major, areas, onCourse, onBack }) {
+  const S = St.state();
+  const mine = major.id === S.profile.major;
+  const root = el(`<div class="map-ui realm-map-ui">
+    <div class="map-tools">
+      <button class="btn sm paper" id="back">${icons.map().replace('<svg', '<svg width="18" height="18"')} College map</button>
+    </div>
+    <div class="realm-side">
+    <div class="realm-banner panel">
+      <div class="realm-head-row">
+        ${emblem(realm, 'rh-emblem')}
+        <div>
+          <span class="ribbon ${mine ? 'gold' : 'teal'}">${mine ? 'Your realm' : 'Visiting realm'}</span>
+          <h2>${esc(realm.name)}</h2>
+          <p class="rh-ar" lang="ar" dir="rtl">${esc(realm.nameAr)}</p>
+          <p class="muted">${esc(realm.major)} · ${esc(realm.world.name)}</p>
+        </div>
+      </div>
+      <p class="rh-motto">${esc(realm.motto)}</p>
+      <p class="small muted">${areas.length} course${areas.length === 1 ? '' : 's'} here. Tap an area to enter it. Drag to turn the map, scroll or pinch to zoom.</p>
+      ${!mine ? '<p class="small muted">You can walk this realm, but missions are only for its own majors and the courses shared with yours.</p>' : ''}
+    </div>
+    <div class="area-list panel">
+      ${areas.map((a) => `<button class="area-row ${a.state}" data-c="${a.id}">
+        <span class="ar-dot"></span>
+        <span class="ar-main"><b>${esc(a.name)}</b><i>${esc(a.code)}${a.shared ? ' · shared' : ''}</i></span>
+        <span class="ar-state">${esc(a.stateLabel)}</span>
+      </button>`).join('')}
+    </div>
+    </div>
+    <div class="area-card panel" hidden></div>
+  </div>`);
+  ui().appendChild(root);
+  scopeRealm(root, realm);
+  root.querySelector('#back').addEventListener('click', onBack);
+  root.querySelectorAll('[data-c]').forEach((b) => {
+    b.addEventListener('click', () => onCourse(b.dataset.c));
+    // hovering the list lights the area on the map, and the other way round
+    b.addEventListener('pointerenter', () => map.focus?.(b.dataset.c));
+  });
+  hoverCard = root.querySelector('.area-card');
+  hoverCard.addEventListener('click', () => { const id = hoverCard.dataset.c; if (id) onCourse(id); });
+}
+
+/** Called by the 3D map when the pointer enters or leaves an area. */
+export function realmMapHover(a) {
+  if (!hoverCard) return;
+  if (!a) { hoverCard.hidden = true; hoverCard.dataset.c = ''; return; }
+  hoverCard.hidden = false; hoverCard.dataset.c = a.id;
+  hoverCard.className = 'area-card panel ' + a.state;
+  hoverCard.innerHTML = `<span class="small muted">${esc(a.code)}${a.shared ? ' · shared course' : ''}</span>
+    <b class="h">${esc(a.name)}</b>
+    <span class="small muted">${a.districts} district${a.districts === 1 ? '' : 's'}${a.bosses ? ` · ${a.bosses} boss challenge${a.bosses === 1 ? '' : 's'} passed` : ''}</span>
+    <span class="ar-state">${esc(a.stateLabel)}</span>
+    <span class="small">${a.state === 'locked' ? 'Tap to see why it is view only' : a.state === 'progress' ? 'Tap to enter the city' : 'Tap to start this course'}</span>`;
+}
+
 export function viewOnlyCourse(courseId) {
   const c = courseById(courseId);
   const m = modal(`<div class="head"><span class="ribbon gray">View only</span><h2>${c.name}</h2></div>

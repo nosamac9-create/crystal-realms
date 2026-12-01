@@ -6,7 +6,9 @@ import { BIOMES, REAL } from './biomes.js';
 import { terrainMaterial, makeSkyRig, palmGeometry, palmInstances, cactusGeometry, tex, texturesReady, wind } from '../engine/nature.js';
 import { realKeep, realMesa, MAT } from '../art/buildings.js';
 import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/kit.js';
+import { hasRealmArch, realmBuilding } from './realm-world.js';
 import { makeCrystal } from '../art/crystal.js';
+import { realmByBiome } from '../data/realms.js';
 import { disposeScene } from '../engine/renderer.js';
 import { GFX, softShadow } from '../engine/quality.js';
 
@@ -84,7 +86,9 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
   const intro = gsap.from(camera.position, { y: 180, z: 260, duration: 2.6, ease: 'power3.out' });
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const hitAt = (e) => { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.intersectObjects(pickables, false)[0]; };
-  const pick = (e) => { const hit = hitAt(e); if (hit) { const id = hit.object.userData.island; stage.focus(id); onPick?.(id); } };
+  // stage.onPick, not the captured parameter: the UI swaps the handler after the map
+  // is built (clicking a realm now flies in and then opens that realm's own map).
+  const pick = (e) => { const hit = hitAt(e); if (hit) { const id = hit.object.userData.island; stage.focus(id); (stage.onPick || onPick)?.(id); } };
   // mouse clicks and finger taps on the canvas (no timing limit, ignores drags)
   const canvas = renderer.domElement; let down = null;
   const onDown = (e) => { down = [e.clientX, e.clientY]; };
@@ -93,7 +97,7 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('click', onClick); canvas.addEventListener('pointermove', onMove);
   const tmp = new THREE.Vector3();
   const stage = {
-    scene, camera, pick, exposure: 0.98,
+    scene, camera, pick, onPick, exposure: 0.98,
     // The map is a bright haze already; the global lifted-shadow grade washes it out,
     // so it keeps its own near-zero lift and a little more contrast.
     grade: { sat: 1.16, contrast: 1.13, vignette: 0.4, lift: [0.0, 0.002, 0.008], gain: [1.03, 1.0, 0.98] },
@@ -117,7 +121,7 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
       if (!focus && !gsap.isTweening(camera.position)) { orbit += dt * 0.04; camera.position.x = Math.sin(orbit) * 150; camera.position.z = Math.cos(orbit) * 150; }
       camera.lookAt(look);
       const w = innerWidth, h = innerHeight;
-      islands.forEach((g) => { tmp.copy(g.position); tmp.y += 24; const d = tmp.distanceTo(camera.position); tmp.project(camera); const el = g.userData.tag; el.style.display = tmp.z < 1 ? '' : 'none'; el.style.transform = `translate(-50%,-100%) translate(${(tmp.x * 0.5 + 0.5) * w}px,${(-tmp.y * 0.5 + 0.5) * h}px) scale(${Math.max(0.75, Math.min(1.15, 120 / d))})`; });
+      islands.forEach((g) => { tmp.copy(g.position); tmp.y += 18; const d = tmp.distanceTo(camera.position); tmp.project(camera); const el = g.userData.tag; el.style.display = tmp.z < 1 ? '' : 'none'; el.style.transform = `translate(-50%,-100%) translate(${(tmp.x * 0.5 + 0.5) * w}px,${(-tmp.y * 0.5 + 0.5) * h}px) scale(${Math.max(0.75, Math.min(1.15, 120 / d))})`; });
       tmp.set(0, 36, 0); tmp.project(camera); ctag.style.transform = `translate(-50%,-100%) translate(${(tmp.x * 0.5 + 0.5) * w}px,${(-tmp.y * 0.5 + 0.5) * h}px)`;
     },
     dispose() { canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('click', onClick); canvas.removeEventListener('pointermove', onMove); canvas.style.cursor = ''; labelsEl.remove(); sky.userData.dispose?.(); disposeScene(scene); },
@@ -126,7 +130,7 @@ export async function createWorldMap({ majors, myMajor, labelsEl, onPick, engine
 }
 
 /* Rocky underside of a floating island: a noisy inverted lathe */
-function islandUnderside(size, depth, seed, tint) {
+export function islandUnderside(size, depth, seed, tint) {
   const n = makeNoise2D(seed);
   const prof = []; for (let i = 0; i <= 16; i++) { const t = i / 16; prof.push(new THREE.Vector2(size * Math.pow(1 - t, 0.75) + 0.01, -t * depth)); }
   const geo = new THREE.LatheGeometry(prof, 64);
@@ -168,14 +172,34 @@ function makeIsland(biome, size, seed) {
   const spots = []; const ok = (x, z, r) => Math.hypot(x, z) < size - 2.5 && Math.hypot(x, z) > 3 && spots.every(([a, b, c]) => Math.hypot(x - a, z - b) > c + r);
   const place = (r) => { for (let k = 0; k < 40; k++) { const a = R() * 6.28, d = 3 + R() * (size - 5); const x = Math.cos(a) * d, z = Math.sin(a) * d; if (lagoon && Math.hypot(x - size * 0.3, z - size * 0.25) < size * 0.35) continue; if (ok(x, z, r)) { spots.push([x, z, r]); return [x, z]; } } return null; };
   // houses
-  for (let k = 0; k < 3; k++) { const s = place(2.4); if (!s) continue; const h = kitHouse({ W: 4, D: k === 1 ? 6 : 4, floors: k === 0 ? 2 : 1, theme: biome, seed: seed + k }); h.group.scale.setScalar(0.4); h.group.position.set(s[0], H(s[0], s[1]) - 0.1, s[1]); h.group.rotation.y = Math.atan2(-s[0], -s[1]); g.add(h.group); }
+  // Realms with their own architecture build it here too, so a country reads the same
+  // from the College map as it does on the ground.
+  const arch = hasRealmArch(realmByBiome(biome).key) ? realmByBiome(biome).key : null;
+  for (let k = 0; k < 3; k++) {
+    const s = place(2.4); if (!s) continue;
+    const opts = { W: 4, D: k === 1 ? 6 : 4, floors: k === 0 ? 2 : 1, F: k === 0 ? 2 : 1, theme: biome, seed: seed + k };
+    const h = arch ? realmBuilding(arch, opts) : kitHouse(opts);
+    h.group.scale.setScalar(0.4);
+    h.group.position.set(s[0], H(s[0], s[1]) - 0.1, s[1]);
+    h.group.rotation.y = Math.atan2(-s[0], -s[1]); g.add(h.group);
+  }
   if (B.keep) { const s = [3.5, -4.5]; spots.push([3.5, -4.5, 5]); const k = realKeep(); k.group.scale.setScalar(0.42); k.group.position.set(s[0], H(s[0], s[1]) - 0.2, s[1]); g.add(k.group); }
   if (B.mesas) for (let k = 0; k < 3; k++) { const s = place(2.5); if (!s) continue; const m = realMesa(seed + k, 2.2, 4 + k * 1.5, '#d8946a'); m.mesh.position.set(s[0], H(s[0], s[1]) - 0.3, s[1]); g.add(m.mesh); }
-  if (biome === 'snow') for (let k = 0; k < 3; k++) {
-    const s = [-5 + k * 4.5, -size * 0.55 + (k % 2) * 1.5]; spots.push([s[0], s[1], 4]);
-    const hh = 7 + k * 2.2; const cone = new THREE.ConeGeometry(3.4 + k * 0.6, hh, 40, 10); const cp = cone.attributes.position; const nz = makeNoise2D(seed + k);
-    for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i); const kk = 1 + nz(x * 0.6 + y * 0.3, z * 0.6) * 0.18; cp.setXYZ(i, x * kk, y, z * kk); } cone.computeVertexNormals();
-    const peak = new THREE.Mesh(cone, MAT.snow()); peak.position.set(s[0], H(s[0], s[1]) + hh / 2 - 0.6, s[1]); peak.castShadow = true; g.add(peak);
+  // Cognara's island is crowned by crystal spires, not snow peaks — the realm stopped
+  // being a snowfield when it became the Cognitive Citadel.
+  if (biome === 'snow') {
+    const realm = realmByBiome(biome);
+    const crystalMat = new THREE.MeshStandardMaterial({ color: realm.palette.deep, emissive: realm.palette.primary, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.1, flatShading: true });
+    for (let k = 0; k < 3; k++) {
+      const s = [-5 + k * 4.5, -size * 0.55 + (k % 2) * 1.5]; spots.push([s[0], s[1], 4]);
+      const hh = 8 + k * 2.6;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(1.5 + k * 0.4, hh, 6), crystalMat);
+      spire.position.set(s[0], H(s[0], s[1]) + hh / 2 - 0.4, s[1]);
+      spire.rotation.z = (k - 1) * 0.07; spire.castShadow = true; g.add(spire);
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.5),
+        new THREE.MeshStandardMaterial({ color: realm.palette.glow, emissive: realm.palette.glow, emissiveIntensity: 1.2 }));
+      tip.position.set(s[0], H(s[0], s[1]) + hh, s[1]); g.add(tip);
+    }
   }
   if (lagoon) { const w = new THREE.Mesh(new THREE.CircleGeometry(size * 0.36, 48), new THREE.MeshPhysicalMaterial({ color: '#1a8a98', roughness: 0.05, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.86 })); w.rotation.x = -Math.PI / 2; w.position.set(size * 0.3, 0.05, size * 0.25); g.add(w); }
   // trees

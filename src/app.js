@@ -3,10 +3,11 @@ import { Engine } from './engine/renderer.js';
 import { Input, mountJoystick } from './engine/input.js';
 import { createDistrict } from './scenes/district.js';
 import { createWorldMap } from './scenes/worldmap.js';
+import { createRealmMap } from './scenes/realm-map.js';
 import { createStudio } from './scenes/studio.js';
 import { createHouse } from './scenes/house.js';
 import { createEscapeRoom } from './scenes/escape.js';
-import { MAJORS, CHAPTERS, courseById, majorById } from './data/content.js';
+import { MAJORS, COURSES, CHAPTERS, courseById, majorById, coursesOf } from './data/content.js';
 import { realmById, applyRealmTheme } from './data/realms.js';
 import { emblem } from './ui/realm-ui.js';
 import * as St from './state.js';
@@ -26,7 +27,7 @@ export const G = {
 export async function boot() {
   G.engine = new Engine(document.getElementById('game'));
   G.input = new Input(document.getElementById('game'));
-  window.G = G; window.GX = { district, worldMap, house, escapeRoom, portal, setup, title, openCourse, startMission, Panels, bossGate, closeAll };
+  window.G = G; window.GX = { district, worldMap, realmMap, house, escapeRoom, portal, setup, title, openCourse, startMission, Panels, bossGate, closeAll };
   // touch controls appear only on touch screens
   if (G.input.isTouch) {
     G.joy = mountJoystick(G.input, document.body); G.joy.style.display = 'none';
@@ -124,9 +125,45 @@ export function worldMap(focusId) {
     const map = await createWorldMap({ majors: MAJORS, myMajor: S.profile.major, labelsEl: document.getElementById('labels'), engine: G.engine });
     G.engine.setStage(map, { bloom: 0.14, bloomThreshold: 0.95, bloomRadius: 0.3 }); G.stage = map;
     G.input.onTap = null; // the map handles its own clicks/taps
-    Screens.mapUI({ map, focusId, onCourse: (courseId) => openCourse(courseId), onHome: () => G.course ? district(G.course, G.ch) : null });
+    // Clicking a realm no longer opens a list beside the map: it flies you into the
+    // realm's own map, where each course is a place you can see (see realmMap).
+    Screens.mapUI({ map, onRealm: (id) => realmMap(id), onHome: () => G.course ? district(G.course, G.ch) : null });
     if (focusId) setTimeout(() => map.focus(focusId), 300);
   }, '', { place: 'The College', region: 'Six realms, one academy', kind: 'map' });
+}
+
+/**
+ * One realm, close up: every course it owns or shares is an area on its island.
+ * The states shown here are the same ones the old side panel listed.
+ */
+export function realmMap(majorId) {
+  const major = majorById(majorId), realm = realmById(majorId);
+  return fade(async () => {
+    clearUI(); G.mode = 'realm';
+    const S = St.state();
+    const home = coursesOf(majorId);
+    const shared = COURSES.filter((c) => c.home !== majorId && c.majors.includes(majorId));
+    const areas = [...home, ...shared].map((c) => {
+      const can = St.canPlayCourse(c.id), started = !!S.courses[c.id];
+      const pr = St.courseProgress(c.id), mastery = started ? St.overall(c.id) : 0;
+      const state = !can ? 'locked' : started ? 'progress' : 'open';
+      return {
+        id: c.id, name: c.name, code: c.code, shared: c.home !== majorId || !!c.shared,
+        mine: c.home === majorId, state, mastery, districts: pr.total, bosses: pr.done,
+        stateLabel: !can ? 'View only'
+          : started ? `In progress · ${mastery}% mastery`
+          : 'Not started',
+      };
+    });
+    const map = await createRealmMap({
+      realm, major, areas, labelsEl: document.getElementById('labels'), engine: G.engine,
+      onPick: (id) => openCourse(id),
+      onHover: (a) => Screens.realmMapHover(a),
+    });
+    G.engine.setStage(map, { bloom: 0.18, bloomThreshold: 0.9, bloomRadius: 0.4 }); G.stage = map;
+    G.input.onTap = null;
+    Screens.realmMapUI({ map, realm, major, areas, onCourse: (id) => openCourse(id), onBack: () => worldMap(majorId) });
+  }, '', { place: realm.name, region: realm.world.name, kind: 'map' });
 }
 export async function openCourse(courseId) {
   const S = St.state();
@@ -164,7 +201,7 @@ export function district(courseId, chId) {
         onQuest: (q) => Panels.questDialog(q, { onAccept: () => startMission(q), onLater: () => { St.skipMission(q); toast('Okay — this quest will wait for you.'); } }),
         onTutor: () => Panels.tutor(courseId),
         onBoss: () => bossGate(courseId, ch.id),
-        onMap: () => worldMap(course.home),
+        onMap: () => realmMap(course.home),
         onLibrary: () => Panels.library(courseId, { onPersonal: (m) => startMission({ ...m, personal: true, course: courseId, ch: ch.id }) }),
       },
     });

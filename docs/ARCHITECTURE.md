@@ -11,13 +11,15 @@ three.js was kept rather than moving to Babylon.js, PlayCanvas or a native engin
             │ screens · HUD · panels · missions │  ← game-styled panels, loading cards
             └───────────────┬───────────────────┘
                             │ hooks / callbacks
-   app.js (mode controller) │  title → setup → world map → district ↔ missions → house / escape room / portal
+   app.js (mode controller) │  title → setup → College map → realm map → district ↔ missions → house / escape room / portal
                             │
      ┌──────────────────────┼─────────────────────────┐
      │ scenes/*             │ state.js (mock agents)   │
      │ studio, worldmap,    │ learner model, knowledge │
-     │ district, house,     │ tracing, recommendation, │
-     │ escape               │ assessment, planner      │
+     │ realm-map, topics,   │ tracing, recommendation, │
+     │ realm-world,         │ assessment, planner      │
+     │ district, house,     │                          │
+     │ escape               │                          │
      └──────────┬───────────┴─────────────┬───────────┘
                 │                         │
      art/* (characters, NPCs, crystals)   data/content.js (mock curriculum + items)
