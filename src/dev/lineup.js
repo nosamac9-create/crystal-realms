@@ -54,7 +54,7 @@ export async function lineup(arg) {
   else if (arg === 'badge') { cam.position.set(x0 - 0.06, 1.46, 0.58); cam.lookAt(x0 - 0.04, 1.38, 0); }
   else if (arg === 'back') { cam.position.set(x0, 1.5, -2.6); cam.lookAt(x0, 1.1, 0); }
   else if (walking) { cam.position.set(0, 1.45, list.length * 1.15 + 1.5); cam.lookAt(0, 0.85, 0); }
-  else if (petsOnly) { cam.position.set(0, 1.4, 9.2); cam.lookAt(0, 0.8, 0); }
+  else if (petsOnly) { cam.position.set(0, 1.15, 8.0); cam.lookAt(0, 0.62, 0); }
   else if (comps) { cam.position.set(0, 1.35, list.length * 1.2 + 1.0); cam.lookAt(0, 1.0, 0); }
   else { cam.position.set(0, 1.3, list.length * 1.15 + 1.5); cam.lookAt(0, 0.95, 0); }
   // name plates under the uniform lineup, so each realm is identifiable

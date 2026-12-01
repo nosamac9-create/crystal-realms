@@ -222,34 +222,37 @@ export function preloadCompanions(keys) {
  */
 function spiritise(root, P) {
   const primary = new THREE.Color(P.primary), deep = new THREE.Color(P.deep), accent = new THREE.Color(P.accent);
+  const lumOf = (m) => (m.color ? m.color.r * 0.3 + m.color.g * 0.6 + m.color.b * 0.1 : 0.5);
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
     const src = o.material;
     const name = src.name || '';
-    const lum = src.color ? src.color.r * 0.3 + src.color.g * 0.6 + src.color.b * 0.1 : 0.5;
+    const lum = lumOf(src);
     let role = 'body';
     if (/wing/i.test(name)) role = 'film';
     else if (/white/i.test(name) && /eye/i.test(name)) role = 'glow';
     else if (/eye|pupil|nose/i.test(name)) role = 'dark';
     else if (/horn|antler|claw|teeth|tusk/i.test(name)) role = 'horn';
     else if (/light|secondary|accent|stripe/i.test(name)) role = 'accent';
-    // the stag's parts are all called Material.0xx, so the antlers can only be told
-    // by being the pale one. Named packs are left to their names: a wolf is pale all
-    // over, and on luminance alone the whole animal came out as antler.
-    else if (/^material/i.test(name) && lum > 0.68) role = 'horn';
-    const key = `p${P.glow}${role}${name}${lum.toFixed(2)}`;
+    const key = `p${P.glow}${role}${name}${lum.toFixed(3)}`;
     o.material = cached(key, () => {
       if (role === 'film') return film(P);
       if (role === 'glow') return spark(P);
       if (role === 'dark') return new THREE.MeshStandardMaterial({ color: '#0B0E18', roughness: 0.35, metalness: 0.1 });
-      const base = src.color ? src.color.clone() : new THREE.Color('#888');
-      if (role === 'horn') base.lerp(primary, 0.55).lerp(new THREE.Color('#ffffff'), 0.15);
-      else if (role === 'accent') base.lerp(accent, 0.7).multiplyScalar(0.9);
-      else base.lerp(deep, 0.78).multiplyScalar(0.85);
+      // How realm-coloured and how lit a part is follows how pale it was in the pack.
+      // A flat tint plus a flat emissive erased every animal's own light-and-dark: the
+      // stag's base colours run from 0.007 to 0.33, and at one emissive for all of them
+      // the whole thing came out a single sheet of gold with no antler, hoof or eye in
+      // it. This way the antlers glow and the hooves stay dark, on any of the packs.
+      const t = Math.min(1, lum * 2.2);
+      const base = (src.color ? src.color.clone() : new THREE.Color('#888'))
+        .lerp(role === 'accent' ? accent : primary, (role === 'horn' ? 0.5 : 0.3) + 0.45 * t)
+        .lerp(deep, 0.25 * (1 - t))
+        .multiplyScalar(0.45 + 0.9 * t);
       return rimLit(new THREE.MeshPhysicalMaterial({
         color: base, emissive: new THREE.Color(P.glow),
-        emissiveIntensity: role === 'horn' ? 0.6 : role === 'accent' ? 0.34 : 0.2,
+        emissiveIntensity: (role === 'horn' ? 0.2 : 0.06) + 0.45 * t,
         roughness: role === 'horn' ? 0.1 : 0.3, metalness: 0,
         clearcoat: 1, clearcoatRoughness: 0.12, flatShading: true,
       }), P.glow, role === 'horn' ? 1.0 : 0.65);
