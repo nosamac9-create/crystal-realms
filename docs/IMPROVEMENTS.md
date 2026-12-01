@@ -122,6 +122,61 @@ Village, Sunset Canyon, Highland Keep, Blossom Hollow, Coral Lagoon).
 - **Character setup** picks a realm from crystal cards showing emblem, name, Arabic name,
   major and motto; choosing one re-themes the whole interface immediately.
 
-Known gaps, for later prompts: the 3D worlds still use their original landscapes (a
-luminous citadel for Cognara, a fortress for Aegis Hold, and so on are not built yet), and
-the characters do not yet wear realm robes.
+## The six realms, part 2 — emblems, worlds and the realm map
+
+**Step A — emblems.** All six were redrawn against the board with a rendered, three-
+dimensional treatment: layered gradients, bevelled metal frames, inner shadows, rim light
+and a realm-coloured glow, built from SVG filters. Cognara's owl, Forgehaven's dragon and
+Axiom's stag were redesigned rather than polished. Each emblem ships twice — a detailed
+220-unit drawing for panels and loading cards, and a filter-free 48-unit mark that stays
+legible in the 32 px HUD badge.
+
+**Step B — realm worlds.** Each realm's districts were rebuilt as its world from the
+board, replacing the old forest/snow/desert/castle/blossom/lagoon landscapes:
+
+| Realm | World | What the district is now |
+|---|---|---|
+| Cognara | The Cognitive Citadel | floating platforms, crystal halls, a neural orb with orbiting synapses, waterfalls of light, data pylons |
+| Aegis Hold | The Secure Fortress | rampart walls and turrets, firewall checkpoints across the road, sweeping sentry beacons, a ward dome, crenellated blockhouses |
+| Forgehaven | The Code Forge | a foundry valley: molten channels, drive gears, steam vents, conveyor rails, an anvil, workshops with glowing furnace doors |
+| Axiom | The Arcane Library | avenues of open-air stacks, lecterns with tomes circling overhead, a great orrery, carved road arches, colonnaded scholar halls |
+| Honeyvale | The Pattern Gardens | hex planting terraces, pattern pillars standing like a histogram, honeycomb trellises, pollen lights, comb pavilions |
+| Voltreach | The Network Citadel | relay towers, a node mesh wired by cables carrying packets of light, a hub ring, dish arrays, marker buoys, node stations on stilts |
+
+- **Landmarks** (`public/assets/realms/*.gltf.json`) are modelled by us in Blender from
+  primitives by script — `tools/blender/_kit.py` plus one script per landmark — exported
+  as GLB and converted by `tools/build_realm_assets.py`. No AI model or texture generation
+  was used. They ship as geometry; the realm shading is applied in code.
+- **Per-district variation.** Each realm has three layouts and three hours
+  (`VARIANTS` and `MOODS` in `src/scenes/realm-world.js`), so chapter 2 of a course is not
+  a re-run of chapter 1.
+- **Supporting engine work**, all per-realm rather than one-off: a sky tint (the physical
+  sky model only makes blue-over-warm, and the fog probe reads the tinted sky so fog and
+  aerial perspective follow it), `leafBoost`/`leafGlow`/`barkTint` for foliage that is not
+  green, a lamp colour per realm, a gradient falloff on light beams, and `treeDensity`.
+- **The college glade** behind the title and setup screens kept the golden-hour forest as
+  its own look (`GLADE`), since it is campus rather than a realm.
+
+**Step C — the realm map.** Clicking a realm on the College map used to open a list of its
+cities beside the map. It now flies the camera in and hands over to that realm's own map
+(`src/scenes/realm-map.js`): the realm's island fills the screen and every course it owns
+or shares is an area on it, with a landmark built for the course's subject
+(`src/scenes/topics.js` — a stack/queue/tree for Data Structures, a proving ground for
+Software Testing, a cipher vault for Cryptography, and so on), joined by roads. Each area
+shows its name, code and state, lights up on hover, and carries a mastery arc round its
+rim once the course is under way. Mouse and touch both work: hover or the course list to
+highlight, tap to enter, drag to turn, wheel or pinch to zoom, one button back to the
+College map. Entering a course runs exactly the flow the old buttons did.
+
+**Panel cost.** The realm map first ran at 9.9 fps against the College map's 30.7, and an
+empty scene was no faster, so it was never the 3D. The crystal panels were being
+re-rasterised every frame over the live canvas: `backdrop-filter: blur(16px)` plus three
+stacked `drop-shadow()`s. Measured one at a time at dpr 2 — three drop-shadows 15 fps, two
+24, one 31, none 34. The blur was invisible (the gem body is 94–97% opaque) so it is gone,
+the glow and depth moved into the panel's own background layers where the clip-path shapes
+them for free, and one drop-shadow is left for the realm edge, which is the only thing that
+can follow a clip-path. Realm maps now run 29–33 fps and every panel in the game is
+cheaper.
+
+Known gaps, for later prompts: the characters do not yet wear realm robes, and the house
+and escape room interiors still use the original dressing rather than their realm's.

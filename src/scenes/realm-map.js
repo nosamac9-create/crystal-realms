@@ -24,8 +24,6 @@ import { topicLandmark } from './topics.js';
    driven by ui/screens.js, so the map stays readable on a tablet.
    ================================================================== */
 
-const UP = new THREE.Vector3(0, 1, 0);
-
 export async function createRealmMap({ realm, major, areas, labelsEl, engine, onPick, onHover }) {
   await loadKits();
   labelsEl = labelsEl.appendChild(document.createElement('div'));
@@ -304,13 +302,16 @@ export async function createRealmMap({ realm, major, areas, labelsEl, engine, on
     scene, camera, areas: built, realm,
     exposure: (X.exposure ?? 1) * 1.08,
     grade: { ...X.grade, vignette: Math.min(0.34, X.grade.vignette) },
-    /** Frame one area, used when the UI wants to point at a course. */
+    /** Turn the map to face one area — the course list calls this on hover. */
     focus(id) {
       const b = built.find((x) => x.id === id); if (!b) return;
       autoSpin = false; intro.kill();
+      setHover(id);
       const target = Math.atan2(b.pos.x, b.pos.z);
-      gsap.to(stage, { duration: 1.1, ease: 'power2.inOut', _o: 0, onUpdate: () => {} });
-      orbit = target; dist = 76; height = 44; settle();
+      // shortest way round, so hovering two neighbouring rows does not spin the island
+      let d = ((target - orbit + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      const from = { o: orbit };
+      gsap.to(from, { o: orbit + d, duration: 0.9, ease: 'power2.inOut', onUpdate: () => { orbit = from.o; settle(); } });
     },
     update(dt, t) {
       sky.userData.tick(t); wind.uTime.value = t; motes.userData.tick(t, new THREE.Vector3());
