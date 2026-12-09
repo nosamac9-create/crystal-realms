@@ -1,0 +1,50 @@
+# Design files
+
+This folder holds design work for Crystal Realms. Nothing in it is loaded by the game and none of it goes into the build.
+
+- `blender/` has the Blender files for the six realm landmarks and one showcase scene.
+- `references/` has the boards and notes we used for ideas.
+
+## How each kind of asset was made
+
+| Asset | How it was made | Where the source is |
+|---|---|---|
+| Realm landmarks (six buildings) | Built in Blender by a Python script that places simple shapes. No sculpting and no AI model generator. | `tools/blender/` (one script per landmark), converted for the game by `tools/build_realm_assets.py` |
+| Characters: bodies, outfits, hair | Quaternius CC0 packs. We cut, mixed and recoloured them. | `tools/build_chars.py`, `src/art/human.js` |
+| Character animations | Quaternius CC0 animation library. We picked 23 clips and packed them into one file. | `tools/pack_clips.py` |
+| Academy uniform | Quaternius CC0 clothing with our own recoloured cloth. The collar, tie, cape and badge are drawn in code. | `tools/build_chars.py`, `src/art/uniform.js`, `src/art/cloth.js` |
+| Companions: wolf, stag, dragon, bee, spider | Quaternius CC0 models from Poly Pizza. We trimmed the animations and recoloured them in code. | `tools/build_pets.py`, `src/art/companion.js` |
+| Companion: owl (Cognara) | Drawn in code from simple shapes. | `src/art/companion.js` |
+| Houses, props, trees, plants | Quaternius CC0 village and nature kits with our own colour variants. Houses are put together by code. | `tools/build_kits.py`, `src/engine/kit.js` |
+| Ground textures, snow, plaster, palm leaf, flowers | Our own Python textures made from noise and simple drawing. | `tools/gen_textures.py` |
+| Other textures: roof, wood, cloud, brick, planks, water, bark | Free textures from BabylonJS Assets, the three.js examples and Poly Haven. | Listed in `docs/THIRD_PARTY.md` |
+| Grass clump and boulders | From the ez-tree demo assets (MIT licence). | Listed in `docs/THIRD_PARTY.md` |
+| Realm emblems, small marks and pillar icons | SVG files written as code: shapes, paths and gradients. The Cognara and Aegis emblems are computed by a script. | `src/assets/realms/`, `tools/build_emblems.py` |
+| Realm worlds, crystals, sky, water, terrain, particles | Drawn in code with three.js. | `src/scenes/`, `src/engine/`, `src/art/` |
+| Screens, HUD and panels | HTML and CSS written by us. | `src/ui/` |
+| Fonts | Open fonts from Fontsource (SIL Open Font License). | `package.json` |
+
+The full file-by-file list is in `docs/ASSET_AUDIT.md`.
+
+## Blender files
+
+| File | What is in it |
+|---|---|
+| `blender/cognara-landmark.blend` | Cognara spire |
+| `blender/aegis-landmark.blend` | Aegis Hold bastion |
+| `blender/forgehaven-landmark.blend` | Forgehaven foundry |
+| `blender/axiom-landmark.blend` | Axiom library |
+| `blender/honeyvale-landmark.blend` | Honeyvale hive |
+| `blender/voltreach-landmark.blend` | Voltreach relay tower |
+| `blender/crystal-realms-showcase.blend` | All six landmarks, the six companions and two students in uniform, with lights and three cameras |
+
+Each file has a preview picture next to it with the same name and `.png`.
+
+Things to know when you open them:
+
+- Five landmark files were made by running the landmark's script from `tools/blender/` in Blender. The rebuilt models match the ones the game ships.
+- The Cognara spire was also built in Blender by script, but that script was not saved. Its file was made by importing the model the game ships.
+- Landmarks use plain flat colours here. The game gives them their realm shading and glow when it loads them. In the showcase file only, the glowing parts were given a simple glow so they read on screen.
+- The students and companions in the showcase are copies taken from the running game in a standing pose. They are plain meshes with no skeleton, so they cannot be animated in Blender. The game files were only read, not changed.
+- The showcase has three cameras: `Camera_Hero` (everything), `Camera_Characters` (students and companions) and `Camera_Landmarks` (the six buildings from above).
+- No AI generator was used for any of these files.
