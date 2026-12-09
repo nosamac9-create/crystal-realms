@@ -8,7 +8,7 @@ Every asset and library that ships in this build is listed here with its licence
 - **Open-source code**: a library we depend on, unmodified unless stated.
 - **Modified**: a third-party asset we changed (recoloured, cut, recombined, re-encoded).
 - **Original**: made by the G13 team for this project (code, designs, palettes, procedural textures).
-- **Mock implementation**: frontend-only stand-in for something the report describes as a server or AI service. See `SIMULATED_VS_IMPLEMENTED.md`.
+- **Mock implementation**: frontend-only stand-in for something the report describes as a server or AI service.
 
 ## 3D assets and animation
 
@@ -24,7 +24,7 @@ Every asset and library that ships in this build is listed here with its licence
 
 **Companion model checks.** Each of the five pages was opened and read before download: licence "CC0 1.0", creator "Quaternius", `Animated: true`. The downloaded GLBs were then checked to carry no external image references (they are vertex-coloured only), which is also what lets them load under the strict CSP.
 
-**No CC0 owl.** Cognara's companion is an owl and there is no rigged, animated CC0 owl: Poly Pizza has eight owls, all CC-BY 3.0; OpenGameArt's owls are 2D sprites or CC-BY-SA; Quaternius has no bird pack. Cognara therefore keeps the code-built owl spirit from the previous pass until a licensed model is chosen — see `docs/reports/prompt3b.md` for the options.
+**No CC0 owl.** Cognara's companion is an owl and there is no rigged, animated CC0 owl: Poly Pizza has eight owls, all CC-BY 3.0; OpenGameArt's owls are 2D sprites or CC-BY-SA; Quaternius has no bird pack. Cognara therefore keeps the code-built owl spirit from the previous pass until a licensed model is chosen.
 
 Why Quaternius: the packs are CC0, consistently stylized (the "stylized realism" look the brief asks for), share one skeleton across characters and animations, and are complete enough to build original characters and towns rather than placeholder geometry. The GitHub mirrors were used only because the original download hosts were unreachable from the build environment; the files match the official Standard packs.
 
