@@ -48,3 +48,16 @@ Things to know when you open them:
 - The students and companions in the showcase are copies taken from the running game in a standing pose. They are plain meshes with no skeleton, so they cannot be animated in Blender. The game files were only read, not changed.
 - The showcase has three cameras: `Camera_Hero` (everything), `Camera_Characters` (students and companions) and `Camera_Landmarks` (the six buildings from above).
 - No AI generator was used for any of these files.
+
+## Reference boards
+
+**Used as reference only, not in the game.**
+
+| File | What it is |
+|---|---|
+| `references/character-vision-board.png` | Character vision board: the student uniform and how each realm colours it |
+| `references/realm-logos-board.png` | Realm logos board: the six realm emblems, names, mottos and colour swatches |
+
+These two pictures were made to agree on a direction. We looked at them for ideas and for the colour swatches. They are not loaded by the game and are not in the build. Everything the game shows was rebuilt by the methods in the table above.
+
+`references/INSPIRATION.md` lists the games whose art style inspired us.
