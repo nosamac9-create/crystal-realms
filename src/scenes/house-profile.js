@@ -20,14 +20,18 @@ const GLOW_OFFSET = new THREE.Vector3(0.3, 0.3, 0);
 // the crystal floats a little in front of the player, towards the camera
 const CRYSTAL_FORWARD = 0.35;
 
-// The knowledge crystal without its pedestal, in the realm's own colours.
-function realmCrystal(realm) {
-  const crystal = makeCrystal(90, { scale: 0.3 });
-  crystal.children.forEach((part, i) => { part.visible = i < 4; });
+function colourCrystal(crystal, realm) {
   const gem = crystal.children[0].material;
   gem.color.set(realm.palette.primary);
   gem.emissive.set(realm.palette.glow);
   gem.emissiveIntensity = 0.9;
+}
+
+// The knowledge crystal without its pedestal, in the realm's own colours.
+function realmCrystal(realm) {
+  const crystal = makeCrystal(90, { scale: 0.3 });
+  crystal.children.forEach((part, i) => { part.visible = i < 4; });
+  colourCrystal(crystal, realm);
   return crystal;
 }
 
@@ -88,6 +92,11 @@ export function createProfileCorner({ scene, realm, prop }) {
       card = null;
       crystal.visible = false;
       glow.intensity = 0;
+    },
+    /** After a change of major: the crystal and its light take the new realm's colours. */
+    setRealm(newRealm) {
+      colourCrystal(crystal, newRealm);
+      glow.color.set(newRealm.palette.glow);
     },
     /** Put a character on the editing spot, facing the camera. */
     stand(hero) {

@@ -4,7 +4,7 @@ import { currentUser } from './auth-service.js';
 import { readStored, writeStored, withBrowserSettings } from './browser-store.js';
 
 /* The logged-in player-learner (class PlayerLearner): their character,
-   display name, hint language and realm (FR2.1, FR2.2). Each function asks
+   display name, hint language and major (realm) (FR2.1, FR2.2). Each function asks
    the backend, or the mock data with VITE_USE_MOCK=true. */
 
 const playerAnswer = (answer) => (answer.player ? { player: withBrowserSettings(answer.player) } : answer);
@@ -25,6 +25,12 @@ export async function chooseCharacter({ characterType, displayName, language, ma
 export async function switchLanguage(language) {
   if (USE_MOCK) return mock.switchLanguage(language);
   return playerAnswer(await api.put('/player/language', { language }));
+}
+
+/** A change of major from Edit profile: the player moves to that major's realm. */
+export async function changeMajor(majorId) {
+  if (USE_MOCK) return mock.changeMajor(majorId);
+  return playerAnswer(await api.put('/player/major', { majorId }));
 }
 
 /** The Settings switch for voice chat with players who are not friends. Kept in this browser for now. */

@@ -3,7 +3,7 @@ import { playerRecord, sessionUserId } from './records.js';
 
 /* The mock version of player-service.js, used with VITE_USE_MOCK=true.
    The logged-in player-learner (class PlayerLearner): their character,
-   display name, hint language and realm (FR2.1, FR2.2). */
+   display name, hint language and major (realm) (FR2.1, FR2.2). */
 
 const playerRow = () => table('players').find((row) => row.userId === sessionUserId());
 
@@ -24,6 +24,14 @@ export async function chooseCharacter({ characterType, displayName, language, ma
 export async function switchLanguage(language) {
   if (!['en', 'ar'].includes(language)) return { errors: { language: 'Choose English or Arabic.' } };
   playerRow().language = language;
+  saveTables();
+  return { player: playerRecord(sessionUserId()) };
+}
+
+/** A change of major from Edit profile: the player moves to that major's realm. */
+export async function changeMajor(majorId) {
+  if (!table('majors').some((row) => row.majorId === majorId)) return { errors: { majorId: 'Choose one of the six majors.' } };
+  playerRow().majorId = majorId;
   saveTables();
   return { player: playerRecord(sessionUserId()) };
 }

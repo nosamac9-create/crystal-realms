@@ -7,7 +7,7 @@ import { loadHouseProps } from '../art/blender-props.js';
 import { realmById } from '../data/realms.js';
 import { createProfileCorner } from './house-profile.js';
 import { createRoomWalk, nearestUsable, createUseKey } from './room-walk.js';
-import { companionForMajor } from '../art/companion.js';
+import { companionForMajor, preloadCompanions } from '../art/companion.js';
 import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
 import { texturesReady, wind, tex } from '../engine/nature.js';
@@ -160,7 +160,8 @@ export async function createHouse({ look, major = 'se', placed, equipped, level,
     scene.remove(old); scene.add(hero);
     walk.player = hero;
   };
-  const hint = companionForMajor(major); hint.scale.setScalar(1.3); scene.add(hint);
+  const makeCompanion = (majorId) => { const animal = companionForMajor(majorId); animal.scale.setScalar(1.3); scene.add(animal); return animal; };
+  let hint = makeCompanion(major);
   const corner = createProfileCorner({ scene, realm: realmById(major), prop: houseProp });
   // things the player cannot walk through: fireplace, table, wardrobe, then any floor decorations
   const furniture = [{ x: 3.4, z: -3.55, hw: 1.0, hd: 0.5 }, { x: 2.6, z: -1.2, r: 0.85 }, corner.block];
@@ -217,6 +218,13 @@ export async function createHouse({ look, major = 'se', placed, equipped, level,
     // Profile editing: the player stands at the mirror and the camera comes close.
     openProfile(summaryCard, roomBeside) { corner.open(hero, summaryCard, roomBeside); },
     closeProfile() { corner.close(); },
+    /** After a change of major: the new realm's companion and crystal. The uniform comes with setLook. */
+    async setRealm(majorId) {
+      await preloadCompanions([realmById(majorId).key]);
+      scene.remove(hint);
+      hint = makeCompanion(majorId);
+      corner.setRealm(realmById(majorId));
+    },
     update(dt, t) {
       wind.uTime.value = t * 0.2;
       const free = !corner.isOpen() && !hooks.busy();

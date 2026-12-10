@@ -1,5 +1,5 @@
-"""The logged-in player-learner (class PlayerLearner): the first-login setup
-and the language of hints and explanations (FR2.1, FR2.2)."""
+"""The logged-in player-learner (class PlayerLearner): the first-login setup,
+the language of hints and explanations (FR2.1, FR2.2) and a change of major."""
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -10,7 +10,7 @@ from app.database import get_db
 from app.errors import Refused
 from app.models import Major, PlayerLearner, User
 from app.records import player_record
-from app.schemas import CharacterBody, LanguageBody
+from app.schemas import CharacterBody, LanguageBody, MajorBody
 from app.validation import character_problem, language_problem, only_problems
 
 router = APIRouter(prefix="/player", tags=["Player"])
@@ -52,5 +52,17 @@ def switch_language(body: LanguageBody, user: User = Depends(current_player), db
         raise Refused({"language": problem})
     player = player_of(db, user)
     player.language = body.language
+    db.commit()
+    return {"player": player_record(player)}
+
+
+@router.put("/major")
+def change_major(body: MajorBody, user: User = Depends(current_player), db: Session = Depends(get_db)):
+    """The player moves to another major, and so to another realm, from Edit profile."""
+    major = db.scalar(select(Major).where(Major.code == body.major_id))
+    if not major:
+        raise Refused({"majorId": "Choose one of the six majors."})
+    player = player_of(db, user)
+    player.major = major
     db.commit()
     return {"player": player_record(player)}

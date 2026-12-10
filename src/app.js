@@ -152,7 +152,7 @@ export function worldMap(focusId) {
     G.input.onTap = null; // the map handles its own clicks/taps
     // Clicking a realm no longer opens a list beside the map: it flies you into the
     // realm's own map, where each course is a place you can see (see realmMap).
-    Screens.mapUI({ map, onRealm: (id) => realmMap(id), onHome: () => G.course ? district(G.course, G.ch) : null, onSettings: openSettings });
+    Screens.mapUI({ map, onRealm: (id) => realmMap(id), onHome: () => (G.course && St.canPlayCourse(G.course) ? district(G.course, G.ch) : null), onSettings: openSettings });
     if (focusId) setTimeout(() => map.focus(focusId), 300);
   }, '', { place: 'The College', region: 'Six realms, one academy', kind: 'map' });
 }
@@ -345,11 +345,18 @@ export function house({ editing = false } = {}) {
       hooks: { busy: () => anyModal(), onNear: (near) => view?.prompt(near), onProfile: startEditing },
     });
     G.engine.setStage(stage); G.stage = stage;
-    view = Panels.houseUI(stage, { onLeave: () => district(G.course || 'ds201', G.ch || 'c2'), onProfile: startEditing });
+    view = Panels.houseUI(stage, { onLeave: leaveHouse, onProfile: startEditing });
     G.houseView = { startEditing };
     if (G.input.isTouch) setTouch(true);
     if (editing) startEditing();
   }, '', { place: 'Your house', region: 'Home' });
+}
+
+// Back to the last course, or to the map when a change of major has closed that course to the player.
+function leaveHouse() {
+  const courseId = G.course || 'ds201';
+  if (courseById(courseId) && St.canPlayCourse(courseId)) return district(courseId, G.ch || 'c2');
+  return worldMap(St.state().profile.major);
 }
 
 /** The Profile button: go to the house and start editing at the mirror. */

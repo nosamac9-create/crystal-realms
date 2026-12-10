@@ -61,6 +61,10 @@ class CharacterBody(Body):
     major_id: str = ""
 
 
+class MajorBody(Body):
+    major_id: str = ""
+
+
 class LanguageBody(Body):
     language: str = ""
 

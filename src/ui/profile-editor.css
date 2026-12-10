@@ -46,6 +46,12 @@
 }
 .profile-card .realm-emblem { width: 46px; height: 46px; }
 .profile-card .realm-emblem svg { width: 100%; height: 100%; }
+
+/* the question before a change of major (major-change.js) */
+.major-change-head { display: flex; align-items: center; gap: 12px; }
+.major-change-head .realm-emblem { width: 52px; height: 52px; flex: none; }
+.major-change-head .realm-emblem svg { width: 100%; height: 100%; }
+.major-change-actions { justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .profile-card .card-name { font-family: var(--display); font-size: 23px; line-height: 1.1; color: var(--ink); overflow-wrap: anywhere; }
 .profile-card .card-realm { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--realm-soft); }
 .profile-card .card-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin-top: 4px; font-size: 14px; color: var(--ink2); }

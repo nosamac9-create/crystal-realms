@@ -29,3 +29,17 @@ def test_switch_language_at_any_time(client, player):
 
 def test_staff_have_no_player_profile(client, admin):
     assert client.get("/player", headers=admin).status_code == 403
+
+
+def test_player_can_change_major(client, player):
+    client.post("/player/character", json=SETUP, headers=player)
+    assert client.put("/player/major", json={"majorId": "cne"}, headers=player).json()["player"]["majorId"] == "cne"
+    assert client.get("/player", headers=player).json()["player"]["majorId"] == "cne"
+    assert "majorId" in client.put("/player/major", json={"majorId": "nope"}, headers=player).json()["errors"]
+
+
+def test_every_look_option_is_saved(client, player):
+    look = {"skinTone": "deep", "hairStyle": "Hair_Long", "hairColour": "#4A2E1E"}
+    client.put("/accounts/profile", json={"characterType": "female", "look": look}, headers=player)
+    record = client.get("/player", headers=player).json()["player"]
+    assert record["characterType"] == "female" and record["look"] == look

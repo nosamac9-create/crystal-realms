@@ -1,18 +1,20 @@
 import * as St from '../state.js';
 import * as authService from '../services/auth-service.js';
-import { el, esc, toast, ui } from './dom.js';
-import { majorById } from '../data/content.js';
-import { realmById } from '../data/realms.js';
+import { el, esc, toast, ui, anyModal } from './dom.js';
+import { REALMS, realmById, applyRealmTheme } from '../data/realms.js';
 import { emblem } from './realm-ui.js';
+import { changeMajor } from './major-change.js';
 import { profileDesign, SKIN_TONES, HAIR_STYLES, HAIR_COLOURS } from '../art/human.js';
 
 /* The profile editor, shown in the house while the player stands at the mirror.
    Two side panels hold the choices, a summary card sits under the floating
    crystal, and the character in the middle changes as soon as a choice does.
-   Nothing is saved until the player presses Save, which goes to authService. */
+   Nothing is saved until the player presses Save, which goes to authService.
+   A change of major is the one exception: it is confirmed and saved on its own (major-change.js). */
 
 const LANGUAGES = [{ id: 'en', name: 'English' }, { id: 'ar', name: 'العربية' }];
 const BODIES = [{ id: 'm', name: 'Male' }, { id: 'f', name: 'Female' }];
+const MAJORS = REALMS.map((realm) => ({ id: realm.id, name: `${realm.major} · ${realm.name}` }));
 
 // One radio button drawn as a chip, or as a colour swatch when it has a colour.
 function pick(group, option, chosen) {
@@ -48,7 +50,7 @@ function summaryCard(name, realm, level) {
  */
 export function openProfileEditor({ stage, onClose }) {
   const gameState = St.state(), profile = gameState.profile;
-  const major = majorById(profile.major), realm = realmById(profile.major);
+  let realm = realmById(profile.major);
   const levelProgress = St.levelProgress();
   const savedLook = profileDesign(profile);
   const draft = { displayName: profile.displayName, lang: profile.lang || 'en', body: savedLook.sex, skin: savedLook.skin, hair: savedLook.hair, hairColor: savedLook.hairColor };
@@ -59,9 +61,9 @@ export function openProfileEditor({ stage, onClose }) {
       <h2>Your profile</h2>
       <div class="field"><label for="profile-name">Display name</label><input id="profile-name" class="input" name="displayName" maxlength="20" autocomplete="off" value="${esc(draft.displayName)}"></div>
       ${choiceGroup('Hint language', 'lang', LANGUAGES, draft.lang)}
+      ${choiceGroup('Major / Realm', 'major', MAJORS, profile.major)}
       <dl class="profile-facts">
         <dt>Email</dt><dd>${esc(profile.email || 'Not signed in')}</dd>
-        <dt>Major and realm</dt><dd>${esc(major.name)} · ${esc(realm.name)}</dd>
         <dt>Level and XP</dt><dd>Level ${gameState.level} · ${levelProgress.cur} / ${levelProgress.need} XP</dd>
       </dl>
     </section>
@@ -83,7 +85,24 @@ export function openProfileEditor({ stage, onClose }) {
   const nameInput = root.querySelector('#profile-name');
   const error = root.querySelector('.ferr');
   const showCard = () => { card.innerHTML = summaryCard(draft.displayName.trim(), realm, gameState.level); };
-  const showLook = () => stage.setLook(profileDesign({ ...draft, major: profile.major }));
+  const showLook = () => stage.setLook(profileDesign({ ...draft, major: St.state().profile.major }));
+  const majorInput = (majorId) => root.querySelector(`input[name="major"][value="${majorId}"]`);
+
+  // The new realm shows at once: colours, uniform, companion, crystal and the summary badge.
+  async function pickMajor(newMajor) {
+    const answer = await changeMajor(realmById(newMajor), realm);
+    if (!answer.player) {
+      majorInput(realm.id).checked = true;
+      if (answer.errors) error.textContent = answer.errors.majorId;
+      return;
+    }
+    St.usePlayer(answer.player);
+    realm = applyRealmTheme(realmById(newMajor));
+    stage.setRealm(newMajor);
+    showLook();
+    showCard();
+    toast(`Welcome to ${realm.name}!`);
+  }
 
   // Each body type has its own hair styles, so the hair row is drawn again.
   function changeBody() {
@@ -93,6 +112,7 @@ export function openProfileEditor({ stage, onClose }) {
 
   root.addEventListener('change', (event) => {
     const { name, value } = event.target;
+    if (name === 'major') return pickMajor(value);
     if (!(name in draft) || name === 'displayName') return;
     draft[name] = value;
     if (name === 'body') changeBody();
@@ -117,10 +137,13 @@ export function openProfileEditor({ stage, onClose }) {
     close();
   }
   function cancel() {
-    stage.setLook(savedLook);
+    // the saved look, in the uniform of the major the player has now
+    stage.setLook(profileDesign(St.state().profile));
     close();
   }
   function onKey(event) {
+    // a question on top of the editor answers Esc itself
+    if (anyModal()) return;
     if (event.key === 'Escape') { event.preventDefault(); cancel(); }
     // keep the walking keys away from the game while the player is typing
     event.stopPropagation();
