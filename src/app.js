@@ -209,7 +209,6 @@ export function district(courseId, chId) {
         onNear: (n) => { G.near = n; G.hud?.prompt(n); },
         onCrystal: (c) => Panels.crystalInfo(courseId, c),
         onQuest: (q) => Panels.questDialog(q, { onAccept: () => startMission(q), onLater: () => { St.skipMission(q); toast('Okay — this quest will wait for you.'); } }),
-        onTutor: () => Panels.tutor(courseId),
         onBoss: () => bossGate(courseId, ch.id),
         onMap: () => realmMap(course.home),
         onLibrary: () => enterLibrary(),

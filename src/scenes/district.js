@@ -9,7 +9,7 @@ import { RealTerrain, terrainMaterial, makeSkyRig, makeRealWater, makeIce, mount
 import { realHouse, realKeep, realWalls, lanterns, realMesa, MAT } from '../art/buildings.js';
 import { preloadHumans, buildHuman, profileDesign, VILLAGER_POOL } from '../art/human.js';
 import { makeVillager, makeMonster, villagerIds } from '../art/npc.js';
-import { makeGuide, preloadGuides } from '../art/guides.js';
+import { preloadGuides } from '../art/guides.js';
 import { createGuideVisits } from './guide-visit.js';
 import { warmGuidePortraits } from '../art/portrait.js';
 import { companionForBiome, preloadCompanions } from '../art/companion.js';
@@ -347,12 +347,9 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
 
   // the realm's own animal spirit, in place of the old wisp
   const hint = companionForBiome(biome); hint.scale.setScalar(1.5); scene.add(hint);
-  const tutor = makeGuide('tutor'); const tutorPos = new THREE.Vector3(4.5, 0, -6); tutorPos.y = H(4.5, -6);
-  const lect = lectern(); lect.position.copy(tutorPos).add(new THREE.Vector3(0, 0, 0.9)); lect.rotation.y = Math.PI; scene.add(lect);
-  tutor.position.copy(tutorPos); tutor.userData.baseY = tutorPos.y; tutor.rotation.y = Math.atan2(spawn.x - tutorPos.x, spawn.z - tutorPos.z); lect.rotation.y = tutor.rotation.y; lect.position.copy(tutorPos).add(new THREE.Vector3(Math.sin(tutor.rotation.y) * 0.75, 0, Math.cos(tutor.rotation.y) * 0.75)); scene.add(tutor);
-  physics.addCylinder(tutorPos.x, tutorPos.y, tutorPos.z, 0.5, 1);
   const realmKey = realmByBiome(biome).key;
-  const visits = createGuideVisits({ scene, realmKey, tutor, ground: H });
+  // the Tutor Guide only comes out here when a mission calls him; his lectern is inside the library
+  const visits = createGuideVisits({ scene, realmKey, ground: H });
   warmGuidePortraits(realmKey);
 
   // quest villagers (main + two side) and ambient villagers
@@ -376,7 +373,6 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   const interact = [];
   crystalObjs.forEach((c) => interact.push({ pos: c.obj.position, r: 2.6, label: `${c.name} — ${c.locked ? 'locked' : c.m + '%'}`, verb: 'Inspect', action: () => hooks.onCrystal(c) }));
   villagers.forEach((x) => { const it = { pos: x.v.position, r: 2.6, verb: 'Talk', get label() { return x.q ? (x.q.kind === 'main' ? 'Main quest' : 'Side quest') : 'Villager'; }, action: () => { x.v.userData.anim.play('wave', 1.2); faceTo(x.v, player.position); hint.userData.cheer?.(1.5); if (x.q) hooks.onQuest(x.q); } }; interact.push(it); });
-  interact.push({ pos: tutorPos, r: 3, label: 'Tutor Guide', verb: 'Ask', action: () => { hint.userData.cheer?.(1.5); hooks.onTutor(); } });
   interact.push({ pos: gatePos, r: 4.5, label: bossOpen ? 'Boss gate — open' : 'Boss gate — sealed', verb: bossOpen ? 'Enter' : 'Inspect', action: () => hooks.onBoss() });
   interact.push({ pos: wayPos, r: 3, label: 'Waystone — world map', verb: 'Travel', action: () => hooks.onMap() });
   // the library door: press E in front of it, or just walk into it
@@ -512,7 +508,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       out.push({ kind: 'gate', ang: (Math.atan2(gatePos.x - pp.x, -(gatePos.z - pp.z)) * 180) / Math.PI });
       return out;
     },
-    player, playerAnim: pAnim, villagers, crystals: crystalObjs, gate, tutor, realmKey,
+    player, playerAnim: pAnim, villagers, crystals: crystalObjs, gate, realmKey,
     // Off while the player is inside the library, on again when they step back out.
     setActive(on) {
       labelsEl.style.display = on ? '' : 'none';
@@ -618,16 +614,6 @@ function addSign(grp, text, hd = 2.2, height = 3.2) {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = GFX.aniso;
   const m = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 0.08), [MAT.timber('#4a3424'), MAT.timber('#4a3424'), MAT.timber('#4a3424'), MAT.timber('#4a3424'), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), MAT.timber('#4a3424')]);
   m.position.set(0, height, hd + 0.12); m.castShadow = true; grp.add(m);
-}
-function lectern() {
-  const g = new THREE.Group(); const wood = MAT.planks('#7a5a3e');
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.05, 0.22), wood); post.position.y = 0.52; g.add(post);
-  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.5), wood); foot.position.y = 0.04; g.add(foot);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), wood); top.position.set(0, 1.08, 0); top.rotation.x = -0.35; g.add(top);
-  const book = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.36), new THREE.MeshStandardMaterial({ color: '#efe6d0', roughness: 0.9 })); book.position.set(0, 1.13, 0.01); book.rotation.x = -0.35; g.add(book);
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.03, 0.4), new THREE.MeshStandardMaterial({ color: '#5a1e1e', roughness: 0.7 })); cover.position.set(0, 1.105, 0.01); cover.rotation.x = -0.35; g.add(cover);
-  g.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
-  return g;
 }
 function addBridges(scene, H) {
   const plank = new THREE.BoxGeometry(1.7, 0.1, 0.36), planks = MAT.planks('#a8885e'), rope = MAT.timber('#6a4a2e');

@@ -181,7 +181,6 @@ The realm emblems, small marks and pillar icons as SVG files.
 4. The player walks with WASD. When they are near something, the scene tells `app.js` through a hook:
    - near a crystal: show its information,
    - near a villager with a quest: show the quest,
-   - near the Tutor Guide: he offers to explain the player's weakest concepts, in the guide dialogue box,
    - near the boss gate: offer the boss challenge.
 
 ### 7. The course library
@@ -194,7 +193,7 @@ Every district has a library building with a stone porch and a door.
 4. Pressing E near something calls a hook in `app.js`:
    - a chapter bookshelf opens `chapterShelf()`: that chapter's course material, its waiting missions and its concepts,
    - the study desk opens `studyDesk()`: the player's uploaded notes, personal missions and the exam planner,
-   - the lectern calls the Tutor Guide (`Panels.tutor()`), the same dialogue as outside,
+   - the lectern calls the Tutor Guide (`Panels.tutor()`): he offers to explain the player's weakest concepts, in the guide dialogue box. He does not stand outside any more; outside he only appears when a mission calls him,
    - the door calls `leaveLibrary()`. Walking into the door does the same.
 5. `leaveLibrary()` fades again, puts the district back and stands the player just outside the door.
 6. Missions are always played outside. Starting one from a bookshelf leaves the library first.

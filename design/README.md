@@ -47,6 +47,7 @@ Each file has a preview picture next to it with the same name and `.png`.
 Things to know when you open them:
 
 - All six landmark files were made by running the landmark's script from `tools/blender/` in Blender. The rebuilt models match the ones the game ships.
+- The landmark files were built again after a fix in `tools/blender/_kit.py` that makes box faces point outwards. The shape is the same as the models the game ships, which were not exported again. The showcase file still holds the earlier copies.
 - Landmarks use plain flat colours here. The game gives them their realm shading and glow when it loads them. In the showcase file only, the glowing parts were given a simple glow so they read on screen.
 - The students, guides and companions in the showcase are copies taken from the running game in a standing pose. They are plain meshes with no skeleton, so they cannot be animated in Blender. The game files were only read, not changed.
 - The library interior is a copy of the room taken from the running game, so the layout is exactly what the player walks in. The furniture in it comes from `tools/blender/library_interior.py`. The ceiling is in its own collection and is hidden in renders so the cameras can see in. The wood shows as a plain colour here; the game adds the wood texture.
