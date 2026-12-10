@@ -23,7 +23,6 @@ function settingsHtml(profile) {
       switchButton('data-language', 'en', 'English', profile.lang === 'en') + switchButton('data-language', 'ar', 'العربية', profile.lang === 'ar'))}
     ${settingRow('Voice chat with non-friends', 'Off by default. Voice is never recorded.',
       switchButton('data-voice', 'off', 'Off', !profile.voiceNonFriends) + switchButton('data-voice', 'allow', 'Allow', !!profile.voiceNonFriends))}
-    <div class="card"><b>Play on any device</b><br><span class="small muted">Your progress is saved after every mission. Log in on a laptop or tablet to carry on where you stopped.</span></div>
     <details class="card"><summary><b>Credits</b></summary><p class="small muted" style="margin:8px 0 0">${CREDITS}</p></details>
     <div class="row" style="justify-content:space-between"><button class="btn paper" data-edit-profile>Edit profile</button><button class="btn coral" data-log-out>Log out</button></div></div>`;
 }
