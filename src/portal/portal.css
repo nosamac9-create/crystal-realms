@@ -14,7 +14,7 @@
 .portal :focus-visible { outline: 3px solid #1c6fb8; outline-offset: 2px; }
 .portal .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* ---------- side menu ---------- */
+/* side menu */
 .portal .p-side { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-3); background: linear-gradient(180deg, #2a241e, #17130f); color: #efe6d6; }
 .portal .p-brand { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-1) var(--space-3); font-family: var(--display); font-weight: 700; font-size: 20px; color: #fff; }
 .portal .p-brand i { flex: none; width: 26px; height: 26px; border-radius: 9px; transform: rotate(45deg) scale(.8); background: linear-gradient(160deg, #8ff6ee, #22b8ae); }
@@ -30,7 +30,7 @@
 .portal .p-side .foot button { justify-content: center; border: 2px solid rgba(255, 255, 255, .3); color: #fff; }
 .portal .p-side :focus-visible { outline-color: #8ff6ee; }
 
-/* ---------- page area ---------- */
+/* page area */
 .portal .p-main { overflow: auto; padding: var(--space-5) var(--space-6) 48px; }
 .portal .p-page > div, .portal .p-stack { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
 .portal .p-top p { color: var(--p-muted); margin-top: var(--space-1); max-width: 78ch; }
@@ -51,7 +51,7 @@
 .portal .p-empty { padding: var(--space-4); border: 2px dashed var(--p-line); border-radius: var(--radius-field); color: var(--p-muted); text-align: center; }
 .portal .p-crumbs h2 { font-size: 24px; display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 
-/* ---------- buttons: one height, so a row of them lines up ---------- */
+/* buttons: one height, so a row of them lines up */
 .portal .pb { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-5); border: 2px solid var(--p-green); border-radius: var(--radius-pill); background: var(--p-green); color: #fff; font: inherit; font-weight: 800; white-space: nowrap; cursor: pointer; }
 .portal .pb.sec { background: #fff; color: var(--p-green); }
 .portal .pb.ok { background: #23803f; border-color: #23803f; }
@@ -61,7 +61,7 @@
 .portal .p-filter { min-height: 36px; padding: 0 var(--space-4); border: 2px solid var(--p-line); border-radius: var(--radius-pill); background: #fff; color: var(--p-muted); font: inherit; font-weight: 700; cursor: pointer; }
 .portal .p-filter[aria-pressed='true'] { border-color: var(--p-green); background: var(--p-green); color: #fff; }
 
-/* ---------- forms: label above its control, hint and error below ---------- */
+/* forms: label above its control, hint and error below */
 .portal .p-form { display: grid; gap: var(--space-3); align-content: start; }
 .portal .p-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
 .portal .p-add { margin-top: var(--space-2); padding-top: var(--space-4); border-top: 2px solid #efe4cc; }
@@ -77,7 +77,7 @@
 .portal .p-err { font-size: 13.5px; font-weight: 700; color: var(--p-red); }
 .portal .p-err:empty { display: none; }
 
-/* ---------- tables and status chips ---------- */
+/* tables and status chips */
 .portal .p-table { overflow-x: auto; }
 .portal .pt { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .portal .pt th { text-align: start; font-size: 12.5px; color: var(--p-muted); font-weight: 800; padding: var(--space-2) var(--space-3); border-bottom: 2px solid #efe4cc; white-space: nowrap; }
@@ -96,7 +96,7 @@
 .portal .p-notices { border-color: #ecc98a; background: #fffaf0; }
 .portal .p-notices ul { display: grid; gap: var(--space-1); padding-inline-start: var(--space-4); list-style: disc; }
 
-/* ---------- lists and the curriculum tree ---------- */
+/* lists and the curriculum tree */
 .portal .p-list { display: grid; gap: var(--space-1); }
 .portal .p-list.plain li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; padding: var(--space-2) 0; border-bottom: 1px solid #f2e9d6; font-size: 14px; }
 .portal .p-item { display: grid; gap: 2px; width: 100%; padding: var(--space-3); border: 2px solid transparent; border-radius: var(--radius-field); background: var(--p-soft); color: var(--p-ink); font: inherit; text-align: start; cursor: pointer; }
@@ -114,7 +114,7 @@
 .portal .tree-name { flex: 1; min-width: 0; min-height: 36px; padding: var(--space-1) var(--space-2) var(--space-1) 0; border: 0; background: none; color: var(--p-ink); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
 .portal .tree-name small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--p-muted); }
 
-/* ---------- material preview, numbers and bars ---------- */
+/* material preview, numbers and bars */
 .portal .p-sheets { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); max-width: 720px; }
 .portal .p-sheet { aspect-ratio: 3 / 4; display: grid; gap: 6px; align-content: start; padding: var(--space-3); border: 2px solid #e6d9bf; border-radius: 10px; background: #fffdf8; }
 .portal .p-sheet i { height: 6px; border-radius: 3px; background: #efe4cc; }
@@ -126,7 +126,7 @@
 .portal .pbar i { display: block; height: 100%; background: #2f9a4a; }
 .portal .pbar.warn i { background: #f2b134; }
 
-/* ---------- confirm dialog ---------- */
+/* confirm dialog */
 .portal .p-dialog { width: min(480px, calc(100vw - 32px)); padding: var(--space-5); border: 2px solid #e6d9bf; border-radius: var(--radius-card); background: #fff; color: var(--p-ink); }
 .portal .p-dialog::backdrop { background: rgba(26, 20, 12, .55); }
 .portal .p-dialog form { display: grid; gap: var(--space-4); }

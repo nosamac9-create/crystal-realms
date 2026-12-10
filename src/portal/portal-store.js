@@ -52,7 +52,7 @@ export function portalStore() {
 }
 export const savePortal = () => St.save();
 
-/* ---------------- curriculum tree (FR15.1) ---------------- */
+// curriculum tree (FR15.1)
 /** The top of the tree: a node that holds the majors. */
 export const curriculumRoot = () => ({ kind: 'root', id: null, name: 'All majors', children: portalStore().curriculum });
 
@@ -139,7 +139,7 @@ export function deleteNode(id) {
   savePortal();
 }
 
-/* ---------------- concept map of a chapter ---------------- */
+// concept map of a chapter
 // true when the concept already needs the other one, directly or through other concepts
 function needs(concepts, concept, otherId) {
   return concept.pre.some((id) => id === otherId || needs(concepts, concepts.find((c) => c.id === id) || { pre: [] }, otherId));
@@ -162,7 +162,7 @@ export function confirmConceptMap(chapterId) {
   savePortal();
 }
 
-/* ---------------- course material (FR15.2, FR15.4 to FR15.7) ---------------- */
+// course material (FR15.2, FR15.4 to FR15.7)
 // Files chosen in this visit, by material id, so "Open file" can show the real PDF. They are not saved.
 const openFiles = new Map();
 export const fileOf = (materialId) => openFiles.get(materialId) || null;
@@ -196,7 +196,7 @@ export function rejectMaterial(materialId, reviewer, comment) {
   notifyAdmins(record, `${reviewer} rejected ${record.file}.`);
 }
 
-/* ---------------- notices for Admins (FR15.6) ---------------- */
+// notices for Admins (FR15.6)
 function notifyAdmins(record, text) {
   portalStore().notices.unshift({ id: `n${Date.now()}`, materialId: record.id, text, read: false });
   savePortal();
