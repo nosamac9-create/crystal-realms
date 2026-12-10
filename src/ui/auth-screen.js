@@ -53,8 +53,8 @@ const VIEWS = {
 
   'reset-sent': ({ values }) => `<div class="stack">
     <h2>Check your email</h2>
-    <div class="card hl" role="status">If <b>${esc(values.email)}</b> has an account, a reset link is on its way. The link works once.</div>
-    ${authService.resetLinkIsEmailed ? '<p class="small muted">Open the link in the email to choose a new password. It stops working after 30 minutes.</p>'
+    <div class="card hl" role="status">If this email is registered, we've sent a link to <b>${esc(values.email)}</b>. The link works once.</div>
+    ${authService.resetLinkIsEmailed ? '<p class="small muted">Open the link in the email to choose a new password. It stops working after 30 minutes. If nothing arrives in a few minutes, look in your spam folder.</p>'
     : `<p class="small muted">This is a demo, so no email is really sent. Use the button below in place of the link.</p>
     <button type="button" class="btn gold" data-go="reset-new">Open the reset link</button>`}
     <button type="button" class="link" data-go="login">Back to log in</button>

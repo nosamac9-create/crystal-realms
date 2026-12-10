@@ -88,11 +88,12 @@ def forgot_password(body: EmailBody, db: Session = Depends(get_db)):
     user = find_by_email(db, body.email)
     if user and user.is_active:
         link = new_reset_link(db, user)
+        player = db.get(PlayerLearner, user.user_id)
+        if not send_reset_link(user.email, link, user.name, player.language if player else "en"):
+            # the link never left the server, so it is not kept
+            db.rollback()
+            raise Refused({"email": "We could not send the email right now. Please try again in a few minutes."}, status=502)
         db.commit()
-        try:
-            send_reset_link(user.email, link)
-        except OSError:
-            raise Refused({"email": "The reset email could not be sent. Try again later."}, status=502)
     return {"sent": True}
 
 

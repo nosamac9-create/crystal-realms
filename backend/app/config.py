@@ -32,7 +32,8 @@ S3_BUCKET = setting("S3_BUCKET", "course-materials")
 SMTP_HOST = setting("SMTP_HOST")
 SMTP_PORT = int(setting("SMTP_PORT", "587"))
 SMTP_USER = setting("SMTP_USER")
-SMTP_PASSWORD = setting("SMTP_PASSWORD")
+# Gmail shows an app password in groups of four letters; the spaces are not part of it
+SMTP_PASSWORD = setting("SMTP_PASSWORD").replace(" ", "")
 SMTP_FROM = setting("SMTP_FROM")
 
 FRONTEND_URL = setting("FRONTEND_URL", "http://localhost:5173")
