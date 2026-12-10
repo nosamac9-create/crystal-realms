@@ -19,13 +19,13 @@ function pick(group, option, chosen) {
   const face = option.swatch
     ? `<span class="swatch" style="--swatch:${option.swatch}" title="${esc(option.name)}"><span class="sr-only">${esc(option.name)}</span></span>`
     : `<span>${esc(option.name)}</span>`;
-  return `<label class="gem-pick"><input type="radio" name="${group}" value="${option.id}" ${checked}>${face}</label>`;
+  return `<label class="option-pill"><input type="radio" name="${group}" value="${option.id}" ${checked}>${face}</label>`;
 }
 
 const picks = (group, options, chosen) => options.map((option) => pick(group, option, chosen)).join('');
 
 function choiceGroup(title, group, options, chosen) {
-  return `<fieldset class="choice" data-group="${group}"><legend>${title}</legend><div class="gem-picks">${picks(group, options, chosen)}</div></fieldset>`;
+  return `<fieldset class="choice" data-group="${group}"><legend>${title}</legend><div class="option-pills">${picks(group, options, chosen)}</div></fieldset>`;
 }
 
 // Average mastery over the courses the player has started.
@@ -53,7 +53,7 @@ export function openProfileEditor({ stage, onClose }) {
   const draft = { displayName: profile.displayName, lang: profile.lang || 'en', body: saved.sex, skin: saved.skin, hair: saved.hair, hairColor: saved.hairColor };
 
   const root = el(`<form class="profile-editor" novalidate aria-label="Edit profile">
-    <aside class="profile-card crystal" aria-live="polite"></aside>
+    <aside class="profile-card panel" aria-live="polite"></aside>
     <section class="profile-side panel left">
       <h2>Your profile</h2>
       <div class="field"><label for="profile-name">Display name</label><input id="profile-name" class="input" name="displayName" maxlength="20" autocomplete="off" value="${esc(draft.displayName)}"></div>
@@ -87,7 +87,7 @@ export function openProfileEditor({ stage, onClose }) {
   // Each body type has its own hair styles, so the hair row is drawn again.
   function changeBody() {
     draft.hair = HAIR_STYLES[draft.body][0].id;
-    root.querySelector('[data-group="hair"] .gem-picks').innerHTML = picks('hair', HAIR_STYLES[draft.body], draft.hair);
+    root.querySelector('[data-group="hair"] .option-pills').innerHTML = picks('hair', HAIR_STYLES[draft.body], draft.hair);
   }
 
   root.addEventListener('change', (event) => {

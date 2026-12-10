@@ -15,21 +15,21 @@
 
 .choice { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 7px; }
 .choice legend, .profile-facts dt { padding: 0; font-weight: 700; font-size: 13.5px; letter-spacing: 0.04em; color: var(--ink2); }
-.gem-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.option-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* a radio button drawn as a gem-cut chip; the real input stays focusable underneath */
-.gem-pick { position: relative; cursor: pointer; }
-.gem-pick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.gem-pick > span {
+/* a radio button drawn as a pill; the real input stays focusable underneath */
+.option-pill { position: relative; cursor: pointer; }
+.option-pill input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.option-pill > span {
   display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 42px; padding: 0 15px;
-  clip-path: var(--gem-sm); background: rgba(0, 0, 0, 0.36); box-shadow: inset 0 0 0 1px var(--line-soft);
+  border-radius: var(--radius-pill); background: rgba(0, 0, 0, 0.36); box-shadow: inset 0 0 0 1px var(--line-soft);
   color: var(--ink2); font-weight: 700;
 }
-.gem-pick input:checked + span { background: var(--realm-primary-24); box-shadow: inset 0 0 0 2px var(--realm-glow); color: var(--ink); }
-.gem-pick input:focus-visible + span { box-shadow: inset 0 0 0 3px var(--realm-accent); }
-.gem-pick .swatch { padding: 0; background: var(--swatch); }
-.gem-pick input:checked + .swatch { background: var(--swatch); }
-.gem-pick input:checked + .swatch::after { content: '✓'; font-weight: 800; color: #fff; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+.option-pill input:checked + span { background: var(--realm-primary-24); box-shadow: inset 0 0 0 2px var(--realm-glow); color: var(--ink); }
+.option-pill input:focus-visible + span { outline: 2px solid var(--realm-accent); outline-offset: 2px; }
+.option-pill .swatch { width: 42px; min-width: 0; padding: 0; background: var(--swatch); }
+.option-pill input:checked + .swatch { background: var(--swatch); }
+.option-pill input:checked + .swatch::after { content: '✓'; font-weight: 800; color: #fff; text-shadow: 0 0 4px #000, 0 0 2px #000; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .profile-facts { display: grid; gap: 2px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); }
@@ -41,7 +41,7 @@
 /* the summary that hangs under the realm crystal; the house scene sets --crystal-x and --crystal-y */
 .profile-card {
   position: fixed; left: var(--crystal-x, 62%); top: var(--crystal-y, 55%); transform: translateX(-50%);
-  width: 176px; padding: 12px 12px 14px; clip-path: var(--gem-md);
+  width: 176px; padding: 12px 12px 14px; border-radius: var(--radius-card);
   display: grid; justify-items: center; gap: 3px; text-align: center; pointer-events: none !important;
 }
 .profile-card .realm-emblem { width: 46px; height: 46px; }

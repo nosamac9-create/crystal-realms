@@ -17,22 +17,22 @@ function sixRealmStripe() {
 }
 
 /**
- * A guide's portrait in a crystal frame, with their name plate under it.
+ * A guide's portrait in a rounded frame, with their name plate under it.
  * @param {'tutor'|'hint'} kind
  * @param {string} realmKey  the realm the player is in
  */
 export function guidePlate(kind, realmKey) {
   const guide = GUIDES[kind];
   const plate = el(`<figure class="guide-plate ${kind}">
-    <div class="guide-frame"><div class="guide-gem"></div></div>
+    <div class="guide-frame"><div class="guide-picture"></div></div>
     <figcaption><b>${esc(guide.name)}</b><span>${esc(guide.role)}</span><i class="guide-stripe"></i></figcaption>
   </figure>`);
-  plate.querySelector('.guide-gem').appendChild(guidePortrait(kind, realmKey));
+  plate.querySelector('.guide-picture').appendChild(guidePortrait(kind, realmKey));
   if (kind === 'tutor') plate.style.setProperty('--guide-stripe', sixRealmStripe());
   return plate;
 }
 
-/** A small portrait gem, for the notes a guide leaves inside a panel. */
+/** A small round portrait, for the notes a guide leaves inside a panel. */
 export function guideFace(kind, realmKey) {
   const face = el(`<span class="guide-face ${kind}"></span>`);
   face.appendChild(guidePortrait(kind, realmKey, FACE_PIXELS));

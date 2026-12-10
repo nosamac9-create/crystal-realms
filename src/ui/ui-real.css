@@ -238,11 +238,6 @@ pre.code { background: #0f1316; color: #e6e1d6; border: 1px solid var(--line-sof
 .ld-tip { margin: 48px auto 0; max-width: 46ch; font-size: 15px; line-height: 1.5; color: rgba(243, 234, 216, 0.78); font-style: italic; }
 @media (prefers-reduced-motion: reduce) { .ld-gem { animation: none; } }
 
-/* ---------- game frame on panels: inner gilt rule + corner crystals ---------- */
-.panel { outline: 1px solid rgba(214, 178, 110, 0.2); outline-offset: -7px;
-  --gem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M6 0 L12 6 L6 12 L0 6Z' fill='%23d6b26e' fill-opacity='.85'/%3E%3Cpath d='M6 2.5 L9.5 6 L6 9.5 L2.5 6Z' fill='%231a1510'/%3E%3C/svg%3E");
-  background: var(--gem) 1px 1px / 12px no-repeat, var(--gem) calc(100% - 1px) 1px / 12px no-repeat, var(--gem) 1px calc(100% - 1px) / 12px no-repeat, var(--gem) calc(100% - 1px) calc(100% - 1px) / 12px no-repeat, var(--glass); }
-
 /* ---------- portrait tablets: the explorer stays visible above a bottom sheet ---------- */
 @media (orientation: portrait) {
   .setup { grid-template-columns: 1fr; grid-template-rows: 1fr auto; align-items: end; padding: 2vh 4vw; overflow: hidden; }

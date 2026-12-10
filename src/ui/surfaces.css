@@ -1,0 +1,124 @@
+/* The shared shapes of the whole interface.
+   One panel, one card, one button, one field, one window header and one
+   spacing scale. Every screen uses these, so a change here changes them all.
+   Colours are not set here: they come from the --realm-* variables in realms.css. */
+:root {
+  /* spacing scale: gaps and paddings use one of these six steps */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-panel: 24px;
+  --radius-card: 16px;
+  --radius-field: 12px;
+  --radius-pill: 999px;
+
+  /* heights of buttons, fields and toggles, so a row of them lines up */
+  --control: 46px;
+  --control-sm: 38px;
+  --control-xs: 32px;
+}
+
+/* ---------- panel: windows, dialogs and side panels ---------- */
+.panel {
+  position: relative;
+  padding: var(--space-5);
+  border: 1px solid var(--realm-primary-45);
+  border-radius: var(--radius-panel);
+  background:
+    radial-gradient(130% 80% at 50% -10%, var(--realm-primary-24), transparent 62%),
+    radial-gradient(90% 70% at 110% 110%, var(--realm-accent-20), transparent 60%),
+    linear-gradient(180deg, rgba(13, 13, 19, 0.94), rgba(8, 8, 13, 0.97));
+  /* the realm glow is a shadow, which is cheap to draw over the 3D scene */
+  box-shadow: inset 0 0 0 1px var(--realm-glow-18), 0 0 24px var(--realm-glow-18), 0 18px 48px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ---------- card: a block inside a panel ---------- */
+.card { padding: var(--space-4); border-radius: var(--radius-card); }
+
+/* ---------- window header: icon, title, extras, and room for the close button ---------- */
+.head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3);
+  min-height: 40px; margin: 0 0 var(--space-4); padding-inline-end: 56px;
+}
+.head > svg, .head > .medal { flex: none; }
+.head > svg { color: var(--realm-glow); }
+.head h2 { margin: 0; }
+/* the close button sits on the header row, in the panel's top corner */
+.close {
+  position: absolute; top: var(--space-5); right: var(--space-5); z-index: 2;
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border-radius: 50%; line-height: 1;
+}
+[dir='rtl'] .close { right: auto; left: var(--space-5); }
+
+/* ---------- buttons: pills in three sizes ---------- */
+.btn { min-height: var(--control); padding: 0 var(--space-5); border-radius: var(--radius-pill); line-height: 1.15; }
+.btn.sm { min-height: var(--control-sm); padding: 0 var(--space-4); border-radius: var(--radius-pill); }
+.btn.xs { min-height: var(--control-xs); padding: 0 var(--space-3); border-radius: var(--radius-pill); }
+.tabs { gap: var(--space-2); margin-bottom: var(--space-4); }
+.tabs button { min-height: var(--control); border-radius: var(--radius-pill); }
+
+/* ---------- toggles: a pill holding pill choices ---------- */
+.seg { padding: var(--space-1); gap: var(--space-1); border-radius: var(--radius-pill); }
+.seg button { min-height: var(--control-sm); padding: 0 var(--space-4); border-radius: var(--radius-pill); }
+.pick { gap: var(--space-3); }
+.pick button { min-height: 56px; border-radius: var(--radius-card); }
+
+/* ---------- fields ---------- */
+.field { gap: var(--space-2); }
+.input { min-height: var(--control); padding: 0 var(--space-4); border-radius: var(--radius-field); }
+textarea.input { padding: var(--space-3) var(--space-4); line-height: 1.5; resize: vertical; }
+.ferr:empty { display: none; }
+
+/* ---------- small labels ---------- */
+.chip, .ribbon { border-radius: var(--radius-pill); }
+.ribbon { padding: 3px var(--space-3); }
+
+/* ---------- layout helpers ---------- */
+.stack { gap: var(--space-3); }
+.row { gap: var(--space-3); }
+.spread { gap: var(--space-4); }
+.grid2 { gap: var(--space-4); }
+.grid3 { gap: var(--space-4); }
+
+/* ---------- HUD and top bars ---------- */
+.hud-top { top: var(--space-4); left: var(--space-4); right: var(--space-4); align-items: center; gap: var(--space-3); }
+.me { border-radius: var(--radius-pill); }
+.hud-realm { border-radius: var(--radius-pill); }
+.compass { border-radius: var(--radius-pill); }
+.hud-btns { gap: var(--space-2); }
+.hbtn { width: var(--control); height: var(--control); border-radius: 50%; }
+.hbtn .tip { top: calc(var(--control) + 6px); border-radius: var(--space-2); }
+.place { top: 84px; left: var(--space-4); padding: var(--space-2) var(--space-4); border-radius: var(--radius-card); }
+.tracker { top: 158px; left: var(--space-4); gap: var(--space-2); }
+.tq { padding: var(--space-3); border-radius: var(--radius-card); }
+.prompt { border-radius: var(--radius-pill); }
+.prompt kbd { border-radius: var(--radius-pill); }
+.toast { padding: var(--space-3) var(--space-5); border-radius: var(--radius-card); }
+.tag3d { border-radius: var(--radius-field); }
+
+/* ---------- mission pieces ---------- */
+.mtitle, .hpbar { border-radius: var(--radius-card); }
+.mtitle .ic { border-radius: var(--radius-field); }
+.opt, .seqline, .mnode { border-radius: var(--radius-card); }
+.opt .k { border-radius: 50%; }
+pre.code, .kn-canvas, .portrait, .bubble { border-radius: var(--radius-card); }
+
+/* ---------- house and escape room pieces ---------- */
+.slot, .inv button, .msg { border-radius: var(--radius-card); }
+.quick button { border-radius: var(--radius-pill); }
+
+@media (max-width: 1100px) {
+  .hbtn { width: 42px; height: 42px; }
+}
+@media (max-width: 900px), (orientation: portrait) {
+  .panel { padding: var(--space-4); }
+  .close { top: var(--space-4); right: var(--space-4); }
+  [dir='rtl'] .close { left: var(--space-4); }
+}

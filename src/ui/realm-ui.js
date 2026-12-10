@@ -71,11 +71,11 @@ export function scopeRealm(el, realm) {
 /**
  * A selectable realm card: emblem, name, Arabic name, motto and pillars.
  * Rendered as a real <button> so it is keyboard reachable and announces its
- * pressed state; the crystal silhouette is purely decorative CSS on top.
+ * pressed state.
  */
 export function realmCard(realm, { selected = false, attr = 'data-m' } = {}) {
   const v = Object.entries(realmVars(realm)).map(([k, x]) => `${k}:${x}`).join(';');
-  return `<button type="button" class="realm-card crystal-sm" ${attr}="${realm.id}" style="${v}"
+  return `<button type="button" class="realm-card" ${attr}="${realm.id}" style="${v}"
             aria-pressed="${selected}" data-realm="${realm.key}">
     <span class="rc-glow" aria-hidden="true"></span>
     ${emblem(realm, 'rc-emblem')}

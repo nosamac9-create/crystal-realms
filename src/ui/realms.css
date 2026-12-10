@@ -1,15 +1,13 @@
-/* ==================================================================
-   Realm theming + crystal panels.
+/* Realm colours.
 
-   Every surface reads its colour from --realm-* custom properties, set
+   Every surface reads its colour from the --realm-* custom properties, set
    on :root from the player's realm (see data/realms.js applyRealmTheme).
-   Any subtree can override them to show a different realm — that is how
+   Any subtree can override them to show a different realm: that is how
    visiting another realm accents the location UI without touching the
    rest of the interface.
 
-   Defaults below are Forgehaven, so the UI is themed before a profile
-   exists (title screen, first load).
-   ================================================================== */
+   The defaults below are Forgehaven, so the UI is themed before a profile
+   exists (title screen, first load). Shapes and spacing are in surfaces.css. */
 :root {
   --realm-ink: #0C172F;
   --realm-deep: #154288;
@@ -27,60 +25,7 @@
   --realm-accent-50: rgba(250, 169, 62, 0.5);
   --realm-deep-55: rgba(21, 66, 136, 0.55);
 
-  /* gem silhouettes: octagonal, corners cut at a facet angle */
-  --gem-lg: polygon(26px 0, calc(100% - 26px) 0, 100% 22px, 100% calc(100% - 22px),
-                    calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 22px), 0 22px);
-  --gem-md: polygon(18px 0, calc(100% - 18px) 0, 100% 15px, 100% calc(100% - 15px),
-                    calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 15px), 0 15px);
-  --gem-sm: polygon(12px 0, calc(100% - 12px) 0, 100% 10px, 100% calc(100% - 10px),
-                    calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 10px), 0 10px);
 }
-
-/* ---------- the crystal surface ----------
-   Everything lives in the element's own `background` and `filter`, with no
-   positioned pseudo-elements. That matters because several panels scroll:
-   an absolutely-positioned interior scrolls away with the content and exposes
-   the bare edge gradient underneath, whereas a background stays put.
-   The lit rim is stacked drop-shadows rather than a border, because
-   drop-shadow follows the clipped silhouette and a border does not. */
-.panel,
-.crystal {
-  position: relative;
-  border: 0 !important;
-  border-radius: 0 !important;
-  clip-path: var(--gem-lg);
-  outline: none !important;
-  background:
-    /* facet lines running off each cut corner */
-    linear-gradient(135deg, var(--realm-glow-35) 0 1.6px, transparent 1.6px) left 0 top 26px / 46px 46px no-repeat,
-    linear-gradient(225deg, var(--realm-glow-35) 0 1.6px, transparent 1.6px) right 0 top 26px / 46px 46px no-repeat,
-    linear-gradient(45deg,  var(--realm-glow-35) 0 1.6px, transparent 1.6px) left 0 bottom 26px / 46px 46px no-repeat,
-    linear-gradient(315deg, var(--realm-glow-35) 0 1.6px, transparent 1.6px) right 0 bottom 26px / 46px 46px no-repeat,
-    /* inner rim light hugging the cut silhouette, and a floor shadow inside the gem.
-       These used to be drop-shadows; as background layers the clip-path shapes them
-       just the same and they cost nothing to repaint. */
-    radial-gradient(118% 108% at 50% 50%, transparent 52%, var(--realm-glow-18) 86%, var(--realm-primary-24) 100%),
-    linear-gradient(0deg, rgba(0, 0, 0, 0.5), transparent 32%),
-    /* realm tint washes */
-    radial-gradient(130% 80% at 50% -10%, var(--realm-primary-24), transparent 62%),
-    radial-gradient(90% 70% at 110% 110%, var(--realm-accent-20), transparent 60%),
-    /* the body of the gem */
-    linear-gradient(180deg, rgba(13, 13, 19, 0.94), rgba(8, 8, 13, 0.97)) !important;
-  /* One filter, and no backdrop blur.
-     The blur was invisible anyway (the body is 94-97% opaque) and the browser re-ran it
-     every frame over the live 3D scene. Each drop-shadow re-rasterises the whole clipped
-     panel per frame too: measured on the realm map, three of them ran at 15 fps, two at
-     24 and one at 31, with everything else unchanged. So the realm edge keeps its
-     drop-shadow — only a filter follows a clip-path — and the glow and the depth moved
-     into the background layers above. */
-  filter: drop-shadow(0 0 2.5px var(--realm-primary));
-}
-.crystal-md { clip-path: var(--gem-md); }
-.crystal-sm { clip-path: var(--gem-sm); }
-
-/* panel internals keep their spacing but sit above the facet layers */
-.panel { padding: 28px 30px; }
-.panel > * { position: relative; z-index: 1; }
 
 /* ---------- realm-coloured UI chrome ---------- */
 .panel h2, .panel h3, .h { color: var(--realm-cream); }
@@ -88,19 +33,15 @@
   border-color: var(--realm-primary-45) !important;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.3), 0 0 14px var(--realm-glow-18);
 }
-.hbtn { clip-path: var(--gem-sm); }
 .hbtn:hover { background: var(--realm-primary-24) !important; color: var(--realm-glow); }
 .hbtn[aria-pressed='true'] { background: var(--realm-primary-24) !important; }
-.me { clip-path: var(--gem-sm); }
 .me .medal {
   background: radial-gradient(circle at 40% 30%, var(--realm-glow), var(--realm-primary) 55%, var(--realm-deep)) !important;
   color: #0b0b10;
 }
 .me .xp i { background: linear-gradient(90deg, var(--realm-primary), var(--realm-glow)) !important; }
-.place { clip-path: var(--gem-sm); border-color: var(--realm-primary-45) !important; }
+.place { border-color: var(--realm-primary-45) !important; }
 .place b { color: var(--realm-cream); }
-.tq { clip-path: var(--gem-sm); }
-.btn { border-radius: 0; clip-path: var(--gem-sm); }
 .btn.gold { --c: var(--realm-primary); --d: var(--realm-deep); color: #0b0b10; border-color: var(--realm-glow-35); }
 .btn.teal, .btn:not(.gold):not(.coral):not(.plum):not(.paper) { --c: var(--realm-deep); --d: var(--realm-ink); }
 .btn.paper { border-color: var(--realm-primary-45); }
@@ -113,13 +54,11 @@
 .chip.teal { background: var(--realm-primary-12); border-color: var(--realm-primary-45); color: var(--realm-glow); }
 .ribbon.teal, .ribbon.gold { background: linear-gradient(180deg, var(--realm-primary), var(--realm-deep)); color: #0b0b10; }
 .mbar .fi { background: linear-gradient(90deg, var(--realm-primary), var(--realm-glow)) !important; box-shadow: 0 0 8px var(--realm-glow-35) !important; }
-.card { background: var(--realm-primary-12); border-color: var(--realm-primary-45); border-radius: 0; clip-path: var(--gem-sm); }
+.card { background: var(--realm-primary-12); border-color: var(--realm-primary-45); }
 .card.hl { border-color: var(--realm-glow); background: var(--realm-glow-18); }
-.seg { border-radius: 0; clip-path: var(--gem-sm); }
 .seg button[aria-pressed='true'] { background: var(--realm-primary-24); color: var(--realm-glow); box-shadow: inset 0 0 0 1px var(--realm-primary-45); }
-.toast { clip-path: var(--gem-sm); }
 .toast b, .toast .ico { color: var(--realm-glow); }
-.close { border-radius: 0; clip-path: var(--gem-sm); border-color: var(--realm-primary-45); }
+.close { border-color: var(--realm-primary-45); }
 .close:hover { background: var(--realm-primary-24); border-color: var(--realm-glow); }
 .tag3d { border-color: var(--realm-primary-45); }
 .tag3d .pct { color: var(--realm-glow); }
@@ -144,13 +83,13 @@
   position: relative; isolation: isolate;
   display: grid; grid-template-columns: 50px 1fr auto; align-items: center; gap: 12px;
   width: 100%; min-height: 74px; padding: 10px 14px; text-align: start; cursor: pointer;
-  border: 0; color: var(--ink);
+  border: 0; border-radius: var(--radius-card); color: var(--ink);
   background: linear-gradient(150deg, var(--realm-glow) 0%, var(--realm-primary) 40%, var(--realm-deep) 100%);
   transition: filter .2s ease, transform .2s ease;
   filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .5)) saturate(.78) brightness(.86);
 }
 .realm-card::before {
-  content: ''; position: absolute; inset: 2px; z-index: -1; clip-path: var(--gem-sm);
+  content: ''; position: absolute; inset: 2px; z-index: -1; border-radius: calc(var(--radius-card) - 2px);
   background:
     radial-gradient(120% 90% at 20% -20%, var(--realm-primary-24), transparent 60%),
     linear-gradient(180deg, rgba(13, 13, 19, .94), rgba(8, 8, 13, .97));
@@ -173,7 +112,7 @@
 .realm-card .rc-check svg { width: 20px; height: 20px; }
 .realm-card[aria-pressed='true'] .rc-check { opacity: 1; transform: scale(1); }
 .realm-card .rc-glow {
-  position: absolute; inset: 0; z-index: -1; clip-path: var(--gem-sm); pointer-events: none;
+  position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background: radial-gradient(60% 80% at 14% 50%, var(--realm-glow-18), transparent 70%);
 }
 
@@ -190,8 +129,7 @@
 
 /* ---------- HUD realm badge ---------- */
 .hud-realm {
-  display: flex; align-items: center; gap: 9px; padding: 6px 13px 6px 9px;
-  clip-path: var(--gem-sm);
+  display: flex; align-items: center; gap: 9px; padding: 6px 16px 6px 9px;
   background: linear-gradient(150deg, var(--realm-primary-24), rgba(10, 10, 16, .88));
   border: 1px solid var(--realm-primary-45);
   box-shadow: 0 0 14px var(--realm-glow-18);
@@ -212,8 +150,6 @@
   --realm-primary-45: rgba(141, 130, 111, .45); --realm-glow-18: rgba(214, 178, 110, .18);
   --realm-glow-35: rgba(214, 178, 110, .35); --realm-accent-20: rgba(156, 122, 60, .2);
 }
-.portal .panel, .portal .card, .portal .btn { clip-path: none; border-radius: 10px !important; }
-.portal .panel::after { display: none; }
 
 /* ---------- responsive: tablet portrait ---------- */
 @media (max-width: 900px), (orientation: portrait) {
@@ -222,15 +158,9 @@
   .realm-card .rc-emblem { width: 44px; height: 44px; }
   .realm-card .rc-name { font-size: 18px; }
   .realm-card .rc-motto { display: none; }
-  :root {
-    --gem-lg: polygon(18px 0, calc(100% - 18px) 0, 100% 15px, 100% calc(100% - 15px),
-                      calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 15px), 0 15px);
-  }
-  .panel { padding: 20px 18px; }
   .hud-realm b { font-size: 14px; }
 }
 
-/* the facet lines are decoration; drop them when motion/complexity is unwelcome */
 @media (prefers-reduced-motion: reduce) {
   .realm-card { transition: none; }
 }
@@ -293,7 +223,7 @@
   display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 10px;
   width: 100%; padding: 10px 12px; min-height: 52px; text-align: start; cursor: pointer;
   background: var(--realm-primary-12); border: 1px solid var(--realm-primary-24);
-  border-radius: 10px; color: var(--realm-cream); font: inherit;
+  border-radius: var(--radius-card); color: var(--realm-cream); font: inherit;
   transition: background 180ms, border-color 180ms;
 }
 .area-row:hover, .area-row:focus-visible { background: var(--realm-primary-24); border-color: var(--realm-glow); }

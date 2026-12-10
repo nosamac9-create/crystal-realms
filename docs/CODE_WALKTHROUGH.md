@@ -114,11 +114,12 @@ Each scene file has one `create...` function that builds the place and returns i
 | `library-panels.js` | The two windows inside the library: a chapter bookshelf (that chapter's material, missions and concepts) and the study desk (the player's own notes, personal missions and the exam planner). |
 | `missions.js` | The mission window: shows questions, calls the guides for hints and explanations, then shows the results. Also the placement test. |
 | `realm-ui.js` | Draws realm emblems, badges and realm cards. |
-| `guide-plate.js` | A guide's portrait in a crystal frame with their name and role under it, and the small portrait used on notes inside panels. |
+| `guide-plate.js` | A guide's portrait in a rounded frame with their name and role under it, and the small round portrait used on notes inside panels. |
 | `guide-dialogue.js` | The dialogue box the guides talk in: portrait, typewriter text, pages, choices and the keyboard keys. |
 | `guide-pages.js` | Splits the written hints and explanations into pages for the dialogue box. |
 | `guide-diagrams.js` | Three small SVG diagrams (stack, queue, growth curves) the Tutor Guide can show. |
 | `ui.css`, `ui-real.css`, `realms.css` | The styles. `ui-real.css` is the main theme and `realms.css` adds each realm's colours. |
+| `surfaces.css` | The shared shapes: one rounded panel, one card, one pill button, one field, one window header (icon, title, close button) and the spacing scale. Every screen uses these rules. |
 | `guides.css` | The styles for the guides: name plates, dialogue box and notes. |
 | `library.css` | The fade for walking through a door and the rows on a chapter bookshelf. |
 | `profile-editor.css` | The layout of the profile editor: two side panels on a wide screen, one scrolling sheet under the character on a small one. |
