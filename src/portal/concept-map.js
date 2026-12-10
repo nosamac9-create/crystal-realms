@@ -10,7 +10,7 @@ const MAP_WIDTH = 760, ROW_HEIGHT = 70, BOX_WIDTH = 144, BOX_HEIGHT = 40;
 // A concept sits one column to the right of its deepest prerequisite.
 function findColumns(concepts) {
   const columnOf = {};
-  const find = (concept) => (columnOf[concept.id] ??= 1 + Math.max(-1, ...concepts.filter((other) => concept.prerequisites.includes(other.id)).map(find)));
+  const find = (concept) => (columnOf[concept.conceptId] ??= 1 + Math.max(-1, ...concepts.filter((other) => concept.prerequisites.includes(other.conceptId)).map(find)));
   concepts.forEach(find);
   return columnOf;
 }
@@ -18,12 +18,12 @@ function findColumns(concepts) {
 // where each concept's box is drawn, and how tall the drawing must be
 function layout(concepts) {
   const columnOf = findColumns(concepts), columns = [];
-  concepts.forEach((concept) => (columns[columnOf[concept.id]] ??= []).push(concept));
+  concepts.forEach((concept) => (columns[columnOf[concept.conceptId]] ??= []).push(concept));
   const height = Math.max(140, Math.max(...columns.map((list) => list.length)) * ROW_HEIGHT + 30);
   const gap = columns.length > 1 ? (MAP_WIDTH - 180) / (columns.length - 1) : 0;
   const position = {};
   columns.forEach((list, columnIndex) => list.forEach((concept, rowIndex) => {
-    position[concept.id] = {
+    position[concept.conceptId] = {
       x: columns.length > 1 ? 90 + columnIndex * gap : MAP_WIDTH / 2,
       y: (height - list.length * ROW_HEIGHT) / 2 + ROW_HEIGHT / 2 + rowIndex * ROW_HEIGHT,
     };
@@ -40,10 +40,10 @@ const box = (concept, { x, y }) => `<g><rect x="${x - BOX_WIDTH / 2}" y="${y - B
 
 function mapSvg(concepts) {
   const { position, height } = layout(concepts);
-  const arrows = concepts.flatMap((concept) => concept.prerequisites.filter((id) => position[id]).map((id) => arrow(position[id], position[concept.id])));
+  const arrows = concepts.flatMap((concept) => concept.prerequisites.filter((id) => position[id]).map((id) => arrow(position[id], position[concept.conceptId])));
   return `<svg viewBox="0 0 ${MAP_WIDTH} ${height}" width="100%" role="img" aria-label="Concept map">
     <defs><marker id="map-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#6b5a44"/></marker></defs>
-    ${arrows.join('')}${concepts.map((concept) => box(concept, position[concept.id])).join('')}</svg>`;
+    ${arrows.join('')}${concepts.map((concept) => box(concept, position[concept.conceptId])).join('')}</svg>`;
 }
 
 const hasApprovedMaterial = (chapter, materials) => materials
@@ -56,7 +56,7 @@ function confirmState(chapter, materials) {
 }
 
 function linkForm(concepts) {
-  const options = concepts.map((concept) => [concept.id, concept.name]);
+  const options = concepts.map((concept) => [concept.conceptId, concept.name]);
   return `<form class="p-form p-add" data-form="link" novalidate><h3>Add a prerequisite</h3>
     <div class="p-fields">${formField({ id: 'link-first', name: 'prerequisiteId', label: 'Learn this first', options })}
       ${formField({ id: 'link-next', name: 'conceptId', label: 'Before this', options, value: options[1][0] })}</div>

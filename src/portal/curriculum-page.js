@@ -1,20 +1,22 @@
 import { el, esc } from '../ui/dom.js';
 import * as courseService from '../services/course-service.js';
 import * as materialService from '../services/material-service.js';
-import { KIND_NAME, childKind, buildTree, findNode, parentOf, pathTo, countInside } from './curriculum-tree.js';
+import { KIND_NAME, childKind, buildTree, findNode, parentOf, pathTo, countInside, majorNodeId, courseNodeId } from './curriculum-tree.js';
 import { pageHeader, formField, showErrors, readForm, whileBusy, confirmDialog, emptyState } from './portal-ui.js';
 import { conceptMapCards, bindConceptMap } from './concept-map.js';
 
 /* Admin: the curriculum (FR15.1). Majors hold courses, courses hold chapters
-   and chapters hold concepts. Every level can be added, renamed and deleted. */
+   and chapters hold concepts. The six majors are the game's realms, so they
+   can only be renamed. Courses, chapters and concepts can be added, renamed
+   and deleted. */
 
 const PLURAL = { major: 'Majors', course: 'Courses', chapter: 'Chapters', concept: 'Concepts' };
+const FIXED_MAJORS_NOTE = "Majors are the six realms of the game and can't be added or removed.";
 // which node is shown on the right, and which branches of the tree are open
-const view = { selected: 'ds201', open: new Set(['se', 'ds201']) };
+const view = { selected: courseNodeId('ds201'), open: new Set([majorNodeId('se'), courseNodeId('ds201')]) };
 
 // the courseService call for each kind, with the ids that kind needs
 const ADD = {
-  major: (parent, values) => courseService.addMajor(values),
   course: (parent, values) => courseService.addCourse(parent.majorId, values),
   chapter: (parent, values) => courseService.addChapter(parent.courseId, values),
   concept: (parent, values) => courseService.addConcept(parent.courseId, parent.chapterId, values),
@@ -26,7 +28,6 @@ const EDIT = {
   concept: (node, values) => courseService.editConcept(node.conceptId, values),
 };
 const DELETE = {
-  major: (node) => courseService.deleteMajor(node.majorId),
   course: (node) => courseService.deleteCourse(node.courseId),
   chapter: (node) => courseService.deleteChapter(node.courseId, node.chapterId),
   concept: (node) => courseService.deleteConcept(node.conceptId),
@@ -63,25 +64,35 @@ function heading(tree, node) {
   return `<div class="p-crumbs">${path ? `<p class="note">${path}</p>` : ''}<h2>${esc(fullName(node))} <span class="st gray">${KIND_NAME[node.kind]}</span></h2></div>`;
 }
 
+// A major has no Delete button: the six majors are fixed.
 const editCard = (node) => `<form class="pc p-form" data-form="edit" novalidate><h3>Edit this ${node.kind}</h3>
+  ${node.kind === 'major' ? `<p class="note">${FIXED_MAJORS_NOTE}</p>` : ''}
   <div class="p-fields">${nameFields(node.kind, 'edit', node)}</div>
   <div class="p-row"><button class="pb" type="submit" data-wait="Saving…">Save changes</button>
-    <button class="pb bad" type="button" data-delete>Delete ${node.kind}</button></div></form>`;
+    ${node.kind === 'major' ? '' : `<button class="pb bad" type="button" data-delete>Delete ${node.kind}</button>`}</div></form>`;
 
-// the list of what a node holds, and the form that adds one more
+// The form that adds one more inside a node. It names the node, so it is clear where the new entry goes.
+function addForm(node) {
+  const kind = childKind(node.kind);
+  return `<form class="p-form p-add" data-form="add" novalidate><h3>Add a ${kind} to ${esc(fullName(node))}</h3>
+    <div class="p-fields">${nameFields(kind, 'add')}</div>
+    <div class="p-row"><button class="pb sec" type="submit" data-wait="Adding…">Add ${kind}</button></div></form>`;
+}
+
+// the list of what a node holds, and the form that adds one more (majors are not added)
 function childrenCard(node) {
   const kind = childKind(node.kind);
   const rows = node.children.map((child) => `<li><button type="button" class="p-item" data-select="${esc(child.id)}">
-    <b>${esc(fullName(child))}</b>${child.children ? `<span class="note">${child.children.length} ${PLURAL[childKind(child.kind)].toLowerCase()}</span>` : ''}</button></li>`).join('');
+    <b>${esc(fullName(child))}</b>${child.children ? `<span class="note">${howMany(child.children.length, childKind(child.kind))}</span>` : ''}</button></li>`).join('');
+  const canAdd = kind !== 'major';
   return `<div class="pc"><h3>${PLURAL[kind]} (${node.children.length})</h3>
-    ${rows ? `<ul class="p-list">${rows}</ul>` : emptyState(`No ${PLURAL[kind].toLowerCase()} here yet. Add the first one below.`)}
-    <form class="p-form p-add" data-form="add" novalidate><h3>Add a ${kind}</h3>
-      <div class="p-fields">${nameFields(kind, 'add')}</div>
-      <div class="p-row"><button class="pb sec" type="submit" data-wait="Adding…">Add ${kind}</button></div></form></div>`;
+    ${kind === 'major' ? `<p class="note">${FIXED_MAJORS_NOTE}</p>` : ''}
+    ${rows ? `<ul class="p-list">${rows}</ul>` : emptyState(`No ${PLURAL[kind].toLowerCase()} here yet.${canAdd ? ' Add the first one below.' : ''}`)}
+    ${canAdd ? addForm(node) : ''}</div>`;
 }
 
 function prerequisitesCard(tree, concept) {
-  const names = parentOf(tree, concept.id).children.filter((other) => concept.prerequisites.includes(other.id)).map((other) => esc(other.name));
+  const names = parentOf(tree, concept.id).children.filter((other) => concept.prerequisites.includes(other.conceptId)).map((other) => esc(other.name));
   return `<div class="pc"><h3>Needs first</h3>
     ${names.length ? `<p>${names.join(' · ')}</p>` : emptyState('This concept has no prerequisites.')}
     <p class="note">Prerequisite links are set on the chapter's concept map.</p></div>`;
@@ -98,17 +109,24 @@ function select(id) {
   if (id) view.open.add(id);
 }
 
-// how many material files sit in a major, course or chapter
-function materialInside(node, materials) {
-  if (node.kind === 'concept') return 0;
-  const courseIds = node.kind === 'major' ? node.children.map((course) => course.courseId) : [node.courseId];
-  return materials.filter((file) => courseIds.includes(file.courseId) && (node.kind !== 'chapter' || file.chapterId === node.chapterId)).length;
+const howMany = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const listed = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]);
+
+// What else goes when a node is deleted, as the database does it: a course takes its files with it,
+// a chapter's files stay with the course, and a concept takes its prerequisite links.
+function deleteWarning(node, materials) {
+  const counts = countInside(node);
+  const files = materials.filter((file) => file.courseId === node.courseId && (node.kind === 'course' || file.chapterId === node.chapterId)).length;
+  const goes = [['chapter', counts.chapter], ['concept', counts.concept]].filter(([, count]) => count).map(([word, count]) => howMany(count, word));
+  if (node.kind === 'course' && files) goes.push(howMany(files, 'material file'));
+  const parts = [goes.length ? `This will also delete ${listed(goes)}.` : ''];
+  if (node.kind === 'chapter' && files) parts.push(`Its ${howMany(files, 'material file')} stay${files === 1 ? 's' : ''} with the course.`);
+  if (node.kind === 'concept') parts.push('Its prerequisite links are removed too.');
+  return [...parts, 'This cannot be undone.'].filter(Boolean).join(' ');
 }
 
 async function askDelete({ tree, node, materials }, refresh) {
-  const inside = countInside(node), files = materialInside(node, materials);
-  const extra = inside || files ? ` It holds ${inside} item${inside === 1 ? '' : 's'} and ${files} material file${files === 1 ? '' : 's'}, which are deleted too.` : '';
-  const agreed = await confirmDialog({ title: `Delete ${fullName(node)}?`, text: `This ${node.kind} is removed from the curriculum.${extra} This cannot be undone.`, confirmLabel: `Delete ${node.kind}` });
+  const agreed = await confirmDialog({ title: `Delete ${fullName(node)}?`, text: deleteWarning(node, materials), confirmLabel: `Delete ${node.kind}` });
   if (!agreed) return;
   select(parentOf(tree, node.id).id);
   await DELETE[node.kind](node);
@@ -132,7 +150,13 @@ async function saveNew(form, { node: parent }, refresh) {
 
 export async function curriculumPage(main, { refresh }) {
   const [curriculum, materials] = await Promise.all([courseService.getCurriculum(), materialService.listMaterial()]);
-  const tree = buildTree(curriculum);
+  drawPage(main, { tree: buildTree(curriculum), materials }, refresh);
+}
+
+// Picking or opening an entry in the tree draws the page again from the data already loaded,
+// so the page never shows one entry while a click has already picked another.
+function drawPage(main, { tree, materials }, refresh) {
+  const redraw = () => drawPage(main, { tree, materials }, refresh);
   const node = findNode(tree, view.selected) || tree;
   view.selected = node.id;
   const shown = { tree, node, materials };
@@ -143,8 +167,18 @@ export async function curriculumPage(main, { refresh }) {
 
   page.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-toggle]'), pick = event.target.closest('[data-select]');
-    if (toggle) { view.open.has(toggle.dataset.toggle) ? view.open.delete(toggle.dataset.toggle) : view.open.add(toggle.dataset.toggle); refresh(); }
-    else if (pick) { select(pick.dataset.select); refresh(); }
+    // after drawing again, the keyboard stays on the same tree button
+    const focusAgain = (selector) => main.querySelector(`.tree ${selector}`)?.focus();
+    if (toggle) {
+      const id = toggle.dataset.toggle;
+      view.open.has(id) ? view.open.delete(id) : view.open.add(id);
+      redraw();
+      focusAgain(`[data-toggle="${CSS.escape(id)}"]`);
+    } else if (pick) {
+      select(pick.dataset.select);
+      redraw();
+      focusAgain(`[data-select="${CSS.escape(pick.dataset.select)}"]`);
+    }
     else if (event.target.closest('[data-delete]')) askDelete(shown, refresh);
   });
   page.addEventListener('submit', (event) => {

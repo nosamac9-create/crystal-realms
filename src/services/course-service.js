@@ -3,7 +3,8 @@ import { api, USE_MOCK } from './api-client.js';
 
 /* The curriculum (FR15.1): majors hold courses, courses hold chapters and
    chapters hold concepts (classes Major, Course, Chapter and Concept). The
-   Admin edits it in the portal and the game world reads the same data. A
+   six majors are the game's realms: the Admin can rename them, but not add or
+   delete them. The game world reads the same data. A
    chapter's id is only unique inside its course, so chapters are always
    named by courseId and chapterId together. Each function asks the backend,
    or the mock data with VITE_USE_MOCK=true. */
@@ -24,19 +25,9 @@ export const listConcepts = async (courseId) => (await getCurriculum()).concepts
 
 const chapterPath = (courseId, chapterId) => `/admin/courses/${courseId}/chapters/${chapterId}`;
 
-export async function addMajor({ name }) {
-  if (USE_MOCK) return mock.addMajor({ name });
-  return api.post('/admin/majors', { name });
-}
-
 export async function editMajor(majorId, { name }) {
   if (USE_MOCK) return mock.editMajor(majorId, { name });
   return api.put(`/admin/majors/${majorId}`, { name });
-}
-
-export async function deleteMajor(majorId) {
-  if (USE_MOCK) return mock.deleteMajor(majorId);
-  return api.delete(`/admin/majors/${majorId}`);
 }
 
 export async function addCourse(majorId, { code, title }) {

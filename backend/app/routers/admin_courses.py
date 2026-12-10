@@ -1,5 +1,6 @@
 """Admin: the course structure (FR15.1). Majors hold courses, courses hold
-chapters and chapters hold concepts (classes Major, Course, Chapter, Concept)."""
+chapters and chapters hold concepts (classes Major, Course, Chapter, Concept).
+The six majors are the game's realms, so they can be renamed but not added or deleted."""
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -20,19 +21,6 @@ router = APIRouter(prefix="/admin", tags=["Admin: course structure"], dependenci
 DELETED = {"deleted": True}
 
 
-@router.post("/majors")
-def add_major(body: NameBody, db: Session = Depends(get_db)):
-    name = body.name.strip()
-    majors = db.scalars(select(Major)).all()
-    problem = name_problem(name, [major.name for major in majors])
-    if problem:
-        raise Refused({"name": problem})
-    major = Major(name=name, code=free_code(code_from(name) or "major", [other.code for other in majors]))
-    db.add(major)
-    db.commit()
-    return {"major": major_record(major)}
-
-
 @router.put("/majors/{major_id}")
 def edit_major(major_id: str, body: NameBody, db: Session = Depends(get_db)):
     major = find_major(db, major_id)
@@ -43,17 +31,6 @@ def edit_major(major_id: str, body: NameBody, db: Session = Depends(get_db)):
     major.name = body.name.strip()
     db.commit()
     return {"major": major_record(major)}
-
-
-@router.delete("/majors/{major_id}")
-def delete_major(major_id: str, db: Session = Depends(get_db)):
-    """The database also deletes the major's courses and everything inside them."""
-    major = find_major(db, major_id)
-    own_courses = select(Course.course_id).where(Course.major_id == major.major_id)
-    delete_files(db, CourseMaterial.course_id.in_(own_courses))
-    db.delete(major)
-    db.commit()
-    return DELETED
 
 
 def course_problems(code, title, major, others):

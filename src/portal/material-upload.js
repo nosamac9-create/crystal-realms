@@ -1,5 +1,5 @@
 import { esc } from '../ui/dom.js';
-import { allCourses, findNode, placeLines } from './curriculum-tree.js';
+import { allCourses, findCourse, placeLines } from './curriculum-tree.js';
 import { formField, setOptions, showErrors, readForm, whileBusy, emptyState } from './portal-ui.js';
 
 /* The upload form shared by the Admin's "Course material" page and the
@@ -16,7 +16,7 @@ export function placeCell(tree, record) {
 }
 
 const courseOptions = (tree) => allCourses(tree).map((course) => [course.courseId, `${course.code} ${course.title}`]);
-const chapterOptions = (tree, courseId) => [['', 'Whole course'], ...findNode(tree, courseId).children.map((chapter) => [chapter.chapterId, chapter.title])];
+const chapterOptions = (tree, courseId) => [['', 'Whole course'], ...findCourse(tree, courseId).children.map((chapter) => [chapter.chapterId, chapter.title])];
 
 export function uploadForm(tree, { submitLabel }) {
   const courses = courseOptions(tree);

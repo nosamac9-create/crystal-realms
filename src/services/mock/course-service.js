@@ -46,12 +46,6 @@ function saveIfValid(errors, kind, row, change) {
   return { [kind]: copyOf(row) };
 }
 
-export async function addMajor({ name }) {
-  const major = { majorId: newId('major'), name: clean(name) };
-  const errors = onlyProblems({ name: nameProblem(major.name, table('majors').map((row) => row.name)) });
-  return saveIfValid(errors, 'major', major, () => table('majors').push(major));
-}
-
 export async function editMajor(majorId, { name }) {
   const major = majorRow(majorId);
   const others = table('majors').filter((row) => row !== major).map((row) => row.name);
@@ -118,14 +112,6 @@ function removeRows({ courses = () => false, chapters = () => false, concepts = 
   return { deleted: true };
 }
 
-export async function deleteMajor(majorId) {
-  const ownCourses = new Set(table('courses').filter((row) => row.majorId === majorId).map((row) => row.courseId));
-  table('majors').splice(table('majors').indexOf(majorRow(majorId)), 1);
-  table('courses').forEach((row) => { row.openToMajors = row.openToMajors.filter((id) => id !== majorId); });
-  const inside = (row) => ownCourses.has(row.courseId);
-  return removeRows({ courses: inside, chapters: inside, concepts: inside, materials: inside });
-}
-
 export async function deleteCourse(courseId) {
   const inside = (row) => row.courseId === courseId;
   return removeRows({ courses: inside, chapters: inside, concepts: inside, materials: inside });
@@ -133,7 +119,9 @@ export async function deleteCourse(courseId) {
 
 export async function deleteChapter(courseId, chapterId) {
   const inside = (row) => row.courseId === courseId && row.chapterId === chapterId;
-  return removeRows({ chapters: inside, concepts: inside, materials: inside });
+  // as in the database, the chapter's files stay with the course
+  table('materials').filter(inside).forEach((row) => { row.chapterId = null; });
+  return removeRows({ chapters: inside, concepts: inside });
 }
 
 export async function deleteConcept(conceptId) {

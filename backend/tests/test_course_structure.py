@@ -1,19 +1,35 @@
 """FR15.1: the Admin manages majors, courses, chapters and concepts."""
 
-from tests.conftest import SMALL_PDF
+from tests.conftest import SIX_MAJORS, SMALL_PDF
 
 
 def curriculum(client, headers):
     return client.get("/curriculum", headers=headers).json()
 
 
-def test_add_major_course_chapter_and_concept(client, admin, course):
+def test_add_course_chapter_and_concept(client, admin, course):
     everything = curriculum(client, admin)
     assert everything["courses"] == [{"courseId": "ccsw201", "majorId": "se", "code": "CCSW 201", "title": "Data Structures", "openToMajors": ["se"]}]
     assert everything["chapters"] == [{"courseId": "ccsw201", "chapterId": "c1", "title": "Stacks", "order": 1, "conceptMapConfirmed": False}]
     assert [concept["name"] for concept in everything["concepts"]] == ["Pop", "Push"]
-    major = client.post("/admin/majors", json={"name": "Information Systems"}, headers=admin).json()["major"]
-    assert major == {"majorId": "informationsystems", "name": "Information Systems"}
+
+
+def test_majors_can_be_renamed_but_not_added_or_deleted(client, admin):
+    assert client.put("/admin/majors/se", json={"name": "Software Eng."}, headers=admin).json()["major"] == {"majorId": "se", "name": "Software Eng."}
+    assert client.post("/admin/majors", json={"name": "Information Systems"}, headers=admin).status_code in (404, 405)
+    assert client.delete("/admin/majors/cs", headers=admin).status_code in (404, 405)
+    assert sorted(major["majorId"] for major in curriculum(client, admin)["majors"]) == sorted(SIX_MAJORS)
+
+
+def test_a_course_belongs_to_the_major_it_was_added_to(client, admin):
+    """Each major gets a course whose code looks like another major's code, as 'CNE' and 'SE' do."""
+    codes = {major: f"{other.upper()} 101" for major, other in zip(SIX_MAJORS, list(SIX_MAJORS)[1:] + ["ai"])}
+    for major, code in codes.items():
+        added = client.post(f"/admin/majors/{major}/courses", json={"code": code, "title": f"Course of {major}"}, headers=admin).json()["course"]
+        assert added["majorId"] == major and added["openToMajors"] == [major]
+    for course in curriculum(client, admin)["courses"]:
+        major = course["title"].removeprefix("Course of ")
+        assert course["majorId"] == major and course["openToMajors"] == [major]
 
 
 def test_players_can_read_the_curriculum_but_not_change_it(client, player, course):
@@ -23,7 +39,7 @@ def test_players_can_read_the_curriculum_but_not_change_it(client, player, cours
 
 
 def test_names_must_be_given_and_different(client, admin, course):
-    assert "name" in client.post("/admin/majors", json={"name": "software engineering"}, headers=admin).json()["errors"]
+    assert "name" in client.put("/admin/majors/cs", json={"name": "software engineering"}, headers=admin).json()["errors"]
     errors = client.post("/admin/majors/cs/courses", json={"code": "ccsw 201", "title": ""}, headers=admin).json()["errors"]
     assert set(errors) == {"code", "title"}
     assert "title" in client.post("/admin/courses/ccsw201/chapters", json={"title": "stacks"}, headers=admin).json()["errors"]
@@ -59,7 +75,7 @@ def test_confirm_concept_map(client, admin, course):
     assert client.post("/admin/courses/ccsw201/chapters/c1/confirm-concept-map", headers=admin).json()["chapter"]["conceptMapConfirmed"] is True
 
 
-def test_delete_concept_chapter_course_and_major(client, admin, course, stored_files):
+def test_delete_concept_chapter_and_course(client, admin, course, stored_files):
     client.post("/admin/materials", data={"courseId": "ccsw201"}, files={"file": ("notes.pdf", SMALL_PDF)}, headers=admin)
     assert len(stored_files) == 1
     assert client.delete(f"/admin/concepts/{course['push']}", headers=admin).json() == {"deleted": True}
@@ -68,8 +84,6 @@ def test_delete_concept_chapter_course_and_major(client, admin, course, stored_f
     assert curriculum(client, admin)["concepts"] == []
     client.delete("/admin/courses/ccsw201", headers=admin)
     assert curriculum(client, admin)["courses"] == [] and stored_files == {}
-    client.delete("/admin/majors/cs", headers=admin)
-    assert [major["majorId"] for major in curriculum(client, admin)["majors"]] == ["se"]
 
 
 def test_missing_rows_answer_not_found(client, admin):

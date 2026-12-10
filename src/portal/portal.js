@@ -65,9 +65,19 @@ export function openPortal(role, { onSignOut }) {
   async function draw(message = '') {
     const turn = ++drawCount;
     const page = current;
+    // the page on screen cannot be used while the new one loads, so nothing is saved to the old one
+    const shownPage = root.querySelector('.p-page');
+    shownPage.inert = true;
+    shownPage.setAttribute('aria-busy', 'true');
     const user = await authService.currentUser();
     const area = el('<div class="p-page"></div>');
-    await page.draw(area, { user, refresh: draw });
+    try {
+      await page.draw(area, { user, refresh: draw });
+    } catch (problem) {
+      shownPage.inert = false;
+      shownPage.removeAttribute('aria-busy');
+      throw problem;
+    }
     const counts = await badgeCounts(pages);
     // the page loads from the server, so a newer draw may have started while this one waited
     if (turn !== drawCount) return;

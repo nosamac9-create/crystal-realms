@@ -26,7 +26,7 @@ def test_only_an_admin_reaches_the_admin_routes(client, instructor, player):
     assert client.post("/admin/accounts", json=OMAR).status_code == 401
     assert client.post("/admin/accounts", json=OMAR, headers=instructor).status_code == 403
     assert client.post("/admin/accounts", json=OMAR, headers=player).status_code == 403
-    assert client.post("/admin/majors", json={"name": "New"}, headers=instructor).status_code == 403
+    assert client.put("/admin/majors/se", json={"name": "New"}, headers=instructor).status_code == 403
 
 
 def test_staff_list_and_switching_an_account_off(client, admin):

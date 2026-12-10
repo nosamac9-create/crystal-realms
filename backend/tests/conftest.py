@@ -32,13 +32,20 @@ def turn_on_foreign_keys(connection, record):
     connection.execute("PRAGMA foreign_keys=ON")
 
 
+# the same six majors (realms) that database/schema.sql adds
+SIX_MAJORS = {
+    "ai": "Artificial Intelligence", "cyber": "Cyber Security", "se": "Software Engineering",
+    "cs": "Computer Science", "ds": "Data Science", "cne": "Computer and Network Engineering",
+}
+
+
 @pytest.fixture(autouse=True)
 def empty_database():
     """A fresh copy of the tables for every test, in the throwaway SQLite file only."""
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
-        db.add_all([Major(code="se", name="Software Engineering"), Major(code="cs", name="Computer Science")])
+        db.add_all([Major(code=code, name=name) for code, name in SIX_MAJORS.items()])
         db.commit()
 
 

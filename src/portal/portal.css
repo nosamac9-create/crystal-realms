@@ -33,6 +33,8 @@
 /* page area */
 .portal .p-main { overflow: auto; padding: var(--space-5) var(--space-6) 48px; }
 .portal .p-page > div, .portal .p-stack { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+/* while a page loads again, the old one fades a little (after a short wait, so quick loads don't flicker) */
+.portal .p-page[aria-busy="true"] { opacity: .55; transition: opacity .2s .25s; }
 .portal .p-top p { color: var(--p-muted); margin-top: var(--space-1); max-width: 78ch; }
 .portal .p-flash { position: sticky; top: 0; z-index: 2; margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 2px solid #a9d9b6; border-radius: var(--radius-field); background: #e1f4e6; color: #14592d; font-weight: 700; }
 .portal .p-flash:empty { display: none; }
