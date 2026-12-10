@@ -1,0 +1,70 @@
+/* The profile editor in the house: a panel on each side of the character,
+   a summary card under the floating crystal, Save and Cancel at the bottom. */
+.profile-editor {
+  position: fixed; inset: 0; z-index: 7;
+  display: grid; grid-template-columns: minmax(240px, 320px) minmax(480px, 1fr) minmax(240px, 320px); grid-template-rows: 1fr auto;
+  gap: 14px 18px; padding: 22px 22px 18px;
+  pointer-events: none !important;
+}
+.profile-editor > * { pointer-events: auto; }
+
+.profile-side { align-self: center; display: grid; gap: 16px; padding: 24px 26px; max-height: calc(100vh - 110px); overflow-y: auto; }
+.profile-side.left { grid-column: 1; grid-row: 1; }
+.profile-side.right { grid-column: 3; grid-row: 1; }
+.profile-side h2 { font-size: 27px; }
+
+.choice { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 7px; }
+.choice legend, .profile-facts dt { padding: 0; font-weight: 700; font-size: 13.5px; letter-spacing: 0.04em; color: var(--ink2); }
+.gem-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* a radio button drawn as a gem-cut chip; the real input stays focusable underneath */
+.gem-pick { position: relative; cursor: pointer; }
+.gem-pick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.gem-pick > span {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 42px; padding: 0 15px;
+  clip-path: var(--gem-sm); background: rgba(0, 0, 0, 0.36); box-shadow: inset 0 0 0 1px var(--line-soft);
+  color: var(--ink2); font-weight: 700;
+}
+.gem-pick input:checked + span { background: var(--realm-primary-24); box-shadow: inset 0 0 0 2px var(--realm-glow); color: var(--ink); }
+.gem-pick input:focus-visible + span { box-shadow: inset 0 0 0 3px var(--realm-accent); }
+.gem-pick .swatch { padding: 0; background: var(--swatch); }
+.gem-pick input:checked + .swatch { background: var(--swatch); }
+.gem-pick input:checked + .swatch::after { content: '✓'; font-weight: 800; color: #fff; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.profile-facts { display: grid; gap: 2px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.profile-facts dd { margin: 0 0 8px; color: var(--ink); overflow-wrap: anywhere; }
+
+.profile-actions { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.profile-actions .btn { min-width: 132px; }
+
+/* the summary that hangs under the realm crystal; the house scene sets --crystal-x and --crystal-y */
+.profile-card {
+  position: fixed; left: var(--crystal-x, 62%); top: var(--crystal-y, 55%); transform: translateX(-50%);
+  width: 176px; padding: 12px 12px 14px; clip-path: var(--gem-md);
+  display: grid; justify-items: center; gap: 3px; text-align: center; pointer-events: none !important;
+}
+.profile-card .realm-emblem { width: 46px; height: 46px; }
+.profile-card .realm-emblem svg { width: 100%; height: 100%; }
+.profile-card .card-name { font-family: var(--display); font-size: 23px; line-height: 1.1; color: var(--ink); overflow-wrap: anywhere; }
+.profile-card .card-realm { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--realm-soft); }
+.profile-card .card-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin-top: 4px; font-size: 14px; color: var(--ink2); }
+.profile-card .card-stats b { color: var(--realm-glow); }
+
+/* Small screens: the character keeps the top of the screen and everything else is one scrolling sheet below.
+   The same width is SMALL_SCREEN in scenes/house-profile.js. */
+@media (max-width: 1040px) {
+  .profile-editor { top: 46vh; display: block; padding: 0 10px; overflow-y: auto; pointer-events: auto !important; }
+  .profile-editor > * { margin-bottom: 10px; }
+  .profile-side { max-height: none; padding: 18px 20px; }
+  .profile-card {
+    position: sticky; top: 0; z-index: 1; left: auto; transform: none; width: auto;
+    grid-template-columns: auto 1fr; justify-items: start; text-align: start; column-gap: 12px; padding: 10px 16px;
+    background-color: #0d0d13;
+  }
+  .profile-card .realm-emblem { grid-row: 1 / 4; align-self: center; width: 44px; height: 44px; }
+  .profile-card .card-name { font-size: 20px; }
+  .profile-card .card-stats { justify-content: start; }
+  .profile-actions { position: sticky; bottom: 0; margin: 0; padding: 10px 0 12px; background: linear-gradient(0deg, #100d0b 70%, transparent); flex-wrap: wrap; }
+  .profile-actions .btn { flex: 1; }
+}

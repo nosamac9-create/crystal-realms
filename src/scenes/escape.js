@@ -25,9 +25,9 @@ function flameTexture() {
 }
 
 /* A sunken archive with three locked doors; two player-learners solve it together (Co-op) or race (Versus). */
-export async function createEscapeRoom({ body, major = 'se', mate, mode, engine }) {
+export async function createEscapeRoom({ look, body, major = 'se', mate, mode, engine }) {
   // the partner is a fellow student, so the same uniform and the same realm
-  const myAv = playerDesign(body, major), mateAv = mateDesign(body === 'm' ? 'f' : 'm', major, 1);
+  const myAv = look || playerDesign(body, major), mateAv = mateDesign(body === 'm' ? 'f' : 'm', major, 1);
   const realmKey = realmById(major).key;
   await Promise.all([preloadHumans([myAv, mateAv]), preloadGuides(realmKey)]);
   const renderer = engine?.renderer || window.G?.engine?.renderer;

@@ -37,6 +37,8 @@ function turnTowards(player, angle, dt) {
  */
 export function createRoomWalk({ input, player, room }) {
   const step = new THREE.Vector3();
+  // `walk.player` can be swapped when the character is rebuilt
+  const walk = { player, move };
 
   /** Move the player for one frame, relative to the camera's turn. Returns the speed for the walk animation. */
   function move(dt, cameraTurn) {
@@ -47,17 +49,17 @@ export function createRoomWalk({ input, player, room }) {
     if (push < 0.01) return 0;
     const speed = (axis.run ? 5 : 3) * push;
     step.normalize();
-    const position = player.position;
+    const position = walk.player.position;
     position.x += step.x * speed * dt;
     position.z += step.z * speed * dt;
     for (const block of room.blocks) (block.r ? pushOutOfCircle : pushOutOfBox)(position, block);
     position.x = clamp(position.x, room.minX + BODY, room.maxX - BODY);
     position.z = clamp(position.z, room.minZ + BODY, room.maxZ - BODY);
-    turnTowards(player, Math.atan2(step.x, step.z), dt);
+    turnTowards(walk.player, Math.atan2(step.x, step.z), dt);
     return speed;
   }
 
-  return { move };
+  return walk;
 }
 
 /** The closest thing in reach of the player, or null. Each thing is { pos, r, ... }. */

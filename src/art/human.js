@@ -73,6 +73,39 @@ export function playerDesign(body, majorId, opts = {}) {
   return uniformForMajor(majorId, { sex: body === 'f' ? 'f' : 'm', ...opts });
 }
 
+/* What the profile editor lets the player choose. The swatch colours are only for the buttons. */
+export const SKIN_TONES = [
+  { id: 'light', name: 'Light', swatch: '#f0cfb4' },
+  { id: 'warm', name: 'Warm', swatch: '#d8a782' },
+  { id: 'olive', name: 'Olive', swatch: '#bb8c62' },
+  { id: 'deep', name: 'Deep', swatch: '#7b4f36' },
+];
+export const HAIR_STYLES = {
+  f: [{ id: 'Hair_Long', name: 'Long' }, { id: 'Hair_Buns', name: 'Buns' }, { id: 'Hair_BuzzedFemale', name: 'Short' }],
+  m: [{ id: 'Hair_SimpleParted', name: 'Parted' }, { id: 'Hair_Buzzed', name: 'Short' }, { id: 'Hair_Beard', name: 'Beard' }],
+};
+export const HAIR_COLOURS = [
+  { id: '#1A1410', name: 'Black', swatch: '#31261e' },
+  { id: '#241812', name: 'Dark brown', swatch: '#442e22' },
+  { id: '#38241A', name: 'Brown', swatch: '#6a4431' },
+  { id: '#4A2E1E', name: 'Chestnut', swatch: '#8d5739' },
+  { id: '#5A4038', name: 'Ash brown', swatch: '#ab7a6a' },
+];
+
+/**
+ * The player's character as saved in their profile.
+ * @param {object} profile  { body, major, skin, hair, hairColor } - the last three are optional
+ */
+export function profileDesign(profile) {
+  const sex = profile.body === 'f' ? 'f' : 'm';
+  const hairFits = HAIR_STYLES[sex].some((style) => style.id === profile.hair);
+  return playerDesign(sex, profile.major, {
+    skin: profile.skin,
+    hair: hairFits ? profile.hair : undefined,
+    hairColor: profile.hairColor,
+  });
+}
+
 /** An escape-room partner: a fellow student, so the same uniform and realm. */
 export function mateDesign(body, majorId, i = 0) {
   return uniformForMajor(majorId, {

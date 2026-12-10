@@ -4,7 +4,7 @@ import { makeCrystal } from '../art/crystal.js';
 
 /* The library's reading room: walls, furniture and lights.
    The door is in the south wall (+z) and the Tutor Guide's lectern is at the north end.
-   Props come from the Blender file through the `prop` function (art/library-props.js). */
+   Props come from the Blender file through the `prop` function (art/blender-props.js). */
 
 export const ROOM = { halfWidth: 7, halfDepth: 10, height: 7.6 };
 export const DAIS = { x: 0, z: -7, top: 0.32 };

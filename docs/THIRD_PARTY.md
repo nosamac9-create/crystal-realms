@@ -108,6 +108,9 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
   ladder, tables, lamps, lectern, study desk, chandelier, banner, globe, window, door and
   porch, modelled by us the same way (`tools/blender/library_interior.py`, no AI model
   generation). The room around them is built in code (`src/scenes/library-room.js`).
+- House wardrobe in `public/assets/realms/house-props.gltf.json` — the mirror wardrobe the
+  player edits their profile at, modelled by us the same way (`tools/blender/house_props.py`,
+  no AI model generation).
 - Realm worlds and architecture (`src/scenes/realm-world.js`) — the Cognitive Citadel's
   neural orb, floating platforms, waterfalls of light, data pylons and crystal halls; the
   Secure Fortress's rampart walls, firewall checkpoints, sentry beacons, ward dome and
@@ -122,4 +125,4 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 ## Attribution text shown in the game
 
-"3D characters, animations, village and nature kits by Quaternius (CC0). Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Companion animals by Quaternius (CC0), via Poly Pizza. Cognara's owl: "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified. Realm landmarks and the library furniture modelled by us in Blender — no AI-generated models or textures."
+"3D characters, animations, village and nature kits by Quaternius (CC0). Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Companion animals by Quaternius (CC0), via Poly Pizza. Cognara's owl: "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified. Realm landmarks, the library furniture and the house wardrobe modelled by us in Blender — no AI-generated models or textures."

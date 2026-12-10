@@ -65,7 +65,7 @@ These files know nothing about courses or missions. They only draw and move thin
 
 | File | What it makes |
 |---|---|
-| `human.js` | Characters. It joins a head, an outfit and hair, and plays the animations. |
+| `human.js` | Characters. It joins a head, an outfit and hair, and plays the animations. It also lists the skin tones, hair styles and hair colours the profile editor offers. |
 | `uniform.js` | The academy uniform: collar, tie, cape and realm badge. |
 | `cloth.js` | Makes capes hang and swing. |
 | `companion.js` | The six realm animals that follow the player. |
@@ -78,7 +78,7 @@ These files know nothing about courses or missions. They only draw and move thin
 | `shimmer.js` | The crystal shimmer a guide arrives and leaves in. |
 | `crystal.js` | Knowledge crystals, the boss gate and quest markers. |
 | `buildings.js` | Shared materials and a few buildings made in code. |
-| `library-props.js` | Loads the library furniture we modelled in Blender and gives each part its material, with cloth, glass and lamp shades in the realm's colours. |
+| `blender-props.js` | Loads the furniture we modelled in Blender (the library props and the house wardrobe) and gives each part its material, with cloth, glass and lamp shades in the realm's colours. |
 | `props.js` | Small objects made in code, used by the biomes. |
 
 ### `src/scenes/` (the places)
@@ -97,7 +97,8 @@ Each scene file has one `create...` function that builds the place and returns i
 | `library.js` | Inside the course library: the player walks around, the camera follows, and E opens a bookshelf, the study desk, the lectern or the door. |
 | `library-room.js` | Builds the library room: walls, floor, windows and where every bookshelf, table and lamp stands. |
 | `room-walk.js` | Walking inside a room without the physics engine: stay inside the walls, get pushed out of furniture, find the nearest thing to use. |
-| `house.js` | The player's house. |
+| `house.js` | The player's house: the room, trophies and furniture. The player walks around in it and presses E at the wardrobe to edit their profile. |
+| `house-profile.js` | The profile corner of the house: the wardrobe with its mirror, where the player stands while editing, the close-up camera view and the realm crystal that floats beside them. |
 | `escape.js` | The escape room for co-op and versus play. |
 | `guide-visit.js` | Brings a guide to the player in a 3D scene: where they stand, the shimmer, and the camera view of the two. Used by the district, the library and the escape room. |
 
@@ -109,6 +110,7 @@ Each scene file has one `create...` function that builds the place and returns i
 | `screens.js` | Full screens: login and register, character setup, the College map, the realm map and the course introduction. |
 | `hud.js` | The bar you see while walking in a district: level, quests and buttons. |
 | `panels.js` | The windows: mission hub, knowledge map, exam planner, friends, leaderboards, settings, house and escape room. |
+| `profile-editor.js` | The profile editor shown in the house: a panel on each side of the character (name, hint language and account info on the left, body, skin and hair on the right), the summary card under the crystal, and Save and Cancel. |
 | `library-panels.js` | The two windows inside the library: a chapter bookshelf (that chapter's material, missions and concepts) and the study desk (the player's own notes, personal missions and the exam planner). |
 | `missions.js` | The mission window: shows questions, calls the guides for hints and explanations, then shows the results. Also the placement test. |
 | `realm-ui.js` | Draws realm emblems, badges and realm cards. |
@@ -119,6 +121,7 @@ Each scene file has one `create...` function that builds the place and returns i
 | `ui.css`, `ui-real.css`, `realms.css` | The styles. `ui-real.css` is the main theme and `realms.css` adds each realm's colours. |
 | `guides.css` | The styles for the guides: name plates, dialogue box and notes. |
 | `library.css` | The fade for walking through a door and the rows on a chapter bookshelf. |
+| `profile-editor.css` | The layout of the profile editor: two side panels on a wide screen, one scrolling sheet under the character on a small one. |
 
 ### `src/portal/`
 
@@ -219,6 +222,14 @@ The library uses the same data and logic as the old library window (`COURSE_SHEL
 4. It asks `recommend()` again, so the villagers offer the next best missions.
 5. Passing the boss unlocks the next district.
 
+### 10. Editing the profile in the house
+
+1. The Profile button on the HUD and "Edit profile" in Settings both call `editProfile()` in `app.js`. It opens the house if the player is not there yet. Inside the house, pressing E at the wardrobe does the same thing.
+2. `openProfileEditor()` in `profile-editor.js` asks the house to start editing. `house-profile.js` stands the player in front of the mirror, the camera moves to a close-up and the realm crystal appears beside them.
+3. The editor keeps a draft copy of the profile. Every change to body type, skin or hair builds a new look with `profileDesign()` in `human.js` and the house swaps the character straight away. The card under the crystal shows the name, realm, level and mastery from the same draft.
+4. **Save** copies the draft into the saved profile (`St.save()`), so the new name and look are used in every scene. **Cancel** or Esc puts the old look back.
+5. The email, major and level are shown but cannot be changed here.
+
 ## How the "agents" work
 
 The report describes several AI agents. In this prototype they are simple rules in `state.js`:
@@ -237,4 +248,4 @@ The report describes several AI agents. In this prototype they are simple rules 
 - Everything is saved in the browser. Adding `?reset` to the address clears it.
 - The guides' portraits are not image files. `portrait.js` renders them from the 3D characters when the game runs. `?lineup=guides` shows both guides, and `?lineup=guides-realms` shows the Hint Guide in all six realms.
 - The guide dialogue follows the system's reduced-motion setting: no typewriter and no shimmer.
-- In the browser console, `GX.title()`, `GX.setup()`, `GX.worldMap()` and `GX.district('ds201','c1')` jump straight to a mode. `GX.enterLibrary()` and `GX.leaveLibrary()` go through the library door from a district. This is handy for demos.
+- In the browser console, `GX.title()`, `GX.setup()`, `GX.worldMap()` and `GX.district('ds201','c1')` jump straight to a mode. `GX.enterLibrary()` and `GX.leaveLibrary()` go through the library door from a district. `GX.house()` opens the house and `GX.editProfile()` opens it with the profile editor. This is handy for demos.

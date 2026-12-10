@@ -402,7 +402,8 @@ PROPS = {
     'LibraryDoor': library_door, 'LibraryPorch': library_porch, 'LibrarySteps': library_steps, 'TallWindow': tall_window,
 }
 
-clear_scene()
-for prop_name, make in PROPS.items():
-    make().make_object(prop_name, COLOURS)
-export_glb('library-props')
+if __name__ == '__main__':
+    clear_scene()
+    for prop_name, make in PROPS.items():
+        make().make_object(prop_name, COLOURS)
+    export_glb('library-props')

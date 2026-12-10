@@ -1,0 +1,135 @@
+import * as St from '../state.js';
+import { el, esc, toast, ui } from './dom.js';
+import { majorById } from '../data/content.js';
+import { realmById } from '../data/realms.js';
+import { emblem } from './realm-ui.js';
+import { profileDesign, SKIN_TONES, HAIR_STYLES, HAIR_COLOURS } from '../art/human.js';
+
+/* The profile editor, shown in the house while the player stands at the mirror.
+   Two side panels hold the choices, a summary card sits under the floating
+   crystal, and the character in the middle changes as soon as a choice does.
+   Nothing is saved until the player presses Save. */
+
+const LANGUAGES = [{ id: 'en', name: 'English' }, { id: 'ar', name: 'العربية' }];
+const BODIES = [{ id: 'm', name: 'Male' }, { id: 'f', name: 'Female' }];
+
+// One radio button drawn as a chip, or as a colour swatch when it has a colour.
+function pick(group, option, chosen) {
+  const checked = option.id === chosen ? 'checked' : '';
+  const face = option.swatch
+    ? `<span class="swatch" style="--swatch:${option.swatch}" title="${esc(option.name)}"><span class="sr-only">${esc(option.name)}</span></span>`
+    : `<span>${esc(option.name)}</span>`;
+  return `<label class="gem-pick"><input type="radio" name="${group}" value="${option.id}" ${checked}>${face}</label>`;
+}
+
+const picks = (group, options, chosen) => options.map((option) => pick(group, option, chosen)).join('');
+
+function choiceGroup(title, group, options, chosen) {
+  return `<fieldset class="choice" data-group="${group}"><legend>${title}</legend><div class="gem-picks">${picks(group, options, chosen)}</div></fieldset>`;
+}
+
+// Average mastery over the courses the player has started.
+function overallMastery() {
+  const started = Object.keys(St.state().courses);
+  if (!started.length) return 0;
+  return Math.round(started.reduce((sum, courseId) => sum + St.overall(courseId), 0) / started.length);
+}
+
+function summaryCard(name, realm, level) {
+  return `${emblem(realm)}<b class="card-name">${esc(name) || '&nbsp;'}</b><span class="card-realm">${esc(realm.name)}</span>
+    <span class="card-stats"><span>Level <b>${level}</b></span><span>Mastery <b>${overallMastery()}%</b></span></span>`;
+}
+
+/**
+ * @param {object} options
+ * @param {object} options.stage  the house stage: openProfile(card, roomBeside), closeProfile(), setLook(design)
+ * @param {() => void} options.onClose  called after Save or Cancel
+ */
+export function openProfileEditor({ stage, onClose }) {
+  const S = St.state(), profile = S.profile, account = St.account();
+  const major = majorById(profile.major), realm = realmById(profile.major);
+  const xp = St.levelProgress();
+  const saved = profileDesign(profile);
+  const draft = { displayName: profile.displayName, lang: profile.lang || 'en', body: saved.sex, skin: saved.skin, hair: saved.hair, hairColor: saved.hairColor };
+
+  const root = el(`<form class="profile-editor" novalidate aria-label="Edit profile">
+    <aside class="profile-card crystal" aria-live="polite"></aside>
+    <section class="profile-side panel left">
+      <h2>Your profile</h2>
+      <div class="field"><label for="profile-name">Display name</label><input id="profile-name" class="input" name="displayName" maxlength="20" autocomplete="off" value="${esc(draft.displayName)}"></div>
+      ${choiceGroup('Hint language', 'lang', LANGUAGES, draft.lang)}
+      <dl class="profile-facts">
+        <dt>Email</dt><dd>${esc(account?.email || 'Not signed in')}</dd>
+        <dt>Major and realm</dt><dd>${esc(major.name)} · ${esc(realm.name)}</dd>
+        <dt>Level and XP</dt><dd>Level ${S.level} · ${xp.cur} / ${xp.need} XP</dd>
+      </dl>
+    </section>
+    <section class="profile-side panel right">
+      <h2>Your character</h2>
+      ${choiceGroup('Body type', 'body', BODIES, draft.body)}
+      ${choiceGroup('Skin tone', 'skin', SKIN_TONES, draft.skin)}
+      ${choiceGroup('Hair', 'hair', HAIR_STYLES[draft.body], draft.hair)}
+      ${choiceGroup('Hair colour', 'hairColor', HAIR_COLOURS, draft.hairColor)}
+    </section>
+    <div class="profile-actions">
+      <span class="ferr" role="alert"></span>
+      <button type="button" class="btn paper" data-cancel>Cancel</button>
+      <button type="submit" class="btn gold">Save</button>
+    </div>
+  </form>`);
+  ui().appendChild(root);
+  const card = root.querySelector('.profile-card');
+  const nameInput = root.querySelector('#profile-name');
+  const error = root.querySelector('.ferr');
+  const showCard = () => { card.innerHTML = summaryCard(draft.displayName.trim(), realm, S.level); };
+  const showLook = () => stage.setLook(profileDesign({ ...draft, major: profile.major }));
+
+  // Each body type has its own hair styles, so the hair row is drawn again.
+  function changeBody() {
+    draft.hair = HAIR_STYLES[draft.body][0].id;
+    root.querySelector('[data-group="hair"] .gem-picks').innerHTML = picks('hair', HAIR_STYLES[draft.body], draft.hair);
+  }
+
+  root.addEventListener('change', (event) => {
+    const { name, value } = event.target;
+    if (!(name in draft) || name === 'displayName') return;
+    draft[name] = value;
+    if (name === 'body') changeBody();
+    if (name !== 'lang') showLook();
+  });
+  nameInput.addEventListener('input', () => { draft.displayName = nameInput.value; error.textContent = ''; showCard(); });
+
+  function close() {
+    document.removeEventListener('keydown', onKey, true);
+    stage.closeProfile();
+    root.remove();
+    onClose();
+  }
+  function save() {
+    const name = draft.displayName.trim();
+    if (!name) { error.textContent = 'Display name cannot be empty.'; nameInput.focus(); return; }
+    Object.assign(profile, { displayName: name, lang: draft.lang, body: draft.body, skin: draft.skin, hair: draft.hair, hairColor: draft.hairColor });
+    St.save();
+    toast('Profile saved.');
+    close();
+  }
+  function cancel() {
+    stage.setLook(saved);
+    close();
+  }
+  function onKey(event) {
+    if (event.key === 'Escape') { event.preventDefault(); cancel(); }
+    // keep the walking keys away from the game while the player is typing
+    event.stopPropagation();
+  }
+
+  root.addEventListener('submit', (event) => { event.preventDefault(); save(); });
+  root.querySelector('[data-cancel]').onclick = cancel;
+  document.addEventListener('keydown', onKey, true);
+  showCard();
+  // the crystal floats in the free space between the character and the right panel
+  const rightPanel = root.querySelector('.profile-side.right');
+  stage.openProfile(card, () => rightPanel.getBoundingClientRect().left - innerWidth / 2);
+  nameInput.focus();
+  nameInput.select();
+}

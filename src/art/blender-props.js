@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { realmModel } from '../scenes/realm-world.js';
 import { MAT } from './buildings.js';
 
-/* The library props we modelled in Blender (tools/blender/library_interior.py).
-   The file only has placeholder materials, so each one gets its real look here,
+/* The furniture we modelled in Blender: the library props
+   (tools/blender/library_interior.py) and the house wardrobe (tools/blender/house_props.py).
+   The files only have placeholder materials, so each one gets its real look here,
    with the cloth, glass and lamp shades in the realm's colours. */
 
 const flat = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true, ...more });
@@ -30,6 +31,7 @@ function materialsFor(realm) {
     Lib_GlassRealm: glowing(p.primary, 0.9),
     Lib_GlassAccent: glowing(p.accent, 0.8),
     Lib_GlassWarm: glowing('#f0b468', 0.45),
+    Lib_Mirror: new THREE.MeshStandardMaterial({ color: '#dfe8ee', metalness: 1, roughness: 0.06 }),
     Lib_BookRed: flat('#6a2420'),
     Lib_BookBlue: flat('#24324a'),
     Lib_BookGreen: flat('#2e4a2c'),
@@ -44,11 +46,11 @@ function materialsFor(realm) {
 const LIGHT_SOURCES = /Shade|Flame|Glass/;
 
 /**
- * Load the props once and return a function that hands out copies.
+ * Load one props file once and return a function that hands out copies.
  * @returns {Promise<(name: string) => THREE.Object3D>}
  */
-export async function loadLibraryProps(realm) {
-  const model = await realmModel('library-props');
+async function loadProps(file, realm) {
+  const model = await realmModel(file);
   const materials = materialsFor(realm);
   return function prop(name) {
     const copy = model.getObjectByName(name).clone();
@@ -61,3 +63,6 @@ export async function loadLibraryProps(realm) {
     return copy;
   };
 }
+
+export const loadLibraryProps = (realm) => loadProps('library-props', realm);
+export const loadHouseProps = (realm) => loadProps('house-props', realm);

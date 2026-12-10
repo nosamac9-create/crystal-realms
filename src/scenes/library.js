@@ -5,7 +5,7 @@ import { texturesReady } from '../engine/nature.js';
 import { makeParticles } from '../engine/particles.js';
 import { buildHuman, preloadHumans } from '../art/human.js';
 import { makeGuide, preloadGuides } from '../art/guides.js';
-import { loadLibraryProps } from '../art/library-props.js';
+import { loadLibraryProps } from '../art/blender-props.js';
 import { createGuideVisits } from './guide-visit.js';
 import { buildLibraryRoom, floorHeight, ROOM, SPOTS } from './library-room.js';
 import { createRoomWalk, nearestUsable, createUseKey } from './room-walk.js';

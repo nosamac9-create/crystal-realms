@@ -19,7 +19,8 @@ import * as Screens from './ui/screens.js';
 import * as Panels from './ui/panels.js';
 import * as Missions from './ui/missions.js';
 import { chapterShelf, studyDesk } from './ui/library-panels.js';
-import { playerDesign } from './art/human.js';
+import { openProfileEditor } from './ui/profile-editor.js';
+import { profileDesign } from './art/human.js';
 import { openPortal } from './portal/portal.js';
 
 /* Game controller: owns the engine and switches between modes (title, setup, map, district, house, escape room, portal). */
@@ -32,7 +33,7 @@ export async function boot() {
   G.engine = new Engine(document.getElementById('game'));
   G.input = new Input(document.getElementById('game'));
   setPortraitRenderer(G.engine.renderer);
-  window.G = G; window.GX = { district, worldMap, realmMap, house, escapeRoom, portal, setup, title, openCourse, startMission, Panels, bossGate, closeAll, enterLibrary, leaveLibrary };
+  window.G = G; window.GX = { district, worldMap, realmMap, house, escapeRoom, portal, setup, title, openCourse, startMission, Panels, bossGate, closeAll, enterLibrary, leaveLibrary, editProfile };
   // touch controls appear only on touch screens
   if (G.input.isTouch) {
     G.joy = mountJoystick(G.input, document.body); G.joy.style.display = 'none';
@@ -285,7 +286,7 @@ export function enterLibrary() {
     closeAll();
     const library = await createLibrary({
       engine: G.engine, input: G.input, realm: realmById(course.home), chapters: libraryChapters(G.course),
-      look: playerDesign(S.profile.body, S.profile.major), wearing: S.house.equipped, labelsEl: document.getElementById('labels'),
+      look: profileDesign(S.profile), wearing: S.house.equipped, labelsEl: document.getElementById('labels'),
       hooks: {
         busy: () => anyModal(),
         onNear: (n) => { G.near = n; G.hud?.prompt(n); },
@@ -313,19 +314,40 @@ export function leaveLibrary() {
   });
 }
 
-export function house() {
+export function house({ editing = false } = {}) {
   return fade(async () => {
     clearUI(); G.mode = 'house';
     const S = St.state();
-    const stage = await createHouse({ body: S.profile.body, major: S.profile.major, placed: S.house.placed, equipped: S.house.equipped, level: S.level, engine: G.engine });
+    let view = null;
+    // Editing the profile happens at the wardrobe mirror. The house panel steps aside meanwhile.
+    const startEditing = () => {
+      if (view.editing) return;
+      view.setEditing(true);
+      openProfileEditor({ stage, onClose: () => view.setEditing(false) });
+    };
+    const stage = await createHouse({
+      look: profileDesign(S.profile), major: S.profile.major, placed: S.house.placed, equipped: S.house.equipped, level: S.level,
+      engine: G.engine, input: G.input,
+      hooks: { busy: () => anyModal(), onNear: (near) => view?.prompt(near), onProfile: startEditing },
+    });
     G.engine.setStage(stage); G.stage = stage;
-    Panels.houseUI(stage, { onLeave: () => district(G.course || 'ds201', G.ch || 'c2') });
+    view = Panels.houseUI(stage, { onLeave: () => district(G.course || 'ds201', G.ch || 'c2'), onProfile: startEditing });
+    G.houseView = { startEditing };
+    if (G.input.isTouch) setTouch(true);
+    if (editing) startEditing();
   }, '', { place: 'Your house', region: 'Home' });
+}
+
+/** The Profile button: go to the house and start editing at the mirror. */
+export function editProfile() {
+  closeAll();
+  if (G.mode === 'house') return G.houseView.startEditing();
+  return house({ editing: true });
 }
 export function escapeRoom(opts) {
   return fade(async () => {
     clearUI(); G.mode = 'escape';
-    const stage = await createEscapeRoom({ body: St.state().profile.body, major: St.state().profile.major, mate: opts.mate, mode: opts.mode, labelsEl: document.getElementById('labels'), engine: G.engine });
+    const stage = await createEscapeRoom({ look: profileDesign(St.state().profile), body: St.state().profile.body, major: St.state().profile.major, mate: opts.mate, mode: opts.mode, labelsEl: document.getElementById('labels'), engine: G.engine });
     G.engine.setStage(stage, { bloom: 0.3, bloomThreshold: 0.85 }); G.stage = stage;
     Panels.escapeUI(stage, { ...opts, onLeave: () => district(G.course || 'ds201', G.ch || 'c2') });
   }, '', { place: opts.mode === 'versus' ? 'Versus room' : 'Co-op room', region: 'Escape room', color: '#7fd8e8' });

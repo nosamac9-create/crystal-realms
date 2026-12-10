@@ -6,7 +6,7 @@ import { CHAPTERS, MISSION_NAMES, PLAYERS, BADGES, DECOR, CHAR_ITEMS, QUICK_MESS
 import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { G, startMission, escapeRoom } from '../app.js';
+import { G, startMission, escapeRoom, editProfile } from '../app.js';
 import { openGuideDialogue } from './guide-dialogue.js';
 import { explanationPages } from './guide-pages.js';
 import { guideNote, fillGuideSlots } from './guide-plate.js';
@@ -270,40 +270,27 @@ export function settings({ onLogout }) {
     <div class="card spread"><div><b>Hints and explanations</b><br><span class="small muted">Switch at any time. Missions stay in English.</span></div><div class="seg"><button data-l="en" aria-pressed="${S.profile.lang === 'en'}">English</button><button data-l="ar" aria-pressed="${S.profile.lang === 'ar'}">العربية</button></div></div>
     <div class="card spread"><div><b>Voice chat with non-friends</b><br><span class="small muted">Off by default. Voice is never recorded.</span></div><div class="seg"><button data-v="0" aria-pressed="${!S.profile.voiceNonFriends}">Off</button><button data-v="1" aria-pressed="${!!S.profile.voiceNonFriends}">Allow</button></div></div>
     <div class="card"><b>Play on any device</b><br><span class="small muted">Your progress is saved after every mission. Log in on a laptop or tablet to carry on where you stopped.</span></div>
-    <details class="card"><summary><b>Credits</b></summary><p class="small muted" style="margin:8px 0 0">3D characters, animations, village and nature kits by Quaternius (CC0). The companion wolf, stag, dragon, bee and spider are also by Quaternius (CC0), via Poly Pizza, re-shaded here as realm spirits. Cognara's owl is "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified and re-shaded the same way. Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Realm landmarks and the library furniture modelled by us in Blender, and the academy uniform recoloured from the CC0 outfit maps. The Tutor Guide and Hint Guide are built from the same Quaternius parts, with their robe, staff, capelet and lantern modelled by us in code — no AI-generated models or textures. Character designs, realms, worlds and game by Group 13, University of Jeddah.</p></details>
+    <details class="card"><summary><b>Credits</b></summary><p class="small muted" style="margin:8px 0 0">3D characters, animations, village and nature kits by Quaternius (CC0). The companion wolf, stag, dragon, bee and spider are also by Quaternius (CC0), via Poly Pizza, re-shaded here as realm spirits. Cognara's owl is "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified and re-shaded the same way. Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Realm landmarks, the library furniture and the house wardrobe modelled by us in Blender, and the academy uniform recoloured from the CC0 outfit maps. The Tutor Guide and Hint Guide are built from the same Quaternius parts, with their robe, staff, capelet and lantern modelled by us in code — no AI-generated models or textures. Character designs, realms, worlds and game by Group 13, University of Jeddah.</p></details>
     <div class="row" style="justify-content:space-between"><button class="btn paper" data-p>Edit profile</button><button class="btn coral" data-o>Log out</button></div></div>`, { cls: 'narrow' });
   md.el.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => { S.profile.lang = b.dataset.l; St.save(); md.el.querySelectorAll('[data-l]').forEach((x) => x.setAttribute('aria-pressed', x === b)); toast(S.profile.lang === 'ar' ? 'ستظهر التلميحات والشروحات بالعربية.' : 'Hints and explanations are now in English.'); }));
   md.el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { S.profile.voiceNonFriends = b.dataset.v === '1'; St.save(); md.el.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
   md.el.querySelector('[data-o]').onclick = () => { md.close(); onLogout(); };
-  md.el.querySelector('[data-p]').onclick = () => { md.close(); profile(); };
+  md.el.querySelector('[data-p]').onclick = () => { md.close(); editProfile(); };
 }
-export function profile() {
-  const S = St.state(), acc = St.account();
-  const md = modal(`<div class="head"><span class="medal" style="width:64px;height:64px;font-size:26px">${esc(S.profile.displayName[0])}</span><div><h2>${esc(S.profile.displayName)}</h2><span class="small muted">Level ${S.level} · ${majorById(S.profile.major).name}</span></div></div>
-    <form class="stack" novalidate><div class="field"><label for="pn">Display name</label><input id="pn" class="input" value="${esc(S.profile.displayName)}"></div>
-    <div class="field"><label for="pe">Email</label><input id="pe" class="input" type="email" value="${esc(acc?.email || '')}"></div>
-    <div class="field"><label>Character</label><div class="seg"><button type="button" data-b="m" aria-pressed="${S.profile.body === 'm'}">Male</button><button type="button" data-b="f" aria-pressed="${S.profile.body === 'f'}">Female</button></div></div>
-    <span class="ferr" id="perr"></span><button class="btn gold" type="submit">Save changes</button></form>`, { cls: 'narrow' });
-  let body = S.profile.body;
-  md.el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { body = b.dataset.b; md.el.querySelectorAll('[data-b]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
-  md.el.querySelector('form').onsubmit = (e) => {
-    e.preventDefault(); const n = md.el.querySelector('#pn').value.trim(), em = md.el.querySelector('#pe').value.trim();
-    if (!n) return (md.el.querySelector('#perr').textContent = 'Display name cannot be empty.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (md.el.querySelector('#perr').textContent = 'Enter a valid email address.');
-    const changedBody = body !== S.profile.body;
-    S.profile.displayName = n; S.profile.body = body; if (acc) acc.email = em.toLowerCase(); if (S.session) S.session.email = em.toLowerCase(); St.save(); md.close(); toast('Profile saved.');
-    if (changedBody && G.mode === 'district') import('../app.js').then((A) => A.district(G.course, G.ch));
-  };
-}
-
 /* ---------------- House (FR12.3–12.4) ---------------- */
-export function houseUI(stage, { onLeave }) {
+/** The house screen. Returns { prompt(near), setEditing(on), editing } for app.js. */
+export function houseUI(stage, { onLeave, onProfile }) {
   const S = St.state();
   const slots = [['s1', 'Floor centre'], ['s2', 'Window corner'], ['s3', 'Table'], ['s4', 'Back wall'], ['s5', 'Shelf'], ['s6', 'Door side'], ['s7', 'Ceiling'], ['s8', 'Garden']];
   let pick = null;
-  const root = el(`<div><div class="hud-top"><div class="me"><span class="medal">${esc(S.profile.displayName[0])}<small>Lv ${S.level}</small></span><span><span class="nm">${esc(S.profile.displayName)}'s house</span><br><span class="small muted">${BADGES.filter((b) => b.got).length} badges · level ${S.level}</span></span></div><div style="flex:1"></div><button class="btn sm paper" data-leave>Back to the district</button></div>
+  const root = el(`<div><div class="hud-top"><div class="me" data-owner></div><div style="flex:1"></div><button class="btn sm paper" data-profile>Edit profile</button><button class="btn sm paper" data-leave>Back to the district</button></div>
+    <div class="prompt house-prompt" style="display:none"></div>
     <div class="panel" style="position:fixed;right:16px;top:84px;bottom:16px;width:min(420px,44vw);overflow:auto" id="hp"></div></div>`);
   ui().appendChild(root);
+  const promptEl = root.querySelector('.prompt');
+  // the name plate is drawn again after the profile is edited
+  const showOwner = () => { root.querySelector('[data-owner]').innerHTML = `<span class="medal">${esc(S.profile.displayName[0])}<small>Lv ${S.level}</small></span><span><span class="nm">${esc(S.profile.displayName)}'s house</span><br><span class="small muted">${BADGES.filter((b) => b.got).length} badges · level ${S.level}</span></span>`; };
+  showOwner();
   const P = root.querySelector('#hp');
   const render = () => {
     P.innerHTML = `<div class="stack">
@@ -323,6 +310,22 @@ export function houseUI(stage, { onLeave }) {
   };
   render();
   root.querySelector('[data-leave]').onclick = onLeave;
+  root.querySelector('[data-profile]').onclick = onProfile;
+  return {
+    editing: false,
+    // "E · Edit profile" when the player stands at the wardrobe
+    prompt(near) {
+      promptEl.style.display = near ? '' : 'none';
+      if (near) promptEl.innerHTML = `<kbd>${G.input.isTouch ? 'Use' : 'E'}</kbd><span><span class="verb">${esc(near.verb)}</span> · ${esc(near.label)}</span>`;
+      promptEl.onclick = near ? () => near.action() : null;
+    },
+    // hide the house screen while the profile editor is open
+    setEditing(on) {
+      this.editing = on;
+      root.style.display = on ? 'none' : '';
+      if (!on) showOwner();
+    },
+  };
 }
 
 /* ---------------- Live Escape Room UI: Co-op / Versus with chat (FR13.6–13.13, UC-12/13) ---------------- */

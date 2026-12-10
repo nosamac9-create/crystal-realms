@@ -7,7 +7,7 @@ import { rng, makeNoise2D } from '../engine/noise.js';
 import { BIOMES, REAL, terrainFns, splatFn } from './biomes.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeRealWater, makeIce, mountainRing, palmGeometry, palmInstances, cactusGeometry, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
 import { realHouse, realKeep, realWalls, lanterns, realMesa, MAT } from '../art/buildings.js';
-import { preloadHumans, buildHuman, playerDesign, VILLAGER_POOL } from '../art/human.js';
+import { preloadHumans, buildHuman, profileDesign, VILLAGER_POOL } from '../art/human.js';
 import { makeVillager, makeMonster, villagerIds } from '../art/npc.js';
 import { makeGuide, preloadGuides } from '../art/guides.js';
 import { createGuideVisits } from './guide-visit.js';
@@ -19,7 +19,7 @@ import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/ki
 import { GFX, softShadow } from '../engine/quality.js';
 import { buildRealm, buildRealmLandmarks, hasRealmWorld, hasRealmLandmarks, hasRealmArch, realmBuilding, realmMood } from './realm-world.js';
 import { realmByBiome } from '../data/realms.js';
-import { loadLibraryProps } from '../art/library-props.js';
+import { loadLibraryProps } from '../art/blender-props.js';
 
 /* A walkable district: one chapter of a course, dressed in its country's landscape. */
 export async function createDistrict({ engine, input, biome, chapter, crystals, quests, profile, bossOpen, labelsEl, hooks }) {
@@ -36,7 +36,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   const kitsP = loadKits();
   // the player wears their own realm's uniform wherever they are; the students wear
   // the uniform of the realm whose district this is
-  const playerFit = playerDesign(profile.body, profile.major);
+  const playerFit = profileDesign(profile);
   const humansP = Promise.all([preloadHumans([playerFit, ...villagerIds(biome)]), preloadGuides(realmByBiome(biome).key),
     preloadCompanions([realmByBiome(biome).key])]);
   const scene = new THREE.Scene();

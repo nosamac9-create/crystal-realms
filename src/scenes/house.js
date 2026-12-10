@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { softShadow } from '../engine/quality.js';
 import gsap from 'gsap';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { preloadHumans, buildHuman, playerDesign } from '../art/human.js';
+import { preloadHumans, buildHuman } from '../art/human.js';
+import { loadHouseProps } from '../art/blender-props.js';
+import { realmById } from '../data/realms.js';
+import { createProfileCorner } from './house-profile.js';
+import { createRoomWalk, nearestUsable, createUseKey } from './room-walk.js';
 import { companionForMajor } from '../art/companion.js';
 import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
@@ -84,9 +88,18 @@ function decor(id) {
   return g;
 }
 
-export async function createHouse({ body, major = 'se', placed, equipped, level, engine }) {
-  const fit = playerDesign(body, major);
-  await Promise.all([preloadHumans([fit]), loadKits()]);
+// floor spots where a decoration stands in the way
+const FLOOR_SLOTS = ['s2', 's6', 's8'];
+
+/**
+ * @param {object} options
+ * @param {object} options.look  the player's character design
+ * @param {Input} options.input
+ * @param {object} options.hooks  { onNear, onProfile, busy }
+ */
+export async function createHouse({ look, major = 'se', placed, equipped, level, engine, input, hooks }) {
+  let fit = look;
+  const [houseProp] = await Promise.all([loadHouseProps(realmById(major)), preloadHumans([fit]), loadKits()]);
   const renderer = engine?.renderer || window.G?.engine?.renderer;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a2218');
   const pm = new THREE.PMREMGenerator(renderer); const envRT = pm.fromScene(new RoomEnvironment(), 0.04); scene.environment = envRT.texture; scene.environmentIntensity = 0.35; pm.dispose();
@@ -137,19 +150,55 @@ export async function createHouse({ body, major = 'se', placed, equipped, level,
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7 })); plaque.position.set(-1.1, 2.35, -3.84); scene.add(plaque);
 
-  const makeHero = (items) => { const h = buildHuman({ design: fit, scarf: items.includes('scarf') ? '#a8432e' : null, cape: items.includes('cape') ? '#2c3e5c' : null, hat: items.includes('hat') }); h.position.set(-1.2, 0, 0.4); h.rotation.y = 0.3; return h; };
-  let hero = makeHero(equipped); scene.add(hero);
+  let wearing = equipped;
+  const makeHero = () => buildHuman({ design: fit, scarf: wearing.includes('scarf') ? '#a8432e' : null, cape: wearing.includes('cape') ? '#2c3e5c' : null, hat: wearing.includes('hat') });
+  let hero = makeHero(); hero.position.set(-1.2, 0, 0.4); hero.rotation.y = 0.3; scene.add(hero);
+  // Build the character again after a change of clothes or looks, standing where they were.
+  const remakeHero = () => {
+    const old = hero;
+    hero = makeHero(); hero.position.copy(old.position); hero.rotation.y = old.rotation.y;
+    scene.remove(old); scene.add(hero);
+    walk.player = hero;
+  };
   const hint = companionForMajor(major); hint.scale.setScalar(1.3); scene.add(hint);
+  const corner = createProfileCorner({ scene, realm: realmById(major), prop: houseProp });
+  // things the player cannot walk through: fireplace, table, wardrobe, then any floor decorations
+  const furniture = [{ x: 3.4, z: -3.55, hw: 1.0, hd: 0.5 }, { x: 2.6, z: -1.2, r: 0.85 }, corner.block];
+  const blocks = [...furniture];
+  const walk = createRoomWalk({ input, player: hero, room: { minX: -4.3, maxX: 4.5, minZ: -3.8, maxZ: 4.0, blocks } });
+  const pressedUse = createUseKey(input);
+  const usable = [{ ...corner.usable, action: () => hooks.onProfile() }];
+  let near = null;
+  input.onTap = () => near?.action();
+
   const placedObjs = {};
+  const blockFloorSlots = () => {
+    blocks.length = furniture.length;
+    for (const slot of FLOOR_SLOTS) if (placedObjs[slot]) blocks.push({ x: SLOT_POS[slot][0], z: SLOT_POS[slot][2], r: 0.3 });
+  };
   const place = (slot, id) => {
     placedObjs[slot] && scene.remove(placedObjs[slot]); delete placedObjs[slot];
+    blockFloorSlots();
     if (!id) return;
     const o = decor(id); const [x, y, z] = SLOT_POS[slot]; o.position.set(x, y, z);
     if (slot === 's7') { o.position.y = 3.6; o.scale.setScalar(0.8); }
     scene.add(o); placedObjs[slot] = o; gsap.from(o.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.6, ease: 'back.out(2)' });
+    blockFloorSlots();
   };
   Object.entries(placed).forEach(([s, id]) => place(s, id));
   await texturesReady();
+
+  // the camera eases between the view of the whole room and the profile close-up
+  const lookAt = new THREE.Vector3(0.2, 1.4, -0.8), roomView = { from: new THREE.Vector3(), at: new THREE.Vector3(0.2, 1.4, -0.8), shiftX: 0, shiftY: 0 };
+  let shiftX = innerWidth * 0.17, shiftY = 0, firstFrame = true, lookAsked = 0;
+  const moveCamera = (dt) => {
+    roomView.from.set(Math.sin(yaw) * 11.5, 4.6, Math.cos(yaw) * 11.5); roomView.shiftX = innerWidth * 0.17;
+    const view = corner.isOpen() ? corner.view() : roomView;
+    const ease = firstFrame ? 1 : Math.min(1, dt * 4.5); firstFrame = false;
+    camera.position.lerp(view.from, ease); lookAt.lerp(view.at, ease); camera.lookAt(lookAt);
+    shiftX += (view.shiftX - shiftX) * ease; shiftY += (view.shiftY - shiftY) * ease;
+    camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
+  };
 
   let yaw = 0.35, drag = null;
   const can = document.getElementById('game');
@@ -157,18 +206,33 @@ export async function createHouse({ body, major = 'se', placed, equipped, level,
   can.addEventListener('pointerdown', pd); addEventListener('pointermove', pmv); addEventListener('pointerup', pu);
   return {
     scene, camera, exposure: 1.0, grade: { sat: 1.1, contrast: 1.06, vignette: 0.45 },
-    place, equip(items) { scene.remove(hero); hero = makeHero(items); scene.add(hero); hero.userData.anim.play('cheer', 2.6); },
+    place, equip(items) { wearing = items; remakeHero(); hero.userData.anim.play('cheer', 2.6); },
+    // Show another look on the character. When two changes overlap, the newest one wins.
+    async setLook(design) {
+      const asked = ++lookAsked;
+      await preloadHumans([design]);
+      if (asked !== lookAsked) return;
+      fit = design; remakeHero();
+    },
+    // Profile editing: the player stands at the mirror and the camera comes close.
+    openProfile(summaryCard, roomBeside) { corner.open(hero, summaryCard, roomBeside); },
+    closeProfile() { corner.close(); },
     update(dt, t) {
       wind.uTime.value = t * 0.2;
-      camera.position.set(Math.sin(yaw) * 11.5, 4.6, Math.cos(yaw) * 11.5); camera.lookAt(0.2, 1.4, -0.8);
-      if (camera.view?.offsetX !== innerWidth * 0.17 || camera.view?.fullWidth !== innerWidth) camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.17, 0, innerWidth, innerHeight);
-      hero.userData.anim.update(dt, { speed: 0 }); { const fly = hint.userData.flies;
-        hint.position.set(-0.5 + Math.cos(t) * 0.8, fly ? 1.85 + Math.sin(t * 2) * 0.15 : hint.userData.stand * hint.scale.y, 0.6 + Math.sin(t) * 0.8);
+      const free = !corner.isOpen() && !hooks.busy();
+      const speed = free ? walk.move(dt, yaw) : 0;
+      moveCamera(dt);
+      corner.update(camera, t);
+      near = free ? nearestUsable(usable, hero.position) : null;
+      hooks.onNear(near);
+      if (pressedUse() && near) near.action();
+      hero.userData.anim.update(dt, { speed }); { const fly = hint.userData.flies;
+        hint.position.set(hero.position.x + 0.7 + Math.cos(t) * 0.8, fly ? 1.85 + Math.sin(t * 2) * 0.15 : hint.userData.stand * hint.scale.y, hero.position.z + 0.2 + Math.sin(t) * 0.8);
         hint.rotation.y = -t + Math.PI / 2; hint.userData.tick(t, dt, { speed: 0.9 }); }
       flames.forEach((f, i) => { f.scale.set(0.42 + Math.sin(t * 9 + i) * 0.05, 0.75 + Math.sin(t * 13 + i * 2) * 0.15, 1); }); fire.intensity = 9 + Math.sin(t * 17) * 2;
       Object.values(placedObjs).forEach((o) => o.userData.tick?.(t));
     },
-    dispose() { can.removeEventListener('pointerdown', pd); removeEventListener('pointermove', pmv); removeEventListener('pointerup', pu); envRT.dispose(); disposeScene(scene); },
+    dispose() { input.onTap = null; can.removeEventListener('pointerdown', pd); removeEventListener('pointermove', pmv); removeEventListener('pointerup', pu); envRT.dispose(); disposeScene(scene); },
   };
 }
 void tex;
