@@ -43,7 +43,7 @@ export const BIOMES = {
     flowers: ['#F0D246'], grass: '#8A8A4E', rock: '#CCBE96', mountains: ['#A8976C', '#BCAA80', '#8E7E58'], water: null, keep: true,
   },
   blossom: {
-    name: realmByBiome('blossom').world.name, majorId: 'cy',
+    name: realmByBiome('blossom').world.name, majorId: 'cyber',
     sky: { top: '#3A3038', horizon: '#C96A52', bottom: '#8A6A68', sun: '#FFB08A', sunDir: [0.2, 0.2, -1], stars: 0.6 },
     fog: ['#3A2E33', 50, 210], hemi: ['#A3ADBE', '#241C22', 1.0], sun: ['#FFB08A', 2.4],
     ground: { low: '#4E505C', high: '#5E6068', path: '#8E8E9A', cliff: '#42424E', accent: '#7A5A52' },
@@ -52,7 +52,7 @@ export const BIOMES = {
     flowers: ['#E14648'], grass: '#4E5A4A', rock: '#6E707C', mountains: ['#3E3E4A', '#4E4E5C', '#32323E'], water: null,
   },
   lagoon: {
-    name: realmByBiome('lagoon').world.name, majorId: 'cn',
+    name: realmByBiome('lagoon').world.name, majorId: 'cne',
     sky: { top: '#1E6AA8', horizon: '#9FD8EE', bottom: '#8CCCE2', sun: '#E8F6FF', sunDir: [0.4, 0.45, -1] },
     fog: ['#2E6686', 70, 250], hemi: ['#9FDCF4', '#0B2438', 1.2], sun: ['#E8F6FF', 2.8],
     ground: { low: '#44607A', high: '#5E7E96', path: '#8AB6CE', cliff: '#36506A', accent: '#03BEF1' },

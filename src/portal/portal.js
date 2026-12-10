@@ -59,12 +59,21 @@ export function openPortal(role, { onSignOut }) {
   ui().appendChild(root);
   const flash = root.querySelector('.p-flash');
 
+  let drawCount = 0;
+
   // Draws the menu and the current page again. A message, when given, is shown above the page.
   async function draw(message = '') {
+    const turn = ++drawCount;
+    const page = current;
     const user = await authService.currentUser();
+    const area = el('<div class="p-page"></div>');
+    await page.draw(area, { user, refresh: draw });
+    const counts = await badgeCounts(pages);
+    // the page loads from the server, so a newer draw may have started while this one waited
+    if (turn !== drawCount) return;
     root.querySelector('.p-role').textContent = `${role === 'admin' ? 'Admin' : 'Instructor'} · ${user?.name || ''}`;
-    await current.draw(root.querySelector('.p-page'), { user, refresh: draw });
-    root.querySelector('nav').innerHTML = menuHtml(pages, current, await badgeCounts(pages));
+    root.querySelector('.p-page').replaceWith(area);
+    root.querySelector('nav').innerHTML = menuHtml(pages, page, counts);
     flash.textContent = message;
   }
 

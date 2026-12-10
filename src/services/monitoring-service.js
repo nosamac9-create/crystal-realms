@@ -1,4 +1,4 @@
-import { table, saveTables } from './mock-database.js';
+import { table, saveTables } from './mock/mock-database.js';
 
 /* The Admin's monthly limit on AI spending (Admin.setAIUsageLimit). Not a
    Sprint 1 requirement; it is here so no screen reads the mock data itself. */

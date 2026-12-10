@@ -4,13 +4,10 @@ import * as authService from '../services/auth-service.js';
 
 /* The account panel on the title screen: log in, create an account and reset
    a forgotten password (FR1.1, FR1.2, FR1.4). Each form goes to authService.
-   The accounts are mocked there, so no email is really sent. */
+   The reset link arrives by email. With the mock data no email is sent, so a
+   button stands in for the link. */
 
-const DEMO_ACCOUNTS = [
-  { label: 'Player', email: 'sam@uj.edu.sa', password: 'crystal1' },
-  { label: 'Admin', email: 'admin@uj.edu.sa', password: 'admin123' },
-  { label: 'Instructor', email: 'instructor@uj.edu.sa', password: 'teach123' },
-];
+const DEMO_ACCOUNTS = authService.demoAccounts;
 // the button shows a waiting label for this long, as it will when a server answers
 const WAITING_LABEL_MS = 450;
 
@@ -33,8 +30,8 @@ const VIEWS = {
     ${offerReset ? '<div class="card hl auth-note">Forgot it? <button type="button" class="link" data-go="reset-request">Reset your password</button></div>' : ''}
     <button class="btn gold" type="submit" data-wait="Logging in…">Log in</button>
     <button type="button" class="link" data-go="reset-request">Forgot your password?</button>
-    <div class="demo-accounts"><span class="small muted">Demo accounts</span>
-      ${DEMO_ACCOUNTS.map((account, index) => `<button type="button" class="btn xs paper" data-demo="${index}">${account.label}</button>`).join('')}</div>
+    ${DEMO_ACCOUNTS.length ? `<div class="demo-accounts"><span class="small muted">Demo accounts</span>
+      ${DEMO_ACCOUNTS.map((account, index) => `<button type="button" class="btn xs paper" data-demo="${index}">${account.label}</button>`).join('')}</div>` : ''}
   </form>`,
 
   register: ({ values, errors }) => `${tabs('register')}<form class="stack" novalidate>
@@ -57,8 +54,9 @@ const VIEWS = {
   'reset-sent': ({ values }) => `<div class="stack">
     <h2>Check your email</h2>
     <div class="card hl" role="status">If <b>${esc(values.email)}</b> has an account, a reset link is on its way. The link works once.</div>
-    <p class="small muted">This is a demo, so no email is really sent. Use the button below in place of the link.</p>
-    <button type="button" class="btn gold" data-go="reset-new">Open the reset link</button>
+    ${authService.resetLinkIsEmailed ? '<p class="small muted">Open the link in the email to choose a new password. It stops working after 30 minutes.</p>'
+    : `<p class="small muted">This is a demo, so no email is really sent. Use the button below in place of the link.</p>
+    <button type="button" class="btn gold" data-go="reset-new">Open the reset link</button>`}
     <button type="button" class="link" data-go="login">Back to log in</button>
   </div>`,
 
@@ -87,8 +85,9 @@ const VIEWS = {
  * @param {object} options
  * @param {(result: { role: string, accountCreated?: boolean }) => void} options.onDone  called after a log-in or a new account
  * @param {object} [options.studio]  the title scene, so the character can cheer
+ * @param {string} [options.resetToken]  the code of an emailed reset link: the panel opens on "Choose a new password"
  */
-export function openAuthScreen({ onDone, studio }) {
+export function openAuthScreen({ onDone, studio, resetToken = null }) {
   const root = el(`<div class="auth">
     <div class="auth-intro"><div class="title-art">Crystal<br><em>Realms</em></div>
       <p class="lede">Explore the College, meet the villagers, and bring every knowledge crystal back to full light.</p></div>
@@ -122,7 +121,7 @@ export function openAuthScreen({ onDone, studio }) {
       show(answer.errors ? 'reset-request' : 'reset-sent', { errors: answer.errors || {} });
     },
     async 'reset-new'() {
-      const answer = await authService.resetPassword({ password: values.password, repeat: values.repeat });
+      const answer = await authService.resetPassword({ token: resetToken, password: values.password, repeat: values.repeat });
       values.password = ''; values.repeat = '';
       show(answer.errors ? 'reset-new' : 'reset-done', { errors: answer.errors || {} });
     },
@@ -143,7 +142,7 @@ export function openAuthScreen({ onDone, studio }) {
     readFields();
     values.password = ''; values.repeat = '';
     if (nextView === 'reset-new') {
-      const link = await authService.checkResetLink();
+      const link = await authService.checkResetLink(resetToken);
       if (link.errors) return show('reset-new', { errors: link.errors });
       values.email = link.email;
     }
@@ -167,5 +166,6 @@ export function openAuthScreen({ onDone, studio }) {
     button.disabled = true; button.textContent = button.dataset.wait;
     setTimeout(SUBMIT[view], WAITING_LABEL_MS);
   });
-  show('login');
+  if (resetToken) openView('reset-new');
+  else show('login');
 }

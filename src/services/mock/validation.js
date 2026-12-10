@@ -1,5 +1,5 @@
-/* The checks the server makes on account fields. Each message is shown
-   under its field. Later the backend makes the same checks. */
+/* The checks on account fields, for the mock services. The backend makes
+   the same checks in backend/app/validation.py. */
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

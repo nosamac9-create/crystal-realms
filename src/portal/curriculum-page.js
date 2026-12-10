@@ -138,7 +138,7 @@ export async function curriculumPage(main, { refresh }) {
   const shown = { tree, node, materials };
   const page = el(`<div>${pageHeader('Curriculum', 'Majors are realms, courses are cities, chapters are districts and concepts are crystals. Pick an entry in the tree to edit it or to add inside it.')}
     <div class="psplit">${treeCard(tree)}<section class="p-stack">${heading(tree, node)}${detail(tree, node, materials)}
-      <p class="note">Changes are saved in this browser. Player-learners see them in the game the next time they log in.</p></section></div></div>`);
+      <p class="note">Changes are saved straight away. Player-learners see them in the game the next time they log in.</p></section></div></div>`);
   main.replaceChildren(page);
 
   page.addEventListener('click', (event) => {

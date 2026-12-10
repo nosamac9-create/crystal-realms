@@ -1,40 +1,42 @@
-import { table, saveTables, copyOf } from './mock-database.js';
-import { playerRecord, sessionUserId } from './records.js';
+import * as mock from './mock/player-service.js';
+import { api, USE_MOCK } from './api-client.js';
+import { currentUser } from './auth-service.js';
+import { readStored, writeStored, withBrowserSettings } from './browser-store.js';
 
 /* The logged-in player-learner (class PlayerLearner): their character,
-   display name, hint language and realm (FR2.1, FR2.2). */
+   display name, hint language and realm (FR2.1, FR2.2). Each function asks
+   the backend, or the mock data with VITE_USE_MOCK=true. */
 
-const playerRow = () => table('players').find((row) => row.userId === sessionUserId());
+const playerAnswer = (answer) => (answer.player ? { player: withBrowserSettings(answer.player) } : answer);
 
 /** The logged-in player-learner, or null when the session is not a player's. */
 export async function getPlayer() {
-  return playerRow() ? playerRecord(sessionUserId()) : null;
+  if (USE_MOCK) return mock.getPlayer();
+  return playerAnswer(await api.get('/player')).player || null;
 }
 
 /** FR2.1: the first-login choices. Answers { player } or { errors }. */
 export async function chooseCharacter({ characterType, displayName, language, majorId }) {
-  if (!displayName?.trim()) return { errors: { displayName: 'Choose a display name.' } };
-  Object.assign(playerRow(), { characterType, displayName: displayName.trim(), language, majorId, setupDone: true });
-  saveTables();
-  return { player: playerRecord(sessionUserId()) };
+  if (USE_MOCK) return mock.chooseCharacter({ characterType, displayName, language, majorId });
+  return playerAnswer(await api.post('/player/character', { characterType, displayName, language, majorId }));
 }
 
 /** FR2.2: English or Arabic for hints and explanations, at any time. */
 export async function switchLanguage(language) {
-  if (!['en', 'ar'].includes(language)) return { errors: { language: 'Choose English or Arabic.' } };
-  playerRow().language = language;
-  saveTables();
-  return { player: playerRecord(sessionUserId()) };
+  if (USE_MOCK) return mock.switchLanguage(language);
+  return playerAnswer(await api.put('/player/language', { language }));
 }
 
-/** The Settings switch for voice chat with players who are not friends. */
+/** The Settings switch for voice chat with players who are not friends. Kept in this browser for now. */
 export async function setVoiceChatWithNonFriends(allowed) {
-  playerRow().voiceChatWithNonFriends = !!allowed;
-  saveTables();
-  return { player: playerRecord(sessionUserId()) };
+  if (USE_MOCK) return mock.setVoiceChatWithNonFriends(allowed);
+  const user = await currentUser();
+  writeStored(`voice-${user.userId}`, !!allowed);
+  return { player: await getPlayer() };
 }
 
 /** The character of the last player who logged out on this device, for the title screen. */
 export async function lastCharacterOnThisDevice() {
-  return copyOf(table('device').lastCharacter);
+  if (USE_MOCK) return mock.lastCharacterOnThisDevice();
+  return readStored('last-character');
 }

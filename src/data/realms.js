@@ -36,7 +36,7 @@ export const REALMS = [
     biome: 'snow',
   },
   {
-    id: 'cy', key: 'aegis',
+    id: 'cyber', key: 'aegis',
     name: 'Aegis Hold', nameAr: 'الأمن السيبراني',
     major: 'Cyber Security', majorAr: 'الأمن السيبراني',
     motto: 'Trust nothing. Guard everything.',
@@ -80,7 +80,7 @@ export const REALMS = [
     biome: 'desert',
   },
   {
-    id: 'cn', key: 'voltreach',
+    id: 'cne', key: 'voltreach',
     name: 'Voltreach', nameAr: 'هندسة الحاسب والشبكات',
     major: 'Computer & Network Engineering', majorAr: 'هندسة الحاسب والشبكات',
     motto: 'No node stands alone.',

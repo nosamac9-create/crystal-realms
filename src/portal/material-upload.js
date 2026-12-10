@@ -25,7 +25,7 @@ export function uploadForm(tree, { submitLabel }) {
     ${formField({ id: 'upload-course', name: 'courseId', label: 'Course', options: courses })}
     ${formField({ id: 'upload-chapter', name: 'chapterId', label: 'Chapter', options: chapterOptions(tree, courses[0][0]) })}
     ${formField({ id: 'upload-use', name: 'use', label: 'Use as', options: USES })}
-    ${formField({ id: 'upload-file', name: 'file', label: 'PDF file', type: 'file', hint: 'PDF only, up to 25 MB.', attrs: PDF_ONLY })}
+    ${formField({ id: 'upload-file', name: 'file', label: 'PDF file', type: 'file', hint: 'PDF only, up to 50 MB.', attrs: PDF_ONLY })}
     <div class="p-row"><button class="pb" type="submit" data-wait="Checking the file…">${submitLabel}</button></div></form>`;
 }
 

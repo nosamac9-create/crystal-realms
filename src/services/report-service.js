@@ -1,5 +1,5 @@
-import { table, saveTables, newId, copyOf } from './mock-database.js';
-import { sessionUserId } from './records.js';
+import { table, saveTables, newId, copyOf } from './mock/mock-database.js';
+import { sessionUserId } from './mock/records.js';
 
 /* Reports (class Report): a player-learner reports a mission item or another
    player, and the Admin resolves it. Not a Sprint 1 requirement; it is here

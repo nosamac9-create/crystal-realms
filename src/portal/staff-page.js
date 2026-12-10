@@ -51,7 +51,7 @@ async function switchAccount(userId, active, refresh) {
 export async function staffPage(main, { user, refresh }) {
   const [accounts, log] = await Promise.all([accountService.listStaffAccounts(), accountService.listAccountLog()]);
   const page = el(`<div>${pageHeader('Staff accounts', 'Create Admin and Instructor accounts, and switch an account off when someone leaves.')}
-    <div class="pg-form">${createCard()}<div class="p-stack">${accountsCard(accounts, user)}${logCard(log)}</div></div></div>`);
+    <div class="pg-form">${createCard()}<div class="p-stack">${accountsCard(accounts, user)}${log.length ? logCard(log) : ''}</div></div></div>`);
   main.replaceChildren(page);
 
   page.querySelector('[data-form=create]').addEventListener('submit', (event) => {

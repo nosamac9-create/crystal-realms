@@ -1,21 +1,25 @@
-import { table, saveTables, copyOf } from './mock-database.js';
-import { sessionUserId } from './records.js';
+import * as mock from './mock/progress-service.js';
+import { blankProgress } from './mock/mock-seed.js';
+import { USE_MOCK } from './api-client.js';
+import { currentUser } from './auth-service.js';
+import { readStored, writeStored } from './browser-store.js';
 
 /* The logged-in player-learner's game progress: the learner model (mastery
    per concept), XP and level, course progress, the house and the friend
-   lists. Sprint 1 only loads and saves it as one record; later sprints give
-   the learner model, the house and friendships their own services. */
-
-const progressRow = () => table('progress').find((row) => row.userId === sessionUserId());
+   lists. The Sprint 1 backend has no tables for it, so it is kept in this
+   browser, one record for each player. Later sprints move it to the server. */
 
 export async function loadProgress() {
-  return copyOf(progressRow());
+  if (USE_MOCK) return mock.loadProgress();
+  const user = await currentUser();
+  return readStored(`progress-${user.userId}`) || blankProgress(user.userId);
 }
 
 export async function saveProgress(progress) {
+  if (USE_MOCK) return mock.saveProgress(progress);
+  const user = await currentUser();
   // a save can arrive just after the player logged out
-  if (!progressRow()) return { saved: false };
-  Object.assign(progressRow(), copyOf(progress), { userId: sessionUserId() });
-  saveTables();
+  if (!user) return { saved: false };
+  writeStored(`progress-${user.userId}`, { ...progress, userId: user.userId });
   return { saved: true };
 }

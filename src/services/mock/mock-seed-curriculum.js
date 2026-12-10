@@ -1,4 +1,4 @@
-import { REALMS } from '../data/realms.js';
+import { REALMS } from '../../data/realms.js';
 
 /* The sample curriculum: majors, courses, chapters and concepts as four flat
    tables, the way they will be stored in PostgreSQL. Data Structures is
@@ -7,7 +7,7 @@ import { REALMS } from '../data/realms.js';
 
 // courseId, code, title, home major, every major whose students may take it
 const COURSES = [
-  ['ds201', 'CCSW 201', 'Data Structures', 'se', ['se', 'cs', 'ai', 'ds', 'cy', 'cn']],
+  ['ds201', 'CCSW 201', 'Data Structures', 'se', ['se', 'cs', 'ai', 'ds', 'cyber', 'cne']],
   ['oop', 'CCSW 213', 'Object-Oriented Programming', 'se', ['se', 'cs']],
   ['req', 'CCSW 321', 'Software Requirements', 'se', ['se']],
   ['test', 'CCSW 323', 'Software Testing', 'se', ['se']],
@@ -17,10 +17,10 @@ const COURSES = [
   ['viz', 'CCDS 311', 'Data Visualization', 'ds', ['ds']],
   ['algo', 'CCCS 311', 'Design & Analysis of Algorithms', 'cs', ['cs', 'se']],
   ['os', 'CCCS 341', 'Operating Systems', 'cs', ['cs']],
-  ['crypto', 'CCCY 311', 'Cryptography', 'cy', ['cy']],
-  ['netsec', 'CCCY 221', 'Network Security', 'cy', ['cy', 'cn']],
-  ['nets', 'CCCN 231', 'Computer Networks', 'cn', ['cn', 'cy']],
-  ['digital', 'CCCN 211', 'Digital Logic Design', 'cn', ['cn']],
+  ['crypto', 'CCCY 311', 'Cryptography', 'cyber', ['cyber']],
+  ['netsec', 'CCCY 221', 'Network Security', 'cyber', ['cyber', 'cne']],
+  ['nets', 'CCCN 231', 'Computer Networks', 'cne', ['cne', 'cyber']],
+  ['digital', 'CCCN 211', 'Digital Logic Design', 'cne', ['cne']],
 ];
 
 // Data Structures: chapter title, then each concept as [conceptId, name, prerequisites]

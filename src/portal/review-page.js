@@ -22,17 +22,25 @@ function queueCard(tree, waiting, current, reviewed) {
     ${reviewed.length ? `<ul class="p-list plain">${reviewed.map((material) => `<li><span>${esc(material.fileName)}</span>${statusChip(material.status)}</li>`).join('')}</ul>` : emptyState('No reviews yet.')}</div>`;
 }
 
-// A drawn stand-in for the first pages. The real pages come from the server later.
+// A drawn stand-in for the first pages. "Open the PDF" shows the real file.
 const pageSketch = (lines) => `<div class="p-sheet"><i class="title"></i>${'<i></i>'.repeat(lines)}</div>`;
 
 function previewCard(tree, material) {
-  const canOpen = !!material.fileUrl;
   return `<div class="pc"><div class="p-row spread"><h2>${esc(material.fileName)}</h2>${statusChip(material.status)}</div>
     <p class="note">${esc(placeOf(tree, material))} · ${USE_NAME[material.use]} · ${formatSize(material.sizeBytes)} · uploaded by ${esc(material.uploadedBy.name)}</p>
     ${material.previousComment ? `<div class="p-reason"><b>Corrected file.</b> The earlier one was rejected: ${esc(material.previousComment)}</div>` : ''}
     <div class="p-sheets" aria-label="Preview of the first pages">${[6, 7, 8, 9].map(pageSketch).join('')}</div>
-    <div class="p-row"><button class="pb sec" type="button" data-open-file ${canOpen ? '' : 'disabled'}>Open the PDF</button>
-      ${canOpen ? '' : '<span class="note">Sample file: the PDF itself is kept on the server, which comes with the backend.</span>'}</div></div>`;
+    <div class="p-row"><button class="pb sec" type="button" data-open-file>Open the PDF</button>
+      <span class="note" role="status" data-open-note></span></div></div>`;
+}
+
+// The new tab is opened at the click, before the link arrives, so the browser does not block it as a pop-up.
+async function openFile(page, material) {
+  const tab = window.open('', '_blank');
+  const { fileUrl } = await materialService.openMaterial(material.materialId);
+  if (fileUrl && tab) { tab.location = fileUrl; return; }
+  tab?.close();
+  page.querySelector('[data-open-note]').textContent = fileUrl ? 'Allow pop-ups for this page to open the PDF.' : 'This file could not be opened. A sample file has no PDF behind it.';
 }
 
 const decisionCard = () => `<form class="pc p-form" data-form="decision" novalidate><h3>Your decision</h3>
@@ -63,7 +71,7 @@ export async function reviewPage(main, { refresh }) {
   main.replaceChildren(page);
 
   page.querySelectorAll('[data-open]').forEach((button) => { button.onclick = () => { view.selected = button.dataset.open; refresh(); }; });
-  page.querySelector('[data-open-file]')?.addEventListener('click', () => window.open(current.fileUrl, '_blank'));
+  page.querySelector('[data-open-file]')?.addEventListener('click', () => openFile(page, current));
   page.querySelector('[data-form=decision]')?.addEventListener('submit', (event) => {
     event.preventDefault();
     whileBusy(event.submitter, () => decide(event.target, event.submitter.value, current, refresh));

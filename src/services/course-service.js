@@ -1,163 +1,97 @@
-import { table, saveTables, newId, copyOf } from './mock-database.js';
-import { onlyProblems, hasProblems } from './validation.js';
+import * as mock from './mock/course-service.js';
+import { api, USE_MOCK } from './api-client.js';
 
 /* The curriculum (FR15.1): majors hold courses, courses hold chapters and
    chapters hold concepts (classes Major, Course, Chapter and Concept). The
    Admin edits it in the portal and the game world reads the same data. A
    chapter's id is only unique inside its course, so chapters are always
-   named by courseId and chapterId together. */
+   named by courseId and chapterId together. Each function asks the backend,
+   or the mock data with VITE_USE_MOCK=true. */
 
-const byOrder = (first, second) => first.order - second.order;
-
-const majorRow = (majorId) => table('majors').find((row) => row.majorId === majorId);
-const courseRow = (courseId) => table('courses').find((row) => row.courseId === courseId);
-const chapterRow = (courseId, chapterId) => table('chapters').find((row) => row.courseId === courseId && row.chapterId === chapterId);
-const conceptRow = (conceptId) => table('concepts').find((row) => row.conceptId === conceptId);
-const chaptersOf = (courseId) => table('chapters').filter((row) => row.courseId === courseId);
-const conceptsOf = (courseId, chapterId) => table('concepts').filter((row) => row.courseId === courseId && row.chapterId === chapterId);
+const NOTHING = { majors: [], courses: [], chapters: [], concepts: [] };
 
 /** Everything at once: four lists, as the game and the portal tree need them. */
 export async function getCurriculum() {
-  return copyOf({ majors: table('majors'), courses: table('courses'), chapters: [...table('chapters')].sort(byOrder), concepts: table('concepts') });
+  if (USE_MOCK) return mock.getCurriculum();
+  const answer = await api.get('/curriculum');
+  return answer.errors ? NOTHING : answer;
 }
 
-export const listMajors = async () => copyOf(table('majors'));
-export const listCourses = async () => copyOf(table('courses'));
-export const listChapters = async (courseId) => copyOf(chaptersOf(courseId).sort(byOrder));
-export const listConcepts = async (courseId) => copyOf(table('concepts').filter((row) => row.courseId === courseId));
+export const listMajors = async () => (await getCurriculum()).majors;
+export const listCourses = async () => (await getCurriculum()).courses;
+export const listChapters = async (courseId) => (await getCurriculum()).chapters.filter((chapter) => chapter.courseId === courseId);
+export const listConcepts = async (courseId) => (await getCurriculum()).concepts.filter((concept) => concept.courseId === courseId);
 
-// a name must be given and must differ from the others at the same level
-function nameProblem(name, siblingNames) {
-  if (!name) return 'Enter a name.';
-  return siblingNames.some((other) => other.toLowerCase() === name.toLowerCase()) ? 'This name is already used here.' : '';
-}
-function codeProblem(code, courseId) {
-  if (!code) return 'Enter the course code, like CCSW 201.';
-  return table('courses').some((row) => row.courseId !== courseId && row.code.toLowerCase() === code.toLowerCase()) ? 'Another course already has this code.' : '';
-}
-const clean = (text) => (text || '').trim();
-
-// Saves when there is no problem. Answers { errors } or { [kind]: the saved row }.
-function saveIfValid(errors, kind, row, change) {
-  if (hasProblems(errors)) return { errors };
-  change();
-  saveTables();
-  return { [kind]: copyOf(row) };
-}
+const chapterPath = (courseId, chapterId) => `/admin/courses/${courseId}/chapters/${chapterId}`;
 
 export async function addMajor({ name }) {
-  const major = { majorId: newId('major'), name: clean(name) };
-  const errors = onlyProblems({ name: nameProblem(major.name, table('majors').map((row) => row.name)) });
-  return saveIfValid(errors, 'major', major, () => table('majors').push(major));
+  if (USE_MOCK) return mock.addMajor({ name });
+  return api.post('/admin/majors', { name });
 }
 
 export async function editMajor(majorId, { name }) {
-  const major = majorRow(majorId);
-  const others = table('majors').filter((row) => row !== major).map((row) => row.name);
-  const errors = onlyProblems({ name: nameProblem(clean(name), others) });
-  return saveIfValid(errors, 'major', major, () => { major.name = clean(name); });
-}
-
-export async function addCourse(majorId, { code, title }) {
-  const course = { courseId: newId('course'), majorId, code: clean(code), title: clean(title), openToMajors: [majorId] };
-  const siblings = table('courses').filter((row) => row.majorId === majorId).map((row) => row.title);
-  const errors = onlyProblems({ code: codeProblem(course.code), title: nameProblem(course.title, siblings) });
-  return saveIfValid(errors, 'course', course, () => table('courses').push(course));
-}
-
-export async function editCourse(courseId, { code, title }) {
-  const course = courseRow(courseId);
-  const siblings = table('courses').filter((row) => row.majorId === course.majorId && row !== course).map((row) => row.title);
-  const errors = onlyProblems({ code: codeProblem(clean(code), courseId), title: nameProblem(clean(title), siblings) });
-  return saveIfValid(errors, 'course', course, () => Object.assign(course, { code: clean(code), title: clean(title) }));
-}
-
-export async function addChapter(courseId, { title }) {
-  const siblings = chaptersOf(courseId);
-  const lastNumber = Math.max(0, ...siblings.map((row) => +row.chapterId.slice(1) || 0));
-  const lastOrder = Math.max(0, ...siblings.map((row) => row.order));
-  const chapter = { courseId, chapterId: `c${lastNumber + 1}`, title: clean(title), order: lastOrder + 1, conceptMapConfirmed: false };
-  const errors = onlyProblems({ title: nameProblem(chapter.title, siblings.map((row) => row.title)) });
-  return saveIfValid(errors, 'chapter', chapter, () => table('chapters').push(chapter));
-}
-
-export async function editChapter(courseId, chapterId, { title }) {
-  const chapter = chapterRow(courseId, chapterId);
-  const others = chaptersOf(courseId).filter((row) => row !== chapter).map((row) => row.title);
-  const errors = onlyProblems({ title: nameProblem(clean(title), others) });
-  return saveIfValid(errors, 'chapter', chapter, () => { chapter.title = clean(title); });
-}
-
-export async function addConcept(courseId, chapterId, { name }) {
-  const concept = { conceptId: newId('concept'), courseId, chapterId, name: clean(name), difficulty: 1, prerequisites: [] };
-  const errors = onlyProblems({ name: nameProblem(concept.name, conceptsOf(courseId, chapterId).map((row) => row.name)) });
-  return saveIfValid(errors, 'concept', concept, () => table('concepts').push(concept));
-}
-
-export async function editConcept(conceptId, { name }) {
-  const concept = conceptRow(conceptId);
-  const others = conceptsOf(concept.courseId, concept.chapterId).filter((row) => row !== concept).map((row) => row.name);
-  const errors = onlyProblems({ name: nameProblem(clean(name), others) });
-  return saveIfValid(errors, 'concept', concept, () => { concept.name = clean(name); });
-}
-
-// Removes the rows that match, from the concepts down to the material, and any prerequisite link to a removed concept.
-function removeRows({ courses = () => false, chapters = () => false, concepts = () => false, materials = () => false }) {
-  const removedConcepts = new Set(table('concepts').filter(concepts).map((row) => row.conceptId));
-  const removeWhere = (name, matches) => {
-    const kept = table(name).filter((row) => !matches(row));
-    table(name).splice(0, Infinity, ...kept);
-  };
-  removeWhere('courses', courses);
-  removeWhere('chapters', chapters);
-  removeWhere('concepts', concepts);
-  removeWhere('materials', materials);
-  table('concepts').forEach((row) => { row.prerequisites = row.prerequisites.filter((id) => !removedConcepts.has(id)); });
-  saveTables();
-  return { deleted: true };
+  if (USE_MOCK) return mock.editMajor(majorId, { name });
+  return api.put(`/admin/majors/${majorId}`, { name });
 }
 
 export async function deleteMajor(majorId) {
-  const ownCourses = new Set(table('courses').filter((row) => row.majorId === majorId).map((row) => row.courseId));
-  table('majors').splice(table('majors').indexOf(majorRow(majorId)), 1);
-  table('courses').forEach((row) => { row.openToMajors = row.openToMajors.filter((id) => id !== majorId); });
-  const inside = (row) => ownCourses.has(row.courseId);
-  return removeRows({ courses: inside, chapters: inside, concepts: inside, materials: inside });
+  if (USE_MOCK) return mock.deleteMajor(majorId);
+  return api.delete(`/admin/majors/${majorId}`);
+}
+
+export async function addCourse(majorId, { code, title }) {
+  if (USE_MOCK) return mock.addCourse(majorId, { code, title });
+  return api.post(`/admin/majors/${majorId}/courses`, { code, title });
+}
+
+export async function editCourse(courseId, { code, title }) {
+  if (USE_MOCK) return mock.editCourse(courseId, { code, title });
+  return api.put(`/admin/courses/${courseId}`, { code, title });
 }
 
 export async function deleteCourse(courseId) {
-  const inside = (row) => row.courseId === courseId;
-  return removeRows({ courses: inside, chapters: inside, concepts: inside, materials: inside });
+  if (USE_MOCK) return mock.deleteCourse(courseId);
+  return api.delete(`/admin/courses/${courseId}`);
+}
+
+export async function addChapter(courseId, { title }) {
+  if (USE_MOCK) return mock.addChapter(courseId, { title });
+  return api.post(`/admin/courses/${courseId}/chapters`, { title });
+}
+
+export async function editChapter(courseId, chapterId, { title }) {
+  if (USE_MOCK) return mock.editChapter(courseId, chapterId, { title });
+  return api.put(chapterPath(courseId, chapterId), { title });
 }
 
 export async function deleteChapter(courseId, chapterId) {
-  const inside = (row) => row.courseId === courseId && row.chapterId === chapterId;
-  return removeRows({ chapters: inside, concepts: inside, materials: inside });
+  if (USE_MOCK) return mock.deleteChapter(courseId, chapterId);
+  return api.delete(chapterPath(courseId, chapterId));
+}
+
+export async function addConcept(courseId, chapterId, { name }) {
+  if (USE_MOCK) return mock.addConcept(courseId, chapterId, { name });
+  return api.post(`${chapterPath(courseId, chapterId)}/concepts`, { name });
+}
+
+export async function editConcept(conceptId, { name }) {
+  if (USE_MOCK) return mock.editConcept(conceptId, { name });
+  return api.put(`/admin/concepts/${conceptId}`, { name });
 }
 
 export async function deleteConcept(conceptId) {
-  return removeRows({ concepts: (row) => row.conceptId === conceptId });
-}
-
-// true when the concept already needs the other one, directly or through other concepts
-function needs(concept, otherId) {
-  return concept.prerequisites.some((id) => id === otherId || needs(conceptRow(id) || { prerequisites: [] }, otherId));
+  if (USE_MOCK) return mock.deleteConcept(conceptId);
+  return api.delete(`/admin/concepts/${conceptId}`);
 }
 
 /** The concept-map arrow: the prerequisite must be learned before the concept. */
 export async function addPrerequisite(conceptId, prerequisiteId) {
-  const concept = conceptRow(conceptId), prerequisite = conceptRow(prerequisiteId);
-  if (!concept || !prerequisite || concept === prerequisite) return { errors: { conceptId: 'Pick two different concepts.' } };
-  if (concept.prerequisites.includes(prerequisiteId)) return { errors: { conceptId: 'These two concepts are already linked.' } };
-  if (needs(prerequisite, conceptId)) return { errors: { conceptId: 'That link would make a loop: the first concept already needs the second.' } };
-  concept.prerequisites.push(prerequisiteId);
-  saveTables();
-  return { concept: copyOf(concept) };
+  if (USE_MOCK) return mock.addPrerequisite(conceptId, prerequisiteId);
+  return api.post(`/admin/concepts/${conceptId}/prerequisites`, { prerequisiteId });
 }
 
 /** The Admin checked the chapter's concept map, so its item bank can be generated. */
 export async function confirmConceptMap(courseId, chapterId) {
-  chapterRow(courseId, chapterId).conceptMapConfirmed = true;
-  saveTables();
-  return { chapter: copyOf(chapterRow(courseId, chapterId)) };
+  if (USE_MOCK) return mock.confirmConceptMap(courseId, chapterId);
+  return api.post(`${chapterPath(courseId, chapterId)}/confirm-concept-map`);
 }

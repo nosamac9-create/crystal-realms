@@ -45,11 +45,14 @@ export async function boot() {
     document.body.appendChild(G.touchAct);
   }
   setInterval(checkBreak, 30000);
-  const user = await authService.currentUser();
+  window.addEventListener('api-problem', (event) => toast(event.detail));
+  // an emailed password reset link opens the title screen, even when someone is still logged in here
+  const resetToken = authService.takeResetToken();
+  const user = resetToken ? null : await authService.currentUser();
   if (!user) await St.loadTitleCharacter();
   // theme the whole interface from the player's realm before the first screen paints
   applyRealmTheme(realmById(St.state().profile.major));
-  if (!user) return title();
+  if (!user) return title({ resetToken });
   routeAfterLogin({ role: user.role });
 }
 
@@ -123,12 +126,12 @@ function clearUI() {
 function setTouch(on) { if (G.joy) G.joy.style.display = on ? '' : 'none'; if (G.touchAct) G.touchAct.style.display = on ? '' : 'none'; }
 
 /* ---------------- modes ---------------- */
-export function title() {
+export function title({ resetToken = null } = {}) {
   return fade(async () => {
     clearUI(); G.mode = 'title';
     const studio = await createStudio({ mode: 'title', body: St.state().profile.body || 'm', major: St.state().profile.major || 'se', engine: G.engine });
     G.engine.setStage(studio); G.stage = studio;
-    openAuthScreen({ onDone: routeAfterLogin, studio });
+    openAuthScreen({ onDone: routeAfterLogin, studio, resetToken });
   }, '');
 }
 export function setup() {

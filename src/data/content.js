@@ -135,7 +135,7 @@ export const PLAYERS = [
   { id: 'rahaf', name: 'Rahaf', major: 'ai', level: 9, status: 'online', friend: true, mastery: 58 },
   { id: 'lama', name: 'Lama', major: 'ds', level: 17, status: 'offline', friend: true, mastery: 79 },
   { id: 'nouf', name: 'Nouf', major: 'cs', level: 11, status: 'online', friend: false, mastery: 63 },
-  { id: 'sara', name: 'Sara', major: 'cy', level: 6, status: 'offline', friend: false, mastery: 41 },
+  { id: 'sara', name: 'Sara', major: 'cyber', level: 6, status: 'offline', friend: false, mastery: 41 },
   { id: 'hessa', name: 'Hessa', major: 'se', level: 13, status: 'online', friend: false, mastery: 69 },
 ];
 export const QUICK_MESSAGES = ['Got it!', 'I need help with this door', 'Check your clue', 'Nice one!', 'Wait for me', 'Try the other lever'];

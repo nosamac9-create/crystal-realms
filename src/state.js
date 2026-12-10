@@ -29,7 +29,7 @@ export function save() {
 function profileFromPlayer(player) {
   return {
     displayName: player.displayName, email: player.email, setupDone: player.setupDone,
-    body: player.characterType === 'female' ? 'f' : 'm', lang: player.language, major: player.majorId,
+    body: player.characterType === 'female' ? 'f' : 'm', lang: player.language, major: player.majorId ?? DEFAULT_PROFILE.major,
     skin: player.look.skinTone ?? undefined, hair: player.look.hairStyle ?? undefined, hairColor: player.look.hairColour ?? undefined,
     voiceNonFriends: player.voiceChatWithNonFriends,
   };

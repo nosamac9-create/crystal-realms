@@ -1,12 +1,12 @@
 import { seedTables } from './mock-seed.js';
 
-/* The pretend database behind the services. It is kept in the browser's
-   localStorage, so it survives a reload. Only the files in src/services/ use
-   it. When the backend arrives, the services call the API instead, and this
-   file and the two seed files are deleted. */
+/* The pretend database behind the mock services (VITE_USE_MOCK=true), and
+   behind the reports and monitoring pages, which have no backend yet. It is
+   kept in the browser's localStorage, so it survives a reload. Only the
+   files in src/services/ use it. */
 
 const STORAGE_KEY = 'crystal-realms-database';
-const VERSION = 1;
+const VERSION = 2;
 
 let tables = loadTables();
 
