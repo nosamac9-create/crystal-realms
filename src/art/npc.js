@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildHuman, villagerDesign, TUTOR_AVATAR } from './human.js';
+import { buildHuman, villagerDesign } from './human.js';
 
 /* ------------------------------------------------------------------ */
 /* Villagers — every country dresses its people in its own palette      */
@@ -8,49 +8,13 @@ import { buildHuman, villagerDesign, TUTOR_AVATAR } from './human.js';
 export function villagerIds(biome) { return [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => villagerDesign(biome, i)); }
 export function makeVillager(biome, i) { return buildHuman(villagerDesign(biome, i % 9)); }
 
-/* ------------------------------------------------------------------ */
-/* Tutor Guide — an older scholar in a dark mantle with a mortarboard.  */
-/* Teaches and explains; gestures while talking.                          */
-/* ------------------------------------------------------------------ */
-export function makeTutorGuide() {
-  const g = buildHuman(TUTOR_AVATAR);
-  const anim = g.userData.anim; let last = null, nextGesture = 3;
-  g.userData.kind = 'tutor';
-  g.userData.tick = (t, dt) => {
-    const d = dt ?? (last == null ? 0.016 : Math.max(0, Math.min(0.05, t - last))); last = t;
-    nextGesture -= d;
-    if (nextGesture <= 0 && !anim.oneShot) { anim.play(Math.random() < 0.6 ? 'present' : 'thoughtful', 5); nextGesture = 9 + Math.random() * 6; }
-    anim.update(d, { speed: 0 });
-  };
-  return g;
-}
-
-/* ------------------------------------------------------------------ */
-/* Hint Guide — a will-o'-the-wisp. Superseded in the game by the realm  */
-/* companions in art/companion.js, which took over the same job; kept    */
-/* because makeMonster() borrows glowTexture() from it.                   */
-/* ------------------------------------------------------------------ */
+// a warm glow sprite, used for the wraiths' eyes
 let glowTex;
 function glowTexture() {
   if (glowTex) return glowTex;
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(0.18, 'rgba(255,236,170,0.9)'); gr.addColorStop(0.45, 'rgba(255,200,110,0.28)'); gr.addColorStop(1, 'rgba(255,180,80,0)');
   x.fillStyle = gr; x.fillRect(0, 0, 128, 128); glowTex = new THREE.CanvasTexture(c); glowTex.colorSpace = THREE.SRGBColorSpace; return glowTex;
-}
-export function makeHintGuide() {
-  const g = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), new THREE.MeshBasicMaterial({ color: '#fff8e0' })); g.add(core);
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: '#ffe0a0' })); halo.scale.setScalar(0.9); g.add(halo);
-  const outer = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, color: '#ffc870' })); outer.scale.setScalar(2.2); g.add(outer);
-  const motes = [];
-  for (let i = 0; i < 7; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: '#ffe8b0' })); m.scale.setScalar(0.12); g.add(m); motes.push({ m, a: Math.random() * 6, r: 0.2 + Math.random() * 0.25, s: 0.6 + Math.random() }); }
-  const light = new THREE.PointLight('#ffcf80', 2.2, 5, 2); g.add(light);
-  g.userData.tick = (t) => {
-    const p = 0.85 + Math.sin(t * 4.2) * 0.1 + Math.sin(t * 9.1) * 0.04;
-    halo.scale.setScalar(0.9 * p); outer.scale.setScalar(2.1 + Math.sin(t * 1.7) * 0.2); light.intensity = 2 * p;
-    motes.forEach((o, i) => { const a = o.a + t * o.s; o.m.position.set(Math.cos(a) * o.r, Math.sin(t * 2 + i) * 0.12 - 0.05, Math.sin(a) * o.r); o.m.material.opacity = 0.5 + Math.sin(t * 3 + i) * 0.4; });
-  };
-  return g;
 }
 
 /* ------------------------------------------------------------------ */

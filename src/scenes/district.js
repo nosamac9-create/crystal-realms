@@ -7,8 +7,9 @@ import { rng, makeNoise2D } from '../engine/noise.js';
 import { BIOMES, REAL, terrainFns, splatFn } from './biomes.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeRealWater, makeIce, mountainRing, palmGeometry, palmInstances, cactusGeometry, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
 import { realHouse, realKeep, realWalls, lanterns, realMesa, MAT } from '../art/buildings.js';
-import { preloadHumans, buildHuman, playerDesign, TUTOR_AVATAR, VILLAGER_POOL } from '../art/human.js';
-import { makeVillager, makeTutorGuide, makeMonster, villagerIds } from '../art/npc.js';
+import { preloadHumans, buildHuman, playerDesign, VILLAGER_POOL } from '../art/human.js';
+import { makeVillager, makeMonster, villagerIds } from '../art/npc.js';
+import { makeGuide, preloadGuides } from '../art/guides.js';
 import { companionForBiome, preloadCompanions } from '../art/companion.js';
 import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
@@ -33,7 +34,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   // the player wears their own realm's uniform wherever they are; the students wear
   // the uniform of the realm whose district this is
   const playerFit = playerDesign(profile.body, profile.major);
-  const humansP = Promise.all([preloadHumans([playerFit, TUTOR_AVATAR, ...villagerIds(biome)]),
+  const humansP = Promise.all([preloadHumans([playerFit, ...villagerIds(biome)]), preloadGuides(realmByBiome(biome).key),
     preloadCompanions([realmByBiome(biome).key])]);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2600);
@@ -335,7 +336,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
 
   // the realm's own animal spirit, in place of the old wisp
   const hint = companionForBiome(biome); hint.scale.setScalar(1.5); scene.add(hint);
-  const tutor = makeTutorGuide(); const tutorPos = new THREE.Vector3(4.5, 0, -6); tutorPos.y = H(4.5, -6);
+  const tutor = makeGuide('tutor'); const tutorPos = new THREE.Vector3(4.5, 0, -6); tutorPos.y = H(4.5, -6);
   const lect = lectern(); lect.position.copy(tutorPos).add(new THREE.Vector3(0, 0, 0.9)); lect.rotation.y = Math.PI; scene.add(lect);
   tutor.position.copy(tutorPos); tutor.userData.baseY = tutorPos.y; tutor.rotation.y = Math.atan2(spawn.x - tutorPos.x, spawn.z - tutorPos.z); lect.rotation.y = tutor.rotation.y; lect.position.copy(tutorPos).add(new THREE.Vector3(Math.sin(tutor.rotation.y) * 0.75, 0, Math.cos(tutor.rotation.y) * 0.75)); scene.add(tutor);
   physics.addCylinder(tutorPos.x, tutorPos.y, tutorPos.z, 0.5, 1);

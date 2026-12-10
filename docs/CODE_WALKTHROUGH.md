@@ -69,7 +69,12 @@ These files know nothing about courses or missions. They only draw and move thin
 | `uniform.js` | The academy uniform: collar, tie, cape and realm badge. |
 | `cloth.js` | Makes capes hang and swing. |
 | `companion.js` | The six realm animals that follow the player. |
-| `npc.js` | Villagers, the Tutor Guide and the confusion monsters. |
+| `npc.js` | Villagers and the confusion monsters. |
+| `guides.js` | The two guides: Master Hakim (Tutor Guide) and Noor (Hint Guide). Picks their parts and makes them gesture while they talk. |
+| `tutor-outfit.js` | The Tutor Guide's robe, sleeves, six-colour stole and crystal staff. |
+| `prefect-outfit.js` | The Hint Guide's capelet, badge and lantern, in the realm's colours. |
+| `outfit-parts.js` | Pieces both guide outfits share: the shoulder capelet and the helpers that keep a skirt, lantern or staff upright. |
+| `portrait.js` | Renders a guide's head and shoulders from the 3D model onto a canvas for the name plate. |
 | `crystal.js` | Knowledge crystals, the boss gate and quest markers. |
 | `buildings.js` | Shared materials and a few buildings made in code. |
 | `props.js` | Small objects made in code, used by the biomes. |
@@ -100,7 +105,9 @@ Each scene file has one `create...` function that builds the place and returns i
 | `panels.js` | The windows: mission hub, knowledge map, library, exam planner, friends, leaderboards, settings, house and escape room. |
 | `missions.js` | The mission window: shows questions, hints and explanations, then the results. Also the placement test. |
 | `realm-ui.js` | Draws realm emblems, badges and realm cards. |
+| `guide-plate.js` | A guide's portrait in a crystal frame with their name and role under it. |
 | `ui.css`, `ui-real.css`, `realms.css` | The styles. `ui-real.css` is the main theme and `realms.css` adds each realm's colours. |
+| `guides.css` | The styles for the guides' name plates. |
 
 ### `src/portal/`
 

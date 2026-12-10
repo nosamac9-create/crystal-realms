@@ -1,6 +1,7 @@
 # Asset credits (stylized edition)
 
 - Characters, animations, Medieval Village MegaKit, Stylized Nature MegaKit: Quaternius — CC0 1.0. Recoloured and recombined for this project.
+- The Tutor Guide and Hint Guide use the same Quaternius CC0 character parts; their robe, stole, staff, capelet and lantern are modelled by script by G13 (`src/art/tutor-outfit.js`, `src/art/prefect-outfit.js`).
 - Companion wolf, stag, dragon, bee and spider: Quaternius — CC0 1.0, via Poly Pizza.
 - Companion owl: "Flying Owl" by Google Data Arts Team — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), via Poly Pizza (https://poly.pizza/m/LxDvGVarJ2). Modified: split into named parts and recoloured.
 - Roof, wood and cloud textures: BabylonJS Assets — CC BY 4.0 (https://github.com/BabylonJS/Assets).

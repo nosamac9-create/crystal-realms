@@ -7,8 +7,8 @@ import { GLADE } from './biomes.js';
 import { REALMS } from '../data/realms.js';
 import { RealTerrain, terrainMaterial, makeSkyRig, makeGrass, makeFlowers, rockGeometries, rockInstances, rockMaterial, texturesReady, wind } from '../engine/nature.js';
 import { MAT, lanterns } from '../art/buildings.js';
-import { preloadHumans, buildHuman, playerDesign, TUTOR_AVATAR } from '../art/human.js';
-import { makeTutorGuide } from '../art/npc.js';
+import { preloadHumans, buildHuman, playerDesign } from '../art/human.js';
+import { makeGuide, guideDesign } from '../art/guides.js';
 import { companionForMajor, preloadCompanions } from '../art/companion.js';
 import { makeCrystal } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
@@ -23,7 +23,7 @@ export async function createStudio({ mode = 'title', body = 'm', major = 'se', e
   const fits = {};
   for (const r of REALMS) for (const b of ['m', 'f']) fits[r.id + b] = playerDesign(b, r.id);
   const fitFor = (b, mj) => fits[mj + b] || fits['se' + b];
-  await Promise.all([preloadHumans([...Object.values(fits), TUTOR_AVATAR]), loadKits(), preloadCompanions()]);
+  await Promise.all([preloadHumans([...Object.values(fits), guideDesign('tutor')]), loadKits(), preloadCompanions()]);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 2400);
   scene.fog = new THREE.FogExp2('#a9b8ae', 0.012);
@@ -87,7 +87,7 @@ export async function createStudio({ mode = 'title', body = 'm', major = 'se', e
 
   let shownBody = body, shownMajor = major;
   let hero = buildHuman({ design: fitFor(body, major) }); hero.position.y = 0.31; scene.add(hero);
-  const tutor = makeTutorGuide(); tutor.position.set(3.2, H(3.2, -2.6), -2.6); tutor.rotation.y = -0.5; scene.add(tutor);
+  const tutor = makeGuide('tutor'); tutor.position.set(3.2, H(3.2, -2.6), -2.6); tutor.rotation.y = -0.5; scene.add(tutor);
   // on campus the companion is the player's own realm's animal
   let hint = companionForMajor(major); hint.scale.setScalar(1.4); scene.add(hint);
   await texturesReady();

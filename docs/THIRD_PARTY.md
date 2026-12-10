@@ -65,8 +65,15 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 ## Original work (G13)
 
-- Character designs: the Tutor Guide, the pre-uniform Wayfarers kept for the dev lineup,
-  and the part mixes, palettes, skin tones and hair colours throughout — `src/art/human.js`.
+- Character designs: the pre-uniform Wayfarers kept for the dev lineup, and the part mixes,
+  palettes, skin tones and hair colours throughout — `src/art/human.js`.
+- **The two guides** (`src/art/guides.js`): Master Hakim the Tutor Guide and Noor the Hint
+  Guide. Their bodies, heads, hair and animations are the CC0 Quaternius parts listed
+  above, recoloured. Everything they wear on top is modelled by script by G13: the Tutor's
+  long robe skirt, bell sleeves, six-colour stole, mantle and crystal staff
+  (`src/art/tutor-outfit.js`), and the Hint Guide's capelet and lantern
+  (`src/art/prefect-outfit.js`). Their portraits are rendered in the game from the same 3D
+  models (`src/art/portrait.js`). No AI models or textures.
 - **The realm companions** (`src/art/companion.js`): the five CC0 Quaternius animals and
   the CC-BY owl above, re-shaded as realm spirits — crystal materials mixed from the realm
   palette with glowing eyes and horns, a crystal gorget and back crest hung off the
@@ -106,7 +113,7 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
   pattern pillars, honeycomb trellises, pollen lights, bee paths and comb pavilions; the
   Network Citadel's node pylons, cable mesh with travelling packets, hub ring, dish
   arrays, marker buoys and node stations.
-- Terrain, sky, water, world map islands, crystals, Hint wisp, confusion wraiths, all UI, game logic, mock agents and mock data.
+- Terrain, sky, water, world map islands, crystals, confusion wraiths, all UI, game logic, mock agents and mock data.
 - Asset pipeline scripts in `tools/`.
 
 ## Attribution text shown in the game

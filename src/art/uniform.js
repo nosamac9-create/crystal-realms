@@ -79,8 +79,8 @@ function badgeTexture(realmKey) {
 /* ------------------------------------------------------------------ */
 /* Uniform pieces — our geometry, tinted per realm                      */
 /* ------------------------------------------------------------------ */
-const cloth = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, ...o });
-const trim = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.42, metalness: 0.45 });
+export const cloth = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, ...o });
+export const trim = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.42, metalness: 0.45 });
 
 /** Standing academy collar with a realm-coloured edge, and the tie beneath it. */
 function makeCollarAndTie(P, sex) {
@@ -130,7 +130,7 @@ function makeCollarAndTie(P, sex) {
 }
 
 /** The house badge: a small shield plaque on the chest carrying the realm's mark. */
-function makeBadge(realm) {
+export function makeBadge(realm) {
   const g = new THREE.Group();
   const P = realm.palette;
   // a rim of house metal round a dark plate, so the mark reads rather than the plaque
@@ -149,7 +149,7 @@ function makeBadge(realm) {
 }
 
 /** Cuff bands on both forearms. */
-function makeCuff(P) {
+export function makeCuff(P) {
   const g = new THREE.Group();
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.047, 0.024, 14, 1, true), trim(P.primary));
   g.add(band);
@@ -162,7 +162,7 @@ function makeCuff(P) {
 /** Waist belt with a realm-coloured buckle. */
 // The Ranger coat already carries two leather belts of its own, so the uniform adds
 // only the house buckle over them rather than a third strap.
-function makeBuckle(P) {
+export function makeBuckle(P) {
   const g = new THREE.Group();
   const plate = new THREE.Mesh(new RoundedBoxGeometry(0.054, 0.044, 0.014, 2, 0.006), trim(P.accent));
   plate.position.set(0, 0, 0.112); g.add(plate);
@@ -180,7 +180,7 @@ function makeBuckle(P) {
 // shoulders and falls in folds instead of hanging as one flat panel. Gold edging
 // all the way round, as on the board, with a thin line of realm light inside it.
 const CAPE_RINGS = [0, 0.3, 0.8, 1.4, 2.0, 2.5, 2.78, 2.78, 2.92, 2.92, 3.0];
-const GOLD = '#C7A357';
+export const GOLD = '#C7A357';
 
 function makeCapePanel(P) {
   const N = 9, SEG = 0.33, SPAN = Math.PI * 1.46, FOLD = 0.05;

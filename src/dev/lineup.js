@@ -4,6 +4,10 @@ import { preloadHumans, buildHuman, DESIGNS, villagerDesign, playerDesign } from
 import { REALMS } from '../data/realms.js';
 import { makeCompanion } from '../art/companion.js';
 import { installClipTest } from './clip-test.js';
+import { guideDesign, makeGuide } from '../art/guides.js';
+import { setPortraitRenderer } from '../art/portrait.js';
+import { guidePlate } from '../ui/guide-plate.js';
+import { applyRealmTheme, realmByKey } from '../data/realms.js';
 /* Developer view.
      ?lineup                one of every legacy design
      ?lineup=uniform        the academy uniform in all six realms (male cut)
@@ -12,6 +16,8 @@ import { installClipTest } from './clip-test.js';
      ?lineup=badge          a close-up of the collar, tie and house badge
      ?lineup=companions     each realm's companion beside a student of that realm
      ?lineup=pets           the six companions on their own, large
+     ?lineup=guides         Tutor Guide, a student for scale, Hint Guide (add -side or -back)
+     ?lineup=guides-realms  the Hint Guide in all six realms
      ?lineup=face           head close-up
      ?lineup=back           from behind, for the cape
      ?lineup=<biome>        the student NPCs of one realm                       */
@@ -25,16 +31,19 @@ export async function lineup(arg) {
   const uni = /^(uniform|badge|companions)/.test(arg || '');
   const comps = /^companions/.test(arg || '');
   const petsOnly = /^pets/.test(arg || '');
+  const guides = /^guides/.test(arg || '');
   const sex = /(^|-)f($|-)/.test(arg || '') ? 'f' : 'm';
   const view = (/-(side|back|walk)$/.exec(arg || '') || [])[1] || (arg === 'back' ? 'back' : 'front');
   const walking = view === 'walk';
-  const list = petsOnly ? [] : uni ? REALMS.map((r) => playerDesign(sex, r.id))
+  const guideList = /realms/.test(arg || '') ? REALMS.map((r) => ['hint', r.key]) : [['tutor', 'cognara'], [null, 'cognara'], ['hint', 'cognara']];
+  const list = guides ? guideList.map(([kind, realm]) => (kind ? guideDesign(kind, realm) : playerDesign('m', 'ai')))
+    : petsOnly ? [] : uni ? REALMS.map((r) => playerDesign(sex, r.id))
     : biome ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => villagerDesign(biome, i))
     : Object.keys(DESIGNS).map((k) => DESIGNS[k]);
   await preloadHumans(list);
   const hs = list.map((d, i) => {
-    const h = buildHuman({ design: d });
-    h.position.x = (i - (list.length - 1) / 2) * (uni ? 1.05 : 0.95);
+    const h = guides && guideList[i][0] ? makeGuide(...guideList[i]) : buildHuman({ design: d });
+    h.position.x = (i - (list.length - 1) / 2) * (uni ? 1.05 : guides ? 1.2 : 0.95);
     if (view === 'side') h.rotation.y = Math.PI / 2;
     if (view === 'back') h.rotation.y = Math.PI;
     scene.add(h); return h;
@@ -55,6 +64,7 @@ export async function lineup(arg) {
   else if (arg === 'back') { cam.position.set(x0, 1.5, -2.6); cam.lookAt(x0, 1.1, 0); }
   else if (walking) { cam.position.set(0, 1.45, list.length * 1.15 + 1.5); cam.lookAt(0, 0.85, 0); }
   else if (petsOnly) { cam.position.set(0, 1.15, 8.0); cam.lookAt(0, 0.62, 0); }
+  else if (guides) { cam.position.set(0, 1.25, list.length * 1.2 + 2.6); cam.lookAt(0, 1.0, 0); }
   else if (comps) { cam.position.set(0, 1.35, list.length * 1.2 + 1.0); cam.lookAt(0, 1.0, 0); }
   else { cam.position.set(0, 1.3, list.length * 1.15 + 1.5); cam.lookAt(0, 0.95, 0); }
   // name plates under the uniform lineup, so each realm is identifiable
@@ -76,7 +86,7 @@ export async function lineup(arg) {
     // walking has to actually move: the garment sims read world motion, so a
     // march on the spot would never show the skirt swing or the cape trailing
     if (walking) hs.forEach((h) => { h.position.z += dt * 1.45; if (h.position.z > 2.2) h.position.z = -7; });
-    hs.forEach((h) => h.userData.anim.update(dt, { speed: walking ? 1.45 : (h.userData.speed || 0) }));
+    hs.forEach((h) => (h.userData.tick ? h.userData.tick(t, dt) : h.userData.anim.update(dt, { speed: walking ? 1.45 : (h.userData.speed || 0) })));
     pets.forEach((c) => c.userData.tick(t, dt, { speed: 0 }));
     r.render(scene, cam);
     [...hs, ...(petsOnly ? pets : [])].forEach((h) => { const el = h.userData.tag; if (!el) return;
@@ -93,6 +103,16 @@ export async function lineup(arg) {
   window.pets = pets;
   r.setAnimationLoop(() => step(Math.min(0.05, clock.getDelta())));
   for (let i = 0; i < 30; i++) step(1 / 30);
+  // the guides' portraits and name plates, in the corner, to check them against the 3D characters
+  if (guides) {
+    setPortraitRenderer(r);
+    guideList.filter(([kind]) => kind).forEach(([kind, realm], i) => {
+      const plate = guidePlate(kind, realm);
+      plate.style.cssText = `position:fixed;top:14px;left:${16 + i * 184}px`;
+      applyRealmTheme(realmByKey(realm), plate);
+      document.body.appendChild(plate);
+    });
+  }
   installClipTest(hs);
   window.hs = hs; window.done = 1;
 }

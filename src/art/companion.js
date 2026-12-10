@@ -73,7 +73,7 @@ const film = (P) => cached(`f${P.glow}`, () => new THREE.MeshBasicMaterial({
 const spark = (P) => cached(`s${P.glow}`, () => new THREE.MeshBasicMaterial({ color: P.glow, toneMapped: false }));
 
 let glowTex;
-function glowTexture() {
+export function glowTexture() {
   if (glowTex) return glowTex;
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');

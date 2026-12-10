@@ -1,0 +1,25 @@
+/* The two guides: portrait frame, name plate and dialogue box.
+   Every colour comes from the --realm-* variables, so the box takes the
+   theme of the realm the player is in. */
+
+.guide-plate { margin: 0; display: grid; justify-items: center; width: 172px; flex: none; }
+.guide-frame { filter: drop-shadow(0 0 3px var(--realm-glow)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); }
+/* a tall cut crystal */
+.guide-gem {
+  width: 156px; height: 178px; display: grid; place-items: end center; overflow: hidden;
+  clip-path: polygon(50% 0, 100% 15%, 100% 80%, 50% 100%, 0 80%, 0 15%);
+  background:
+    linear-gradient(120deg, var(--realm-glow-35) 0 1.5px, transparent 1.5px) 0 0 / 60px 60px no-repeat,
+    radial-gradient(90% 70% at 50% 28%, var(--realm-primary-45), transparent 70%),
+    linear-gradient(180deg, var(--realm-deep), var(--realm-ink));
+}
+.guide-portrait { width: 178px; height: 178px; display: block; }
+.guide-plate figcaption {
+  position: relative; margin-top: -22px; min-width: 140px; padding: 5px 16px 9px; text-align: center;
+  clip-path: var(--gem-sm);
+  background: linear-gradient(180deg, var(--realm-deep), var(--realm-ink));
+  box-shadow: inset 0 0 0 1.5px var(--realm-primary-45);
+}
+.guide-plate b { display: block; font-family: var(--display); font-weight: 700; font-size: 19px; line-height: 1.15; color: var(--realm-cream); }
+.guide-plate span { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--realm-glow); }
+.guide-stripe { position: absolute; left: 14px; right: 14px; bottom: 3px; height: 3px; background: var(--guide-stripe, var(--realm-glow)); }

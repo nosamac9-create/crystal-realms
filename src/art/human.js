@@ -7,6 +7,8 @@ import { fetchGlb } from '../engine/gltfjson.js';
 import { GFX } from '../engine/quality.js';
 import { dressUniform, uniformForMajor, uniformForBiome } from './uniform.js';
 import { updateChain } from './cloth.js';
+import { dressTutor } from './tutor-outfit.js';
+import { dressPrefect } from './prefect-outfit.js';
 
 /* ==================================================================
    Crystal Realms characters — stylized, hand-designed explorers.
@@ -43,8 +45,6 @@ export const DESIGNS = {
   // Escape-room partners
   mate_m: { sex: 'm', parts: ['Male_Peasant_Body', 'Male_Peasant_Arms', 'Male_Ranger_Legs', 'Male_Ranger_Feet_Boots'], pal: { Peasant: 'peasant_olive', Ranger: 'ranger_frost' }, skin: 'deep', hair: 'Hair_Buzzed', hairColor: '#1a1410', scarf: '#d8a640', pendant: true },
   mate_f: { sex: 'f', parts: ['Female_Ranger_Body', 'Female_Ranger_Arms', 'Female_Peasant_Legs', 'Female_Peasant_Feet'], pal: { Ranger: 'ranger_lagoon', Peasant: 'peasant_wine' }, skin: 'light', hair: 'Hair_Buns', hairColor: '#2a1a12', pendant: true },
-  // Tutor Guide — an elder scholar with a silver beard, mantle and mortarboard.
-  tutor: { sex: 'm', parts: ['Male_Peasant_Body', 'Male_Peasant_Arms', 'Male_Peasant_Legs', 'Male_Peasant_Feet'], pal: { Peasant: 'peasant_wine' }, skin: 'light', hair: 'Hair_Beard', hairColor: '#c8c4bc', cape: '#1f2733', hat: true, scale: 1.02 },
 };
 // Student NPCs: the same academy uniform as the player, in the realm whose district
 // they are standing in. Only the things a person is allowed to differ in — body type,
@@ -85,7 +85,6 @@ export function mateDesign(body, majorId, i = 0) {
 // compatibility with older call sites
 export const PLAYER_AVATAR = { m: 'wayfarer_m', f: 'wayfarer_f' };
 export const MATE_AVATAR = { m: 'mate_m', f: 'mate_f' };
-export const TUTOR_AVATAR = 'tutor';
 export const VILLAGER_POOL = [];
 
 /* ------------------------------------------------------------------ */
@@ -153,7 +152,7 @@ async function material(srcName, d) {
   const sex = d.sex;
   let key, make;
   if (/Ranger/.test(srcName)) { const p = d.pal.Ranger || 'ranger_wayfarer'; key = 'R' + p; make = async () => Promise.resolve(new THREE.MeshStandardMaterial({ map: await tex(p + '.jpg'), normalMap: await tex('T_Ranger_Normal.jpg', false), roughnessMap: await tex('T_Ranger_ORM.jpg', false), metalnessMap: await tex('T_Ranger_ORM.jpg', false), aoMap: null, roughness: 1, metalness: 1 })).then((m) => addRimLight(m, { amount: 0.42 })); }
-  else if (/Peasant/.test(srcName)) { const p = d.pal.Peasant || 'peasant_base'; key = 'P' + p; make = async () => Promise.resolve(new THREE.MeshStandardMaterial({ map: await tex(p + '.jpg'), normalMap: await tex('T_Peasant_Normal.jpg', false), roughnessMap: await tex('T_Peasant_ORM.jpg', false), metalnessMap: await tex('T_Peasant_ORM.jpg', false), roughness: 1, metalness: 1 })).then((m) => addRimLight(m, { amount: 0.42 })); }
+  else if (/Peasant/.test(srcName)) { const p = d.pal.Peasant || 'peasant_base'; key = 'P' + p + (d.tint || ''); make = async () => Promise.resolve(new THREE.MeshStandardMaterial({ color: d.tint || '#ffffff', map: await tex(p + '.jpg'), normalMap: await tex('T_Peasant_Normal.jpg', false), roughnessMap: await tex('T_Peasant_ORM.jpg', false), metalnessMap: await tex('T_Peasant_ORM.jpg', false), roughness: 1, metalness: 1 })).then((m) => addRimLight(m, { amount: 0.42 })); }
   else if (/Regular/.test(srcName)) { key = 'S' + sex + d.skin; make = async () => addRimLight(addSkinShading(new THREE.MeshStandardMaterial({ map: await tex(`skin_${sex}_${d.skin}.jpg`), normalMap: await tex(sex === 'f' ? 'T_Regular_Female_Normal.jpg' : 'T_Regular_Male_Normal.jpg', false), roughness: 0.62 })), { amount: 0.45 }); }
   else if (/Superhero/i.test(srcName)) { key = 'H' + sex + d.skin; make = async () => addRimLight(addSkinShading(new THREE.MeshStandardMaterial({ map: await tex(`head_${sex}_${d.skin}.jpg`), normalMap: await tex(sex === 'f' ? 'T_Superhero_Female_Normal.jpg' : 'T_Superhero_Male_Normal.jpg', false), roughness: 0.55 }), { amount: 0.62 }), { amount: 0.5 }); }
   else if (/Eye/.test(srcName)) { key = 'E'; make = async () => new THREE.MeshPhysicalMaterial({ map: await tex('T_Eye_Brown.jpg'), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }); }
@@ -418,6 +417,11 @@ export function buildHuman(spec = {}) {
     });
     if (u.rigs.length) rig.cloth = u.rigs;
   }
+  // The two guides wear their own layers (art/tutor-outfit.js, art/prefect-outfit.js).
+  if (d.guide) {
+    const dress = d.guide === 'tutor' ? dressTutor : dressPrefect;
+    rig.guide = dress({ attach: (bone, obj, off) => attach(root, bone, obj, off), bone: B, scale: d.scale || 1, realm: d.realm });
+  }
   if (d.scarf) { const s = makeScarf(d.scarf); if (attach(root, B('neck_01'), s, new THREE.Vector3(0, 0.03, 0.01))) rig.scarf = s.userData.tail; }
   if (d.pendant) attach(root, B('spine_03'), makePendant(), new THREE.Vector3(0, d.scarf ? 0.13 : 0.16, d.sex === 'f' ? 0.13 : 0.14));
   if (d.satchel) { const sb = makeSatchel(); attach(root, B('pelvis'), sb, new THREE.Vector3(d.sex === 'f' ? -0.15 : -0.17, -0.04, -0.12)); sb.rotateY(-Math.PI / 2.2); }
@@ -459,6 +463,7 @@ export function buildHuman(spec = {}) {
     t += dt;
     if (rig.scarf) { rig.scarf.rotation.x = 0.32 + Math.min(1.0, v * 0.2) + Math.sin(t * 7) * 0.05 * (0.3 + Math.min(1, v / 3)); rig.scarf.rotation.z = Math.sin(t * 2.3) * 0.06; }
     if (rig.cape) rig.cape.rotation.x = -(0.05 + Math.min(0.6, v * 0.09) + Math.sin(t * 3) * 0.03);
+    if (rig.guide) rig.guide.settle(root, t);
     // `__cloth = false` from the console freezes every garment sim, for A/B profiling
     if (rig.cloth && window.__cloth !== false) {
       if (legBones) syncColliders();
