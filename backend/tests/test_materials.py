@@ -1,5 +1,6 @@
 """FR15.2 and FR15.4 to FR15.7: upload, review, approve, reject and add course material."""
 
+from app.materials import storage_name
 from tests.conftest import SMALL_PDF
 
 
@@ -14,6 +15,12 @@ def test_admin_upload_waits_for_review(client, admin, course, stored_files):
     assert (material["courseId"], material["chapterId"], material["use"]) == ("ccsw201", "c1", "course")
     assert material["uploadedBy"]["name"] == "Dr. Hana" and material["reviewedBy"] is None
     assert list(stored_files.values()) == [SMALL_PDF]
+    assert list(stored_files) == [f"ccsw201/{material['materialId']}/Stacks.pdf"]
+
+
+def test_storage_name_is_plain_ascii():
+    assert storage_name("Week 1 (slides).pdf") == "Week_1_slides.pdf"
+    assert storage_name("محاضرة الأسبوع 1.pdf") == "material.pdf"
 
 
 def test_upload_must_be_a_real_pdf(client, admin, course, stored_files):
@@ -30,8 +37,16 @@ def test_upload_needs_an_existing_course(client, admin, course):
 def test_instructor_sees_pending_files_and_opens_one(client, admin, instructor, course):
     material_id = upload(client, admin).json()["material"]["materialId"]
     assert [material["materialId"] for material in client.get("/instructor/materials/pending", headers=instructor).json()] == [material_id]
-    link = client.get(f"/instructor/materials/{material_id}/link", headers=instructor).json()["fileUrl"]
-    assert link.startswith("https://storage.test/ccsw201/") and "expires" in link
+    links = client.get(f"/materials/{material_id}/link", headers=instructor).json()
+    assert links["fileUrl"].startswith("https://storage.test/ccsw201/") and "name=Stacks.pdf&download=False" in links["fileUrl"]
+    assert "name=Stacks.pdf&download=True" in links["downloadUrl"]
+
+
+def test_admin_can_open_a_file_but_a_player_cannot(client, admin, player, course):
+    material = upload(client, admin).json()["material"]
+    assert material["uploadedAt"]
+    assert client.get(f"/materials/{material['materialId']}/link", headers=admin).status_code == 200
+    assert client.get(f"/materials/{material['materialId']}/link", headers=player).status_code == 403
 
 
 def test_approve_notifies_the_admin(client, admin, instructor, course):

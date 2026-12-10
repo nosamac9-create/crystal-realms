@@ -20,10 +20,13 @@ export async function listForReview() {
   return api.list('/instructor/materials/pending');
 }
 
-/** FR15.4: a link that opens the PDF for a few minutes. Answers { fileUrl }, which is null when there is no file to show. */
+/**
+ * FR15.4: two links that work for a few minutes: fileUrl shows the PDF and downloadUrl saves it
+ * under its original name. Both are null when there is no file to show.
+ */
 export async function openMaterial(materialId) {
   if (USE_MOCK) return mock.openMaterial(materialId);
-  return api.get(`/instructor/materials/${materialId}/link`);
+  return api.get(`/materials/${materialId}/link`);
 }
 
 /** FR15.2: the Admin's file waits for review. Answers { material } or { errors: { file } }. */

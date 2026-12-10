@@ -100,8 +100,7 @@
 .portal .p-list { display: grid; gap: var(--space-1); }
 .portal .p-list.plain li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; padding: var(--space-2) 0; border-bottom: 1px solid #f2e9d6; font-size: 14px; }
 .portal .p-item { display: grid; gap: 2px; width: 100%; padding: var(--space-3); border: 2px solid transparent; border-radius: var(--radius-field); background: var(--p-soft); color: var(--p-ink); font: inherit; text-align: start; cursor: pointer; }
-.portal .p-item:hover, .portal .p-item.sel { border-color: var(--p-green); }
-.portal .p-item.sel { background: #fff0c8; }
+.portal .p-item:hover { border-color: var(--p-green); }
 .portal .tree { max-height: calc(100vh - 190px); overflow: auto; gap: 2px; padding: var(--space-3); }
 .portal .tree ul { display: grid; gap: 2px; }
 .portal .tree ul ul { padding-inline-start: 18px; }
@@ -114,11 +113,7 @@
 .portal .tree-name { flex: 1; min-width: 0; min-height: 36px; padding: var(--space-1) var(--space-2) var(--space-1) 0; border: 0; background: none; color: var(--p-ink); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
 .portal .tree-name small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--p-muted); }
 
-/* material preview, numbers and bars */
-.portal .p-sheets { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); max-width: 720px; }
-.portal .p-sheet { aspect-ratio: 3 / 4; display: grid; gap: 6px; align-content: start; padding: var(--space-3); border: 2px solid #e6d9bf; border-radius: 10px; background: #fffdf8; }
-.portal .p-sheet i { height: 6px; border-radius: 3px; background: #efe4cc; }
-.portal .p-sheet i.title { height: 9px; width: 70%; background: var(--p-green); }
+/* numbers and bars */
 .portal .metric { gap: var(--space-1); }
 .portal .metric b { font-family: var(--display); font-size: 28px; font-weight: 600; line-height: 1.1; }
 .portal .metric span { font-size: 13px; color: var(--p-muted); }
@@ -130,6 +125,29 @@
 .portal .p-dialog { width: min(480px, calc(100vw - 32px)); padding: var(--space-5); border: 2px solid #e6d9bf; border-radius: var(--radius-card); background: #fff; color: var(--p-ink); }
 .portal .p-dialog::backdrop { background: rgba(26, 20, 12, .55); }
 .portal .p-dialog form { display: grid; gap: var(--space-4); }
+
+/* material preview panel */
+.portal .p-open { padding: 0; border: 0; background: none; color: var(--p-green); font: inherit; font-weight: 800; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.portal .p-preview { width: min(1100px, calc(100vw - 32px)); height: min(880px, calc(100dvh - 32px)); max-width: none; max-height: none; padding: 0; border: 2px solid #e6d9bf; border-radius: var(--radius-card); background: #fff; color: var(--p-ink); overflow: hidden; }
+.portal .p-preview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.portal .p-preview::backdrop { background: rgba(26, 20, 12, .55); }
+.portal .p-preview-head { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 2px solid #efe4cc; }
+.portal .p-preview-title { display: flex; align-items: center; gap: var(--space-3); }
+.portal .p-preview-title h2 { flex: 1; min-width: 0; font-size: 24px; overflow-wrap: anywhere; }
+.portal .p-close { flex: none; width: 44px; height: 44px; border: 2px solid var(--p-line); border-radius: 50%; background: #fff; color: var(--p-ink); font-size: 18px; cursor: pointer; }
+.portal .p-close:hover { border-color: var(--p-green); }
+.portal .p-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2) var(--space-4); margin: 0; }
+.portal .p-facts dt { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--p-muted); }
+.portal .p-facts dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.portal .p-preview .p-reason { margin: 0; }
+.portal .p-reason.info { border-inline-start-color: var(--p-green); background: var(--p-soft); }
+.portal .p-pdf { display: grid; min-height: 0; background: #f3ecdd; }
+.portal .p-pdf object { width: 100%; height: 100%; border: 0; }
+.portal .p-pdf .p-empty { align-self: center; margin: var(--space-5); background: #fff; }
+.portal .p-preview-foot { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; padding: var(--space-4) var(--space-5); border-top: 2px solid #efe4cc; }
+.portal .p-reject { flex-basis: 100%; }
+/* .p-form and .p-row set a display, so hidden needs saying again */
+.portal .p-preview [hidden] { display: none; }
 
 @media (max-width: 1280px) {
   .portal { grid-template-columns: 220px 1fr; }
@@ -147,4 +165,11 @@
   .portal .p-main { padding: var(--space-4) var(--space-4) 48px; }
   .portal .pg2, .portal .pg-form, .portal .pg-wide, .portal .psplit, .portal .psplit.wide { grid-template-columns: 1fr; }
   .portal .tree { max-height: 320px; }
+}
+/* phones: the preview panel fills the screen and scrolls as one page */
+@media (max-width: 700px) {
+  .portal .p-preview { width: 100vw; height: 100dvh; border: 0; border-radius: 0; overflow-y: auto; }
+  .portal .p-preview[open] { grid-template-rows: auto minmax(60dvh, 1fr) auto; }
+  .portal .p-preview-head, .portal .p-preview-foot { padding: var(--space-4); }
+  .portal .p-preview-foot .p-row, .portal .p-preview-foot .pb { flex: 1; }
 }

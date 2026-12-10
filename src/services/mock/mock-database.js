@@ -6,7 +6,7 @@ import { seedTables } from './mock-seed.js';
    files in src/services/ use it. */
 
 const STORAGE_KEY = 'crystal-realms-database';
-const VERSION = 2;
+const VERSION = 3;
 
 let tables = loadTables();
 

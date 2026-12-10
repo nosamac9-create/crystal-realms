@@ -2,13 +2,14 @@ import { el, esc } from '../ui/dom.js';
 import * as courseService from '../services/course-service.js';
 import * as materialService from '../services/material-service.js';
 import { buildTree } from './curriculum-tree.js';
-import { pageHeader, statusChip, emptyState } from './portal-ui.js';
+import { pageHeader, statusChip, emptyState, isolated } from './portal-ui.js';
 import { uploadForm, bindUploadForm, placeCell, USE_NAME } from './material-upload.js';
+import { bindPreviewButtons } from './material-preview.js';
 
 /* Instructor: add their own material (FR15.7). It needs no review, so it is saved as approved. */
 
 function ownFilesCard(tree, own) {
-  const rows = own.map((material) => `<tr><td><b>${esc(material.fileName)}</b></td><td>${placeCell(tree, material)}</td>
+  const rows = own.map((material) => `<tr><td><button type="button" class="p-open" data-preview="${material.materialId}"><bdi>${esc(material.fileName)}</bdi></button></td><td>${placeCell(tree, material)}</td>
     <td class="nowrap">${USE_NAME[material.use]}</td><td>${statusChip(material.status)}</td></tr>`).join('');
   return `<div class="pc"><h2>Added by you (${own.length})</h2>
     ${rows ? `<div class="p-table"><table class="pt"><thead><tr><th>File</th><th>For</th><th>Use</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -22,5 +23,6 @@ export async function addMaterialPage(main, { user, refresh }) {
   const page = el(`<div>${pageHeader('Add material', 'Material you add yourself needs no review. It is saved as approved and used for the course straight away.')}
     <div class="pg-form"><div class="pc"><h2>Upload</h2>${uploadForm(tree, { submitLabel: 'Add as approved' })}</div>${ownFilesCard(tree, own)}</div></div>`);
   main.replaceChildren(page);
-  bindUploadForm(page, tree, materialService.addMaterial, (material) => refresh(`${material.fileName} was added and saved as approved.`));
+  bindUploadForm(page, tree, materialService.addMaterial, (material) => refresh(`${isolated(material.fileName)} was added and saved as approved.`));
+  bindPreviewButtons(page, { tree, materials: own, role: 'instructor', onDone: refresh });
 }

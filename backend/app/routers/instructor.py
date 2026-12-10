@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
 
-from app import storage
 from app.auth import current_instructor
 from app.database import get_db
 from app.errors import Refused
@@ -23,12 +22,6 @@ router = APIRouter(prefix="/instructor", tags=["Instructor"], dependencies=[Depe
 def list_for_review(db: Session = Depends(get_db)):
     """FR15.4: the files waiting for an Instructor."""
     return [material_record(material) for material in list_materials(db, CourseMaterial.status == "pending")]
-
-
-@router.get("/materials/{material_id}/link")
-def open_material(material_id: uuid.UUID, db: Session = Depends(get_db)):
-    """FR15.4: a link that opens the PDF and stops working after a few minutes."""
-    return {"fileUrl": storage.file_link(find_material(db, material_id).file_url)}
 
 
 def review(db, material_id, instructor, status, comment=None):

@@ -2,6 +2,7 @@
 files and telling the Admins about a review. Used by the Admin and Instructor routes."""
 
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,6 +46,13 @@ def read_pdf(file):
     return name, content
 
 
+def storage_name(file_name):
+    """A safe copy of the file name for the storage path, so a PDF viewer shows a readable title."""
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(file_name).stem).strip("_")
+    # storage keys must be plain ASCII: a name in Arabic, for example, becomes "material.pdf"
+    return f"{stem}.pdf" if len(re.findall(r"[A-Za-z]", stem)) >= 3 else "material.pdf"
+
+
 def save_material(db, file, place, use, uploader, status, replaces=None):
     """Puts the PDF in storage and its row in the database."""
     name, content = read_pdf(file)
@@ -55,7 +63,7 @@ def save_material(db, file, place, use, uploader, status, replaces=None):
     )
     if status == "approved":
         material.reviewer, material.reviewed_at = uploader, datetime.now(UTC)
-    material.file_url = f"{course.game_code}/{material.material_id}.pdf"
+    material.file_url = f"{course.game_code}/{material.material_id}/{storage_name(name)}"
     try:
         storage.save_pdf(material.file_url, content)
     except (BotoCoreError, ClientError):

@@ -15,6 +15,9 @@ export const statusChip = (status) => `<span class="st ${STATUS[status][0]}">${S
 
 export const emptyState = (text) => `<p class="p-empty">${text}</p>`;
 
+// A file name inside a message keeps its own reading direction (an Arabic name in English text, for example).
+export const isolated = (fileName) => `\u2068${fileName}\u2069`;
+
 export const formatSize = (bytes) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
 
 const optionsHtml = (options, value) => options

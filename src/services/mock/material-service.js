@@ -46,7 +46,8 @@ export async function listForReview() {
 
 /** FR15.4: the address that opens the PDF, or null for a sample file. */
 export async function openMaterial(materialId) {
-  return { fileUrl: filesInThisVisit.get(materialId) || null };
+  const fileUrl = filesInThisVisit.get(materialId) || null;
+  return { fileUrl, downloadUrl: fileUrl };
 }
 
 async function saveNewFile({ file, courseId, chapterId, use }, status) {
@@ -55,7 +56,7 @@ async function saveNewFile({ file, courseId, chapterId, use }, status) {
   const staff = signedInStaff();
   const row = {
     materialId: newId('material'), fileName: file.name, sizeBytes: file.size, courseId, chapterId: chapterId || null, use: use || 'course',
-    status, comment: null, previousComment: null, uploadedBy: staff, reviewedBy: status === 'approved' ? staff : null,
+    status, comment: null, previousComment: null, uploadedBy: staff, reviewedBy: status === 'approved' ? staff : null, uploadedAt: new Date().toISOString(),
   };
   table('materials').unshift(row);
   keepFile(row.materialId, file);
@@ -78,7 +79,7 @@ export async function uploadCorrectedFile(materialId, file) {
   const problem = await readProblem(file);
   if (problem) return { errors: { file: problem } };
   const row = materialRow(materialId);
-  Object.assign(row, { fileName: file.name, sizeBytes: file.size, status: 'pending', previousComment: row.comment, comment: null, reviewedBy: null });
+  Object.assign(row, { fileName: file.name, sizeBytes: file.size, status: 'pending', previousComment: row.comment, comment: null, reviewedBy: null, uploadedAt: new Date().toISOString() });
   keepFile(materialId, file);
   saveTables();
   return { material: materialRecord(row) };

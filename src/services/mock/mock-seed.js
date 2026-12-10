@@ -46,18 +46,20 @@ function demoProgress(concepts) {
   };
 }
 
+const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
 const material = (materialId, fileName, sizeBytes, chapterId, use, status, extra = {}) => ({
   materialId, fileName, sizeBytes, courseId: 'ds201', chapterId, use, status, comment: null, previousComment: null,
-  uploadedBy: ADMIN, reviewedBy: status === 'pending' ? null : INSTRUCTOR, ...extra,
+  uploadedBy: ADMIN, reviewedBy: status === 'pending' ? null : INSTRUCTOR, uploadedAt: daysAgo(3), ...extra,
 });
 
 const materials = () => [
-  material('m1', 'Ch2_Stacks_Queues.pdf', 2400000, 'c2', 'course', 'approved'),
-  material('m2', 'Stack_lab_sheet.pdf', 380000, 'c2', 'course', 'pending'),
+  material('m1', 'Ch2_Stacks_Queues.pdf', 2400000, 'c2', 'course', 'approved', { uploadedAt: daysAgo(12) }),
+  material('m2', 'Stack_lab_sheet.pdf', 380000, 'c2', 'course', 'pending', { uploadedAt: daysAgo(1) }),
   material('m3', 'Queue_examples_old.pdf', 910000, 'c2', 'course', 'rejected', { comment: 'Uses an older queue definition than the course slides (page 4).' }),
   material('m4', 'Worked_examples_circular_queues.pdf', 650000, 'c2', 'shelf', 'pending'),
   material('m5', 'Ch3_Linked_Lists.pdf', 3100000, 'c3', 'course', 'approved'),
-  material('m6', 'Data_Structures_syllabus.pdf', 210000, null, 'shelf', 'approved'),
+  material('m6', 'Data_Structures_syllabus.pdf', 210000, null, 'shelf', 'approved', { uploadedAt: daysAgo(20) }),
 ];
 
 const reports = () => [

@@ -75,6 +75,7 @@ def material_record(material):
         "previousComment": material.replaces.comment if material.replaces else None,
         "uploadedBy": staff_name(material.uploader),
         "reviewedBy": staff_name(material.reviewer) if material.reviewed_by else None,
+        "uploadedAt": material.uploaded_at.isoformat() if material.uploaded_at else None,
         "fileUrl": None,
     }
 

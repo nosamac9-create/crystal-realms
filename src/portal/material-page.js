@@ -2,11 +2,12 @@ import { el, esc } from '../ui/dom.js';
 import * as courseService from '../services/course-service.js';
 import * as materialService from '../services/material-service.js';
 import { buildTree } from './curriculum-tree.js';
-import { pageHeader, statusChip, emptyState, formatSize } from './portal-ui.js';
+import { pageHeader, statusChip, emptyState, formatSize, isolated } from './portal-ui.js';
 import { uploadForm, bindUploadForm, placeCell, USE_NAME, PDF_ONLY } from './material-upload.js';
+import { bindPreviewButtons } from './material-preview.js';
 
-/* Admin: upload course material and follow its review (FR15.2). A rejected
-   file shows the Instructor's reason and can be answered with a corrected file. */
+/* Admin: upload course material and follow its review (FR15.2). A file name opens the file in the
+   preview panel. A rejected file shows the Instructor's reason and can be answered with a corrected file. */
 
 const FILTERS = [['all', 'All'], ['pending', 'Waiting for review'], ['rejected', 'Rejected'], ['approved', 'Approved']];
 const view = { filter: 'all' };
@@ -23,7 +24,7 @@ const rejection = (material) => `<div class="p-reason"><p><b>Rejected by ${esc(m
   <button class="pb sec" type="button" data-correct="${material.materialId}">Upload corrected file</button>
   <span class="p-err" role="alert" data-correct-error="${material.materialId}"></span></div>`;
 
-const fileRow = (tree, material) => `<tr><td><b>${esc(material.fileName)}</b><span class="note">${formatSize(material.sizeBytes)} · uploaded by ${esc(material.uploadedBy.name)}</span>
+const fileRow = (tree, material) => `<tr><td><button type="button" class="p-open" data-preview="${material.materialId}"><bdi>${esc(material.fileName)}</bdi></button><span class="note">${formatSize(material.sizeBytes)} · uploaded by ${esc(material.uploadedBy.name)}</span>
     ${material.status === 'rejected' ? rejection(material) : ''}</td>
   <td>${placeCell(tree, material)}</td><td class="nowrap">${USE_NAME[material.use]}</td><td>${statusChip(material.status)}</td></tr>`;
 
@@ -48,7 +49,7 @@ function bindCorrections(page, refresh) {
     const file = chooser.files[0];
     const answer = await materialService.uploadCorrectedFile(materialId, file);
     if (answer.errors) { page.querySelector(`[data-correct-error="${materialId}"]`).textContent = answer.errors.file; return; }
-    refresh(`${file.name} was sent to the Instructors for review.`);
+    refresh(`${isolated(file.name)} was sent to the Instructors for review.`);
   };
 }
 
@@ -63,9 +64,10 @@ export async function materialPage(main, { refresh }) {
 
   bindUploadForm(page, tree, materialService.uploadMaterial, (material) => {
     view.filter = 'all';
-    return refresh(`${material.fileName} was uploaded. It is now waiting for an Instructor's review.`);
+    return refresh(`${isolated(material.fileName)} was uploaded. It is now waiting for an Instructor's review.`);
   });
   bindCorrections(page, refresh);
+  bindPreviewButtons(page, { tree, materials, role: 'admin', onDone: refresh });
   page.querySelectorAll('[data-filter]').forEach((button) => { button.onclick = () => { view.filter = button.dataset.filter; refresh(); }; });
   page.querySelector('[data-read]')?.addEventListener('click', async () => { await materialService.markNoticesRead(); refresh(); });
 }

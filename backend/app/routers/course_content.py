@@ -1,14 +1,17 @@
 """What more than one role reads: the curriculum (every logged-in user, the
-game world is built from it) and the list of course material (both staff roles)."""
+game world is built from it), and the course material and its files (both staff roles)."""
+
+import uuid
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app import storage
 from app.auth import current_staff, current_user
 from app.curriculum import depth
 from app.database import get_db
-from app.materials import list_materials
+from app.materials import find_material, list_materials
 from app.models import Chapter, Concept, Course, Major
 from app.records import chapter_record, concept_record, course_record, major_record, material_record
 
@@ -36,3 +39,13 @@ def get_curriculum(db: Session = Depends(get_db)):
 def list_material(db: Session = Depends(get_db)):
     """Every file, newest first."""
     return [material_record(material) for material in list_materials(db)]
+
+
+@router.get("/materials/{material_id}/link", dependencies=[Depends(current_staff)])
+def open_material(material_id: uuid.UUID, db: Session = Depends(get_db)):
+    """FR15.4: two short-lived links to the PDF, one to show it and one to save it under its own name."""
+    material = find_material(db, material_id)
+    return {
+        "fileUrl": storage.file_link(material.file_url, material.file_name),
+        "downloadUrl": storage.file_link(material.file_url, material.file_name, download=True),
+    }

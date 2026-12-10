@@ -47,7 +47,7 @@ def stored_files(monkeypatch):
     """Stands in for the storage bucket: a dictionary of path -> bytes."""
     files = {}
     monkeypatch.setattr(storage, "save_pdf", lambda key, content: files.update({key: content}))
-    monkeypatch.setattr(storage, "file_link", lambda key: f"https://storage.test/{key}?expires=300")
+    monkeypatch.setattr(storage, "file_link", lambda key, name, download=False: f"https://storage.test/{key}?name={name}&download={download}")
     monkeypatch.setattr(storage, "delete_file", lambda key: files.pop(key, None))
     return files
 
@@ -56,7 +56,12 @@ def stored_files(monkeypatch):
 def sent_links(monkeypatch):
     """The password reset links the server would have emailed."""
     links = []
-    monkeypatch.setattr(accounts, "send_reset_link", lambda email, link: links.append(link))
+
+    def send(email, link, name, language):
+        links.append(link)
+        return True
+
+    monkeypatch.setattr(accounts, "send_reset_link", send)
     return links
 
 

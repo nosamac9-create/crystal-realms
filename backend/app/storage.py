@@ -1,5 +1,7 @@
 """File storage through the S3 API. Works with Supabase Storage now and any S3 service later."""
 
+from urllib.parse import quote
+
 import boto3
 from botocore.config import Config
 
@@ -23,9 +25,16 @@ def save_pdf(key, content):
     s3_client().put_object(Bucket=config.S3_BUCKET, Key=key, Body=content, ContentType="application/pdf")
 
 
-def file_link(key):
-    """A link that opens the file and stops working after a few minutes."""
-    params = {"Bucket": config.S3_BUCKET, "Key": key}
+def disposition(kind, file_name):
+    """Tells the browser the file's own name. kind is 'inline' (show it) or 'attachment' (save it)."""
+    plain_name = file_name.encode("ascii", "replace").decode().replace('"', "'")
+    return f"{kind}; filename=\"{plain_name}\"; filename*=UTF-8''{quote(file_name)}"
+
+
+def file_link(key, file_name, download=False):
+    """A link that shows (or saves) the file under its original name and stops working after a few minutes."""
+    kind = "attachment" if download else "inline"
+    params = {"Bucket": config.S3_BUCKET, "Key": key, "ResponseContentDisposition": disposition(kind, file_name)}
     return s3_client().generate_presigned_url("get_object", Params=params, ExpiresIn=LINK_SECONDS)
 
 
