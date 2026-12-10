@@ -85,7 +85,7 @@ const VIEWS = {
 
 /**
  * @param {object} options
- * @param {(result: { role: string }) => void} options.onDone  called after a log-in or a new account
+ * @param {(result: { role: string, accountCreated?: boolean }) => void} options.onDone  called after a log-in or a new account
  * @param {object} [options.studio]  the title scene, so the character can cheer
  */
 export function openAuthScreen({ onDone, studio }) {
@@ -110,12 +110,12 @@ export function openAuthScreen({ onDone, studio }) {
     async login() {
       const answer = await authService.login(values);
       if (answer.errors) return show('login', { errs: answer.errors, offerReset: answer.offerPasswordReset });
-      finish(answer.user.role);
+      finish({ role: answer.user.role });
     },
     async register() {
       const answer = await authService.register(values);
       if (answer.errors) return show('register', { errs: answer.errors });
-      finish('player');
+      finish({ role: 'player', accountCreated: true });
     },
     async 'reset-request'() {
       const answer = await authService.requestPasswordReset(values.email);
@@ -128,9 +128,9 @@ export function openAuthScreen({ onDone, studio }) {
     },
   };
 
-  function finish(role) {
+  function finish(result) {
     studio?.cheer();
-    setTimeout(() => onDone({ role }), 500);
+    setTimeout(() => onDone(result), 500);
   }
 
   function readFields() {

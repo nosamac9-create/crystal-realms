@@ -50,15 +50,19 @@ export async function boot() {
   // theme the whole interface from the player's realm before the first screen paints
   applyRealmTheme(realmById(St.state().profile.major));
   if (!user) return title();
-  routeAfterLogin(user.role);
+  routeAfterLogin({ role: user.role });
 }
 
 // A player-learner's profile, progress and curriculum are loaded through the services before the game opens.
-async function routeAfterLogin(role) {
+async function routeAfterLogin({ role, accountCreated = false }) {
   if (role === 'admin' || role === 'instructor') return portal(role);
   await St.loadPlayer();
   await loadContent();
-  if (!St.state().profile.setupDone) return setup();
+  if (!St.state().profile.setupDone) {
+    await setup();
+    if (accountCreated) toast('Account created. Now choose your explorer.');
+    return;
+  }
   const c = St.state().courses.ds201;
   if (c && courseById('ds201')) return district('ds201', c.current || 'c1');
   return worldMap();
@@ -124,7 +128,7 @@ export function title() {
     clearUI(); G.mode = 'title';
     const studio = await createStudio({ mode: 'title', body: St.state().profile.body || 'm', major: St.state().profile.major || 'se', engine: G.engine });
     G.engine.setStage(studio); G.stage = studio;
-    openAuthScreen({ onDone: (r) => routeAfterLogin(r.role), studio });
+    openAuthScreen({ onDone: routeAfterLogin, studio });
   }, '');
 }
 export function setup() {
