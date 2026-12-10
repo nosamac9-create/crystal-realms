@@ -182,7 +182,7 @@ export function planner(courseId) {
         <div class="grid2" style="margin-top:14px;grid-template-columns:1fr 300px">
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px">${plan.plan.map((d, i) => `<div class="card ${i === 0 ? 'hl' : ''}" style="padding:10px;min-height:120px"><b class="small">${i === 0 ? 'Today' : d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</b><div class="stack" style="gap:5px;margin-top:6px">${d.review ? '<span class="chip ok">Exam day</span>' : d.items.length ? d.items.map((x) => `<span class="chip teal" style="white-space:normal">${esc(x)}</span>`).join('') : '<span class="small muted">Review</span>'}</div></div>`).join('')}</div>
           <div class="card hl stack"><h3>Today's target</h3>${plan.plan[0].items.map((x) => `<div class="spread"><b>${esc(x)}</b><span class="chip">${St.conceptState(Object.values(CHAPTERS[courseId]).flatMap((c) => c.concepts).find((c) => c.name === x)?.id).m}%</span></div>`).join('') || '<p>Review day</p>'}<p class="small muted">Re-planned every day from your actual progress by the Learner Analysis Agent.</p><button class="btn gold" data-go>Play today's first mission</button></div>
-        </div>` : '<p class="muted" style="margin-top:12px">Add your exam date to get daily study targets.</p>'}`);
+        </div>` : `<p class="muted" style="margin-top:12px">${p?.error && !err ? 'That exam date has passed. Choose a new date to get daily study targets.' : 'Add your exam date to get daily study targets.'}</p>`}`);
     md.el.querySelector('[data-set]').onclick = () => { const v = md.el.querySelector('#ed').value; if (!v) return render('Choose a date.'); const r = St.planFor(courseId, v); if (r.error) return render('That date has already passed. Choose a date after today.'); cs.examDate = v; St.save(); render(); toast('Daily targets updated.'); };
     md.el.querySelector('[data-go]')?.addEventListener('click', () => { md.close(); if (G.quests[0]) startMission(G.quests[0]); });
   };
@@ -401,7 +401,7 @@ export function escapeUI(stage, { mate, mode, friend, onLeave }) {
   const finish = (won) => {
     over = true; clearInterval(ai);
     stage.celebrate(won);
-    D.innerHTML = `<div class="stack"><span class="ribbon ${won ? 'gold' : 'gray'}">${mode === 'coop' ? 'Escaped together' : won ? 'You won' : `${esc(mate.name)} won`}</span><h3>${mode === 'coop' ? `You escaped the ${esc(room.name)}!` : won ? 'First out of the room!' : 'So close!'}</h3>
+    D.innerHTML = `<div class="stack"><span class="ribbon ${won ? 'gold' : 'gray'}">${mode === 'coop' ? 'Escaped together' : won ? 'You won' : `${esc(mate.name)} won`}</span><h3>${mode === 'coop' ? `You escaped ${esc(room.name)}!` : won ? 'First out of the room!' : 'So close!'}</h3>
       <p class="small">Doors opened — you: <b>${credit.you}</b> · ${esc(mate.name)}: <b>${credit.mate}</b>. Each action counts as evidence for the player who made it.</p>
       ${guideNote('tutor', `<p ${dirAttr()}>${esc(tr(HELP.default.explain.notApplied))}</p>`)}
       <button class="btn gold" data-back>Back to the district</button></div>`;

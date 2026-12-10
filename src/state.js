@@ -14,13 +14,16 @@ function seedMastery() {
   return m;
 }
 
+// the demo player's exam is always a little ahead, so the exam planner has days to plan
+const dateInDays = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
 const fresh = () => ({
   accounts: [{ email: 'sam@uj.edu.sa', password: 'crystal1', name: 'Sam Alharbi', role: 'player' }, { email: 'admin@uj.edu.sa', password: 'admin123', name: 'Dr. Hana Alzahrani', role: 'admin' }, { email: 'instructor@uj.edu.sa', password: 'teach123', name: 'Dr. Omar Basri', role: 'instructor' }],
   session: null,
   profile: { displayName: 'Sam', body: 'm', lang: 'en', major: 'se', setupDone: true, voiceNonFriends: false },
   mastery: seedMastery(),
   xp: 5400, level: 12,
-  courses: { ds201: { placementDone: true, unlocked: ['c1', 'c2', 'c3'], bossPassed: ['c1'], examDate: '2026-12-07', current: 'c2', levelCorrected: false } },
+  courses: { ds201: { placementDone: true, unlocked: ['c1', 'c2', 'c3'], bossPassed: ['c1'], examDate: dateInDays(12), current: 'c2', levelCorrected: false } },
   avoided: {}, fails: {}, missionsPlayed: 14,
   uploads: [{ id: 'u1', name: 'My stack notes.pdf', pages: 6, course: 'ds201', missions: [{ type: 'duel', concept: 'push', title: 'Personal: push & pop from my notes' }] }],
   house: { placed: { s1: 'rug', s2: 'plant', s3: 'lamp' }, equipped: ['scarf'] },
