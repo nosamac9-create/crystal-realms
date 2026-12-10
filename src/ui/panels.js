@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { el, modal, toast, icons, esc, mbar, ui } from './dom.js';
 import * as St from '../state.js';
+import * as reportService from '../services/report-service.js';
 import { CHAPTERS, MISSION_NAMES, PLAYERS, BADGES, DECOR, CHAR_ITEMS, QUICK_MESSAGES, QUEST_LINES, HELP, conceptById, courseById, majorById, MAJORS } from '../data/content.js';
 import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
@@ -228,7 +229,7 @@ export function playerCard(p, { onChange } = {}) {
   md.el.querySelector('[data-ch]')?.addEventListener('click', () => { md.close(); sendChallenge(p); });
   md.el.querySelector('[data-f]')?.addEventListener('click', () => { S.friends.push(p.id); St.save(); md.close(); toast(`${p.name} added as a friend.`); onChange?.(); });
   md.el.querySelector('[data-bl]').onclick = () => { S.blocked.push(p.id); S.friends = S.friends.filter((x) => x !== p.id); St.save(); md.close(); toast(`${p.name} is blocked. You won't see their challenges or messages.`); onChange?.(); };
-  md.el.querySelector('[data-rep]').onclick = () => { S.reports.push({ player: p.id, at: Date.now() }); St.save(); md.close(); toast('Report sent to the Admin.', { icon: 'flag' }); };
+  md.el.querySelector('[data-rep]').onclick = () => { reportService.submitReport({ targetType: 'player', target: p.name, reason: 'Reported from the friend card' }); md.close(); toast('Report sent to the Admin.', { icon: 'flag' }); };
 }
 function sendChallenge(p) {
   const md = modal(`<div class="head">${ic('door', 34)}<h2>Challenge sent to ${p.name}</h2></div><p class="muted">Waiting for ${p.name} to accept… (they have 60 seconds)</p><div class="spin"></div>`, { cls: 'narrow' });
@@ -263,20 +264,7 @@ export function leaderboards(courseId) {
   const md = modal(''); render();
 }
 
-/* ---------------- Settings & profile (FR1.3, FR1.5, FR2.2) ---------------- */
-export function settings({ onLogout }) {
-  const S = St.state();
-  const md = modal(`<div class="head">${ic('gear', 34)}<h2>Settings</h2></div><div class="stack">
-    <div class="card spread"><div><b>Hints and explanations</b><br><span class="small muted">Switch at any time. Missions stay in English.</span></div><div class="seg"><button data-l="en" aria-pressed="${S.profile.lang === 'en'}">English</button><button data-l="ar" aria-pressed="${S.profile.lang === 'ar'}">العربية</button></div></div>
-    <div class="card spread"><div><b>Voice chat with non-friends</b><br><span class="small muted">Off by default. Voice is never recorded.</span></div><div class="seg"><button data-v="0" aria-pressed="${!S.profile.voiceNonFriends}">Off</button><button data-v="1" aria-pressed="${!!S.profile.voiceNonFriends}">Allow</button></div></div>
-    <div class="card"><b>Play on any device</b><br><span class="small muted">Your progress is saved after every mission. Log in on a laptop or tablet to carry on where you stopped.</span></div>
-    <details class="card"><summary><b>Credits</b></summary><p class="small muted" style="margin:8px 0 0">3D characters, animations, village and nature kits by Quaternius (CC0). The companion wolf, stag, dragon, bee and spider are also by Quaternius (CC0), via Poly Pizza, re-shaded here as realm spirits. Cognara's owl is "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified and re-shaded the same way. Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Realm landmarks, the library furniture and the house wardrobe modelled by us in Blender, and the academy uniform recoloured from the CC0 outfit maps. The Tutor Guide and Hint Guide are built from the same Quaternius parts, with their robe, staff, capelet and lantern modelled by us in code — no AI-generated models or textures. Character designs, realms, worlds and game by Group 13, University of Jeddah.</p></details>
-    <div class="row" style="justify-content:space-between"><button class="btn paper" data-p>Edit profile</button><button class="btn coral" data-o>Log out</button></div></div>`, { cls: 'narrow' });
-  md.el.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => { S.profile.lang = b.dataset.l; St.save(); md.el.querySelectorAll('[data-l]').forEach((x) => x.setAttribute('aria-pressed', x === b)); toast(S.profile.lang === 'ar' ? 'ستظهر التلميحات والشروحات بالعربية.' : 'Hints and explanations are now in English.'); }));
-  md.el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { S.profile.voiceNonFriends = b.dataset.v === '1'; St.save(); md.el.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
-  md.el.querySelector('[data-o]').onclick = () => { md.close(); onLogout(); };
-  md.el.querySelector('[data-p]').onclick = () => { md.close(); editProfile(); };
-}
+export { showSettings as settings } from './settings-panel.js';
 /* ---------------- House (FR12.3–12.4) ---------------- */
 /** The house screen. Returns { prompt(near), setEditing(on), editing } for app.js. */
 export function houseUI(stage, { onLeave, onProfile }) {
@@ -381,7 +369,7 @@ export function escapeUI(stage, { mate, mode, friend, onLeave }) {
     C.querySelector('form').onsubmit = (e) => { e.preventDefault(); send(C.querySelector('#cm').value.trim()); };
     C.querySelector('[data-voice]').onclick = () => { voice = !voice; renderChat(); toast(voice ? 'Voice chat on (never recorded).' : 'Voice chat off.'); };
     C.querySelector('[data-mute]').onclick = () => { muted = !muted; renderChat(); };
-    C.querySelector('[data-rep]').onclick = () => { S.reports.push({ player: mate.id, at: Date.now() }); St.save(); toast('Report sent to the Admin. The chat has ended.', { icon: 'flag' }); msgs.length = 0; msgs.push({ me: false, t: '(chat ended)' }); renderChat(); };
+    C.querySelector('[data-rep]').onclick = () => { reportService.submitReport({ targetType: 'player', target: mate.name, reason: 'Reported in an escape room chat' }); toast('Report sent to the Admin. The chat has ended.', { icon: 'flag' }); msgs.length = 0; msgs.push({ me: false, t: '(chat ended)' }); renderChat(); };
     C.querySelector('[data-block]').onclick = () => { S.blocked.push(mate.id); St.save(); toast(`${mate.name} is blocked. The challenge has ended.`); onLeave(); };
   };
   const mateReply = (t) => {

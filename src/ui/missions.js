@@ -1,6 +1,8 @@
 import gsap from 'gsap';
 import { el, ui, modal, toast, icons, esc, mbar } from './dom.js';
 import * as St from '../state.js';
+import * as playerService from '../services/player-service.js';
+import * as reportService from '../services/report-service.js';
 import { ITEMS, helpFor, ERROR_TYPES, MISSION_NAMES, PLACEMENT, CHAPTERS, conceptById, courseById } from '../data/content.js';
 import { openGuideDialogue } from './guide-dialogue.js';
 import { hintPages, explanationPages, workedExamplePages, HINT_NAMES } from './guide-pages.js';
@@ -62,7 +64,7 @@ export function run(m, { stage, onClose }) {
   if (boss) toast('Boss challenge: explanations are saved for the end so the fight is not interrupted.', { icon: 'owl', ms: 5000 });
 
   root.querySelector('[data-quit]').addEventListener('click', () => { if (confirmLeave()) end(true); });
-  root.querySelector('[data-lang]').addEventListener('click', (e) => { S.profile.lang = L() === 'ar' ? 'en' : 'ar'; St.save(); e.target.textContent = L() === 'ar' ? 'English' : 'العربية'; toast(L() === 'ar' ? 'ستظهر التلميحات والشروحات بالعربية.' : 'Hints and explanations will appear in English.'); renderHelp(); });
+  root.querySelector('[data-lang]').addEventListener('click', async (e) => { St.usePlayer((await playerService.switchLanguage(L() === 'ar' ? 'en' : 'ar')).player); e.target.textContent = L() === 'ar' ? 'English' : 'العربية'; toast(L() === 'ar' ? 'ستظهر التلميحات والشروحات بالعربية.' : 'Hints and explanations will appear in English.'); renderHelp(); });
   root.querySelector('[data-report]').addEventListener('click', () => reportItem(items[idx]));
   function confirmLeave() { return log.length === 0 || window.confirm('Leave this mission? Your answers so far are saved and you can restart it later.'); }
 
@@ -272,7 +274,7 @@ function reportItem(item) {
     <div class="field"><label for="rp">Details (optional)</label><textarea id="rp" class="input" style="min-height:90px;padding:12px"></textarea></div>
     <button class="btn coral" data-s>Send report</button></div>`, { cls: 'narrow' });
   md.el.querySelector('.seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; md.el.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
-  md.el.querySelector('[data-s]').onclick = () => { St.state().reports.push({ item: item.q || item.task || item.line, at: Date.now() }); St.save(); md.close(); toast('Thanks — the project team will review this item.', { icon: 'flag' }); };
+  md.el.querySelector('[data-s]').onclick = () => { reportService.submitReport({ targetType: 'item', target: item.q || item.task || item.line }); md.close(); toast('Thanks — the project team will review this item.', { icon: 'flag' }); };
 }
 
 /* ---------------- placement mission (UC-02, FR4.1–4.4) ---------------- */

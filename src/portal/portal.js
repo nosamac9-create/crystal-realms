@@ -1,7 +1,7 @@
 import './portal.css';
 import { el, ui } from '../ui/dom.js';
-import * as St from '../state.js';
-import { portalStore, unreadNotices } from './portal-store.js';
+import * as authService from '../services/auth-service.js';
+import * as materialService from '../services/material-service.js';
 import { icon } from './portal-ui.js';
 import { curriculumPage } from './curriculum-page.js';
 import { materialPage } from './material-page.js';
@@ -13,7 +13,8 @@ import { addMaterialPage } from './add-material-page.js';
 import { staffProfilePage } from './staff-profile-page.js';
 
 /* The Admin and Instructor portal (FR15): the side menu and the page area.
-   Each page is a function that draws itself into the page area. Mock data, no backend. */
+   Each page is an async function that loads its data from the services and
+   draws itself into the page area. */
 
 const ADMIN_PAGES = [
   { id: 'curriculum', name: 'Curriculum', icon: 'book', draw: curriculumPage },
@@ -30,13 +31,18 @@ const PROFILE_PAGE = { id: 'profile', name: 'My profile', icon: 'person', draw: 
 
 // the small number shown next to a menu entry
 const BADGE = {
-  material: () => unreadNotices().length,
-  review: () => portalStore().material.filter((m) => m.status === 'waiting').length,
+  material: async () => (await materialService.listUnreadNotices()).length,
+  review: async () => (await materialService.listForReview()).length,
 };
 
-function menuHtml(pages, current) {
+async function badgeCounts(pages) {
+  const counts = await Promise.all(pages.map((page) => BADGE[page.id]?.() || 0));
+  return Object.fromEntries(pages.map((page, index) => [page.id, counts[index]]));
+}
+
+function menuHtml(pages, current, counts) {
   return pages.map((page) => {
-    const count = BADGE[page.id]?.() || 0;
+    const count = counts[page.id];
     return `<button type="button" data-page="${page.id}" title="${page.name}" ${page === current ? 'aria-current="page"' : ''}>${icon(page.icon, 20)}
       <span>${page.name}</span>${count ? `<b class="n" aria-label="${count} new">${count}</b>` : ''}</button>`;
   }).join('');
@@ -54,10 +60,11 @@ export function openPortal(role, { onSignOut }) {
   const flash = root.querySelector('.p-flash');
 
   // Draws the menu and the current page again. A message, when given, is shown above the page.
-  function draw(message = '') {
-    root.querySelector('.p-role').textContent = `${role === 'admin' ? 'Admin' : 'Instructor'} · ${St.account()?.name || ''}`;
-    current.draw(root.querySelector('.p-page'), { refresh: draw });
-    root.querySelector('nav').innerHTML = menuHtml(pages, current);
+  async function draw(message = '') {
+    const user = await authService.currentUser();
+    root.querySelector('.p-role').textContent = `${role === 'admin' ? 'Admin' : 'Instructor'} · ${user?.name || ''}`;
+    await current.draw(root.querySelector('.p-page'), { user, refresh: draw });
+    root.querySelector('nav').innerHTML = menuHtml(pages, current, await badgeCounts(pages));
     flash.textContent = message;
   }
 

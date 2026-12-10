@@ -1,87 +1,10 @@
-import { REALMS } from './realms.js';
-
-// Mock content standing in for the Admin-prepared, Instructor-approved course material and the generated item bank.
-// Missions and questions are in English (exam language). Hints/explanations exist in English and Arabic (technical terms in English).
-
-// Majors are realms. Names, colours and biomes all come from data/realms.js so there
-// is exactly one place to change a realm's identity.
-export const MAJORS = REALMS.map((r) => ({
-  id: r.id, name: r.major, biome: r.biome, color: r.palette.primary,
-  realm: r.name, realmAr: r.nameAr, realmKey: r.key, motto: r.motto,
-}));
-export const majorById = (id) => MAJORS.find((m) => m.id === id);
-
-// Courses = cities. `majors` lists who may play it (shared courses list several majors).
-export const COURSES = [
-  { id: 'ds201', code: 'CCSW 201', name: 'Data Structures', majors: ['se', 'cs', 'ai', 'ds', 'cy', 'cn'], home: 'se', shared: true },
-  { id: 'oop', code: 'CCSW 213', name: 'Object-Oriented Programming', majors: ['se', 'cs'], home: 'se', shared: true },
-  { id: 'req', code: 'CCSW 321', name: 'Software Requirements', majors: ['se'], home: 'se' },
-  { id: 'test', code: 'CCSW 323', name: 'Software Testing', majors: ['se'], home: 'se' },
-  { id: 'ml', code: 'CCAI 321', name: 'Machine Learning', majors: ['ai', 'ds'], home: 'ai', shared: true },
-  { id: 'search', code: 'CCAI 221', name: 'Intelligent Search', majors: ['ai'], home: 'ai' },
-  { id: 'stats', code: 'CCDS 211', name: 'Statistics for Data Science', majors: ['ds'], home: 'ds' },
-  { id: 'viz', code: 'CCDS 311', name: 'Data Visualization', majors: ['ds'], home: 'ds' },
-  { id: 'algo', code: 'CCCS 311', name: 'Design & Analysis of Algorithms', majors: ['cs', 'se'], home: 'cs', shared: true },
-  { id: 'os', code: 'CCCS 341', name: 'Operating Systems', majors: ['cs'], home: 'cs' },
-  { id: 'crypto', code: 'CCCY 311', name: 'Cryptography', majors: ['cy'], home: 'cy' },
-  { id: 'netsec', code: 'CCCY 221', name: 'Network Security', majors: ['cy', 'cn'], home: 'cy', shared: true },
-  { id: 'nets', code: 'CCCN 231', name: 'Computer Networks', majors: ['cn', 'cy'], home: 'cn', shared: true },
-  { id: 'digital', code: 'CCCN 211', name: 'Digital Logic Design', majors: ['cn'], home: 'cn' },
-];
-export const courseById = (id) => COURSES.find((c) => c.id === id);
-export const coursesOf = (majorId) => COURSES.filter((c) => c.home === majorId);
-
-// Chapters (districts) and concepts (crystals) with prerequisites. Data Structures is fully authored.
-export const CHAPTERS = {
-  ds201: [
-    { id: 'c1', name: 'Arrays & Complexity', concepts: [
-      { id: 'bigo', name: 'Big-O notation', pre: [] },
-      { id: 'arr', name: 'Arrays', pre: [] },
-      { id: 'bsearch', name: 'Binary search', pre: ['arr', 'bigo'] },
-      { id: 'resize', name: 'Dynamic arrays', pre: ['arr'] },
-    ] },
-    { id: 'c2', name: 'Stacks & Queues', concepts: [
-      { id: 'lifo', name: 'LIFO order', pre: [] },
-      { id: 'push', name: 'Push', pre: ['lifo'] },
-      { id: 'pop', name: 'Pop', pre: ['lifo'] },
-      { id: 'peek', name: 'Peek', pre: ['pop'] },
-      { id: 'fifo', name: 'Queue (FIFO)', pre: [] },
-      { id: 'cqueue', name: 'Circular queue', pre: ['fifo', 'arr'] },
-    ] },
-    { id: 'c3', name: 'Linked Lists', concepts: [
-      { id: 'sll', name: 'Singly linked list', pre: [] },
-      { id: 'insert', name: 'Insertion', pre: ['sll'] },
-      { id: 'dll', name: 'Doubly linked list', pre: ['sll'] },
-      { id: 'trav', name: 'Traversal', pre: ['sll'] },
-    ] },
-    { id: 'c4', name: 'Trees', concepts: [
-      { id: 'btree', name: 'Binary tree', pre: [] },
-      { id: 'bst', name: 'BST insert', pre: ['btree'] },
-      { id: 'tord', name: 'Tree traversals', pre: ['btree'] },
-    ] },
-  ],
-};
-// Light chapters for the other courses so every city has districts.
-const GENERIC = {
-  oop: [['Classes & Objects', ['Class', 'Object', 'Constructor', 'Encapsulation']], ['Inheritance', ['Subclass', 'Override', 'super']], ['Polymorphism', ['Dynamic binding', 'Interfaces', 'Abstract class']]],
-  req: [['Elicitation', ['Stakeholders', 'Interviews', 'Surveys']], ['Specification', ['Functional req.', 'Non-functional req.', 'Use cases']]],
-  test: [['Testing basics', ['Unit test', 'Test case', 'Oracle']], ['Coverage', ['Statement coverage', 'Branch coverage', 'Path coverage']]],
-  ml: [['Supervised learning', ['Regression', 'Classification', 'Overfitting']], ['Evaluation', ['Train/test split', 'Accuracy', 'Precision & recall']]],
-  search: [['Uninformed search', ['BFS', 'DFS', 'Uniform cost']], ['Informed search', ['Heuristics', 'A*', 'Greedy best-first']]],
-  stats: [['Descriptive', ['Mean', 'Median', 'Variance']], ['Probability', ['Events', 'Bayes rule', 'Distributions']]],
-  viz: [['Chart types', ['Bar chart', 'Line chart', 'Scatter plot']], ['Design', ['Colour', 'Scale', 'Annotation']]],
-  algo: [['Analysis', ['Recurrences', 'Master theorem', 'Asymptotics']], ['Paradigms', ['Divide & conquer', 'Greedy', 'Dynamic programming']]],
-  os: [['Processes', ['Process states', 'Scheduling', 'Context switch']], ['Memory', ['Paging', 'Segmentation', 'Virtual memory']]],
-  crypto: [['Classical ciphers', ['Caesar cipher', 'Substitution', 'Vigenère']], ['Modern crypto', ['Symmetric keys', 'Public keys', 'Hashing']]],
-  netsec: [['Threats', ['Phishing', 'DoS', 'Man-in-the-middle']], ['Defences', ['Firewalls', 'VPN', 'IDS']]],
-  nets: [['Layers', ['OSI model', 'TCP/IP', 'Encapsulation']], ['Addressing', ['IPv4', 'Subnetting', 'Routing']]],
-  digital: [['Gates', ['AND/OR/NOT', 'NAND/NOR', 'XOR']], ['Circuits', ['Truth tables', 'K-maps', 'Flip-flops']]],
-};
-for (const [cid, chs] of Object.entries(GENERIC)) {
-  CHAPTERS[cid] = chs.map(([name, cs], i) => ({ id: `c${i + 1}`, name, concepts: cs.map((n, k) => ({ id: `${cid}-${i}-${k}`, name: n, pre: k ? [`${cid}-${i}-${k - 1}`] : [] })) }));
-}
 import { buildGeneric, genericHelp } from './generic-items.js';
-export const conceptById = (cid) => { for (const chs of Object.values(CHAPTERS)) for (const ch of chs) for (const c of ch.concepts) if (c.id === cid) return c; return null; };
+import { CHAPTERS, conceptById, courseOfConcept, loadCurriculum } from './curriculum.js';
+
+// Mock content standing in for the Instructor-approved course material and the generated item bank.
+// Missions and questions are in English (exam language). Hints/explanations exist in English and Arabic (technical terms in English).
+// The curriculum itself (majors, courses, chapters, concepts) comes from courseService through curriculum.js.
+export { MAJORS, COURSES, CHAPTERS, majorById, courseById, coursesOf, conceptById, courseOfConcept } from './curriculum.js';
 
 /* ------------------------------------------------------------------ */
 /* Item bank (Data Structures, chapters 1–2 authored in detail).        */
@@ -242,17 +165,30 @@ export const ESCAPE_ROOM = {
   ],
 };
 
-/* generated mock items for every other course (see generic-items.js) */
-const GEN = buildGeneric(CHAPTERS, Object.keys(GENERIC));
 for (const t of Object.keys(ITEMS)) ITEMS[t].forEach((i) => { i.course ??= 'ds201'; });
-for (const [t, list] of Object.entries(GEN.items)) ITEMS[t].push(...list);
 PLACEMENT.forEach((p) => { p.course ??= 'ds201'; });
-PLACEMENT.push(...GEN.placement);
-export const courseOfConcept = (cid) => { for (const [course, chs] of Object.entries(CHAPTERS)) for (const ch of chs) if (ch.concepts.some((c) => c.id === cid)) return course; return null; };
-const _genHelp = {};
+
+// Sample items for every course except Data Structures, made from its concepts (see generic-items.js).
+// They are made again after each curriculum load, so new courses and concepts get items too.
+function buildGeneratedItems() {
+  for (const type of Object.keys(ITEMS)) ITEMS[type] = ITEMS[type].filter((item) => !item.generated);
+  PLACEMENT.splice(0, PLACEMENT.length, ...PLACEMENT.filter((item) => !item.generated));
+  const generated = buildGeneric(CHAPTERS, Object.keys(CHAPTERS).filter((courseId) => courseId !== 'ds201'));
+  for (const [type, list] of Object.entries(generated.items)) ITEMS[type].push(...list.map((item) => ({ ...item, generated: true })));
+  PLACEMENT.push(...generated.placement.map((item) => ({ ...item, generated: true })));
+  for (const conceptId of Object.keys(generatedHelp)) delete generatedHelp[conceptId];
+}
+
+/** Reads the curriculum through courseService, then makes the sample items for it. Called after each log-in. */
+export async function loadContent() {
+  await loadCurriculum();
+  buildGeneratedItems();
+}
+
+const generatedHelp = {};
 export const helpForAny = (cid) => {
   const course = courseOfConcept(cid);
   if (!course || course === 'ds201') return null;
-  if (!_genHelp[cid]) { const ch = CHAPTERS[course].find((c) => c.concepts.some((x) => x.id === cid)); _genHelp[cid] = genericHelp(conceptById(cid), ch.concepts); }
-  return _genHelp[cid];
+  if (!generatedHelp[cid]) { const ch = CHAPTERS[course].find((c) => c.concepts.some((x) => x.id === cid)); generatedHelp[cid] = genericHelp(conceptById(cid), ch.concepts); }
+  return generatedHelp[cid];
 };

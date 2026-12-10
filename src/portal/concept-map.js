@@ -1,5 +1,5 @@
 import { esc } from '../ui/dom.js';
-import { linkConcepts, hasApprovedMaterial, mapConfirmed, confirmConceptMap } from './portal-store.js';
+import * as courseService from '../services/course-service.js';
 import { formField, showErrors, readForm, emptyState, icon } from './portal-ui.js';
 
 /* Admin: a chapter's concept map and item bank (FR15.3), shown under the
@@ -10,7 +10,7 @@ const MAP_WIDTH = 760, ROW_HEIGHT = 70, BOX_WIDTH = 144, BOX_HEIGHT = 40;
 // A concept sits one column to the right of its deepest prerequisite.
 function columnsOf(concepts) {
   const column = {};
-  const find = (concept) => (column[concept.id] ??= 1 + Math.max(-1, ...concepts.filter((other) => concept.pre.includes(other.id)).map(find)));
+  const find = (concept) => (column[concept.id] ??= 1 + Math.max(-1, ...concepts.filter((other) => concept.prerequisites.includes(other.id)).map(find)));
   concepts.forEach(find);
   return column;
 }
@@ -37,23 +37,26 @@ const box = (concept, { x, y }) => `<g><rect x="${x - BOX_WIDTH / 2}" y="${y - B
 
 function mapSvg(concepts) {
   const { at, height } = layout(concepts);
-  const arrows = concepts.flatMap((concept) => concept.pre.filter((id) => at[id]).map((id) => arrow(at[id], at[concept.id])));
+  const arrows = concepts.flatMap((concept) => concept.prerequisites.filter((id) => at[id]).map((id) => arrow(at[id], at[concept.id])));
   return `<svg viewBox="0 0 ${MAP_WIDTH} ${height}" width="100%" role="img" aria-label="Concept map">
     <defs><marker id="map-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#6b5a44"/></marker></defs>
     ${arrows.join('')}${concepts.map((concept) => box(concept, at[concept.id])).join('')}</svg>`;
 }
 
-function confirmState(chapter) {
-  if (mapConfirmed(chapter.id)) return '<span class="st ok">Concept map confirmed</span>';
-  if (hasApprovedMaterial(chapter.id)) return '<button class="pb ok" type="button" data-confirm-map>Confirm concept map</button>';
+const hasApprovedMaterial = (chapter, materials) => materials
+  .some((file) => file.courseId === chapter.courseId && file.chapterId === chapter.chapterId && file.status === 'approved');
+
+function confirmState(chapter, materials) {
+  if (chapter.conceptMapConfirmed) return '<span class="st ok">Concept map confirmed</span>';
+  if (hasApprovedMaterial(chapter, materials)) return '<button class="pb ok" type="button" data-confirm-map>Confirm concept map</button>';
   return '<span class="st warn">Waiting for approved material</span>';
 }
 
 function linkForm(concepts) {
   const options = concepts.map((concept) => [concept.id, concept.name]);
   return `<form class="p-form p-add" data-form="link" novalidate><h3>Add a prerequisite</h3>
-    <div class="p-fields">${formField({ id: 'link-first', name: 'first', label: 'Learn this first', options })}
-      ${formField({ id: 'link-next', name: 'next', label: 'Before this', options, value: options[1][0] })}</div>
+    <div class="p-fields">${formField({ id: 'link-first', name: 'prerequisiteId', label: 'Learn this first', options })}
+      ${formField({ id: 'link-next', name: 'conceptId', label: 'Before this', options, value: options[1][0] })}</div>
     <div class="p-row"><button class="pb sec" type="submit">Link the two</button></div></form>`;
 }
 
@@ -68,13 +71,13 @@ function bankHtml(concepts) {
 }
 
 /** The two cards shown under a chapter: its concept map and its item bank. */
-export function conceptMapCards(chapter) {
+export function conceptMapCards(chapter, materials) {
   const concepts = chapter.children;
   if (!concepts.length) return `<div class="pc"><h3>Concept map</h3>${emptyState('Add concepts to this chapter to see its concept map.')}</div>`;
-  return `<div class="pc"><div class="p-row spread"><h3>Concept map</h3>${confirmState(chapter)}</div>
+  return `<div class="pc"><div class="p-row spread"><h3>Concept map</h3>${confirmState(chapter, materials)}</div>
       <p class="note">${icon('spark', 16)} Concepts and prerequisites are suggested by the Mission Generation Agent from the approved material. Check them before confirming.</p>
       ${mapSvg(concepts)}${concepts.length > 1 ? linkForm(concepts) : ''}</div>
-    <div class="pc"><h3>Item bank</h3><div data-bank>${mapConfirmed(chapter.id) ? bankHtml(concepts) : emptyState('The item bank is generated after the concept map is confirmed.')}</div></div>`;
+    <div class="pc"><h3>Item bank</h3><div data-bank>${chapter.conceptMapConfirmed ? bankHtml(concepts) : emptyState('The item bank is generated after the concept map is confirmed.')}</div></div>`;
 }
 
 const STEPS = ['Retrieving passages from the approved material', 'Drafting items, answer keys and wrong options', 'Checking each item against its source passage', 'Running code answers', 'Discarding and regenerating failed items'];
@@ -93,16 +96,16 @@ function generateBank(host, concepts) {
 }
 
 export function bindConceptMap(page, chapter, refresh) {
-  page.querySelector('[data-confirm-map]')?.addEventListener('click', () => {
-    confirmConceptMap(chapter.id);
-    refresh('Concept map confirmed. The item bank is being generated.');
+  page.querySelector('[data-confirm-map]')?.addEventListener('click', async () => {
+    await courseService.confirmConceptMap(chapter.courseId, chapter.chapterId);
+    await refresh('Concept map confirmed. The item bank is being generated.');
     generateBank(document.querySelector('.portal [data-bank]'), chapter.children);
   });
-  page.querySelector('[data-form=link]')?.addEventListener('submit', (event) => {
+  page.querySelector('[data-form=link]')?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const { first, next } = readForm(event.target);
-    const result = linkConcepts(chapter.id, first, next);
-    if (result.errs) return showErrors(event.target, result.errs);
+    const { conceptId, prerequisiteId } = readForm(event.target);
+    const answer = await courseService.addPrerequisite(conceptId, prerequisiteId);
+    if (answer.errors) return showErrors(event.target, answer.errors);
     refresh('Prerequisite added.');
   });
 }

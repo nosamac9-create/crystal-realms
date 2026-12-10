@@ -1,6 +1,7 @@
 import { el, esc } from '../ui/dom.js';
-import * as St from '../state.js';
-import { portalStore, placeOf, fileOf, approveMaterial, rejectMaterial } from './portal-store.js';
+import * as courseService from '../services/course-service.js';
+import * as materialService from '../services/material-service.js';
+import { buildTree, placeLines } from './curriculum-tree.js';
 import { pageHeader, statusChip, emptyState, formatSize, formField, showErrors, readForm, whileBusy } from './portal-ui.js';
 import { USE_NAME } from './material-upload.js';
 
@@ -9,24 +10,26 @@ import { USE_NAME } from './material-upload.js';
 
 const view = { selected: null };
 
-function queueCard(waiting, current) {
-  const rows = waiting.map((record) => `<li><button type="button" class="p-item ${record === current ? 'sel' : ''}" data-open="${record.id}">
-    <b>${esc(record.file)}</b><span class="note">${esc(placeOf(record))} · ${USE_NAME[record.use]}</span></button></li>`).join('');
-  const reviewed = portalStore().material.filter((record) => record.status !== 'waiting' && record.reviewer).slice(0, 4);
+// "CCSW 201 Data Structures · Stacks & Queues"
+const placeOf = (tree, material) => placeLines(tree, material).filter(Boolean).join(' · ');
+
+function queueCard(tree, waiting, current, reviewed) {
+  const rows = waiting.map((material) => `<li><button type="button" class="p-item ${material === current ? 'sel' : ''}" data-open="${material.materialId}">
+    <b>${esc(material.fileName)}</b><span class="note">${esc(placeOf(tree, material))} · ${USE_NAME[material.use]}</span></button></li>`).join('');
   return `<div class="pc"><h2>Waiting for review (${waiting.length})</h2>
     ${rows ? `<ul class="p-list">${rows}</ul>` : emptyState('Nothing is waiting for review.')}
     <h3>Recently reviewed</h3>
-    ${reviewed.length ? `<ul class="p-list plain">${reviewed.map((record) => `<li><span>${esc(record.file)}</span>${statusChip(record.status)}</li>`).join('')}</ul>` : emptyState('No reviews yet.')}</div>`;
+    ${reviewed.length ? `<ul class="p-list plain">${reviewed.map((material) => `<li><span>${esc(material.fileName)}</span>${statusChip(material.status)}</li>`).join('')}</ul>` : emptyState('No reviews yet.')}</div>`;
 }
 
 // A drawn stand-in for the first pages. The real pages come from the server later.
 const pageSketch = (lines) => `<div class="p-sheet"><i class="title"></i>${'<i></i>'.repeat(lines)}</div>`;
 
-function previewCard(record) {
-  const canOpen = !!fileOf(record.id);
-  return `<div class="pc"><div class="p-row spread"><h2>${esc(record.file)}</h2>${statusChip(record.status)}</div>
-    <p class="note">${esc(placeOf(record))} · ${USE_NAME[record.use]} · ${formatSize(record.size)} · uploaded by ${esc(record.by)}</p>
-    ${record.lastComment ? `<div class="p-reason"><b>Corrected file.</b> The earlier one was rejected: ${esc(record.lastComment)}</div>` : ''}
+function previewCard(tree, material) {
+  const canOpen = !!material.fileUrl;
+  return `<div class="pc"><div class="p-row spread"><h2>${esc(material.fileName)}</h2>${statusChip(material.status)}</div>
+    <p class="note">${esc(placeOf(tree, material))} · ${USE_NAME[material.use]} · ${formatSize(material.sizeBytes)} · uploaded by ${esc(material.uploadedBy.name)}</p>
+    ${material.previousComment ? `<div class="p-reason"><b>Corrected file.</b> The earlier one was rejected: ${esc(material.previousComment)}</div>` : ''}
     <div class="p-sheets" aria-label="Preview of the first pages">${[6, 7, 8, 9].map(pageSketch).join('')}</div>
     <div class="p-row"><button class="pb sec" type="button" data-open-file ${canOpen ? '' : 'disabled'}>Open the PDF</button>
       ${canOpen ? '' : '<span class="note">Sample file: the PDF itself is kept on the server, which comes with the backend.</span>'}</div></div>`;
@@ -37,28 +40,30 @@ const decisionCard = () => `<form class="pc p-form" data-form="decision" novalid
   <div class="p-row end"><button class="pb bad" type="submit" value="reject" data-wait="Rejecting…">Reject</button>
     <button class="pb ok" type="submit" value="approve" data-wait="Approving…">Approve</button></div></form>`;
 
-function decide(form, decision, record, refresh) {
-  const reviewer = St.account().name, comment = readForm(form).comment.trim();
-  if (decision === 'reject' && !comment) return showErrors(form, { comment: 'Write a comment before you reject, so the Admin knows what to fix.' });
-  view.selected = null;
+async function decide(form, decision, material, refresh) {
   if (decision === 'reject') {
-    rejectMaterial(record.id, reviewer, comment);
-    return refresh(`${record.file} was rejected. The Admin has been notified with your comment.`);
+    const answer = await materialService.rejectMaterial(material.materialId, readForm(form).comment);
+    if (answer.errors) return showErrors(form, answer.errors);
+    view.selected = null;
+    return refresh(`${material.fileName} was rejected. The Admin has been notified with your comment.`);
   }
-  approveMaterial(record.id, reviewer);
-  refresh(`${record.file} is approved. The Admin has been notified.`);
+  await materialService.approveMaterial(material.materialId);
+  view.selected = null;
+  return refresh(`${material.fileName} is approved. The Admin has been notified.`);
 }
 
-export function reviewPage(main, { refresh }) {
-  const waiting = portalStore().material.filter((record) => record.status === 'waiting');
-  const current = waiting.find((record) => record.id === view.selected) || waiting[0];
+export async function reviewPage(main, { refresh }) {
+  const [curriculum, waiting, materials] = await Promise.all([courseService.getCurriculum(), materialService.listForReview(), materialService.listMaterial()]);
+  const tree = buildTree(curriculum);
+  const reviewed = materials.filter((material) => material.status !== 'pending' && material.reviewedBy).slice(0, 4);
+  const current = waiting.find((material) => material.materialId === view.selected) || waiting[0];
   const page = el(`<div>${pageHeader('Review material', 'Open each file, then approve it or reject it with a comment for the Admin. Missions are generated from approved material only.')}
-    <div class="psplit wide">${queueCard(waiting, current)}
-      <section class="p-stack">${current ? previewCard(current) + decisionCard() : `<div class="pc">${emptyState('All material has been reviewed. New uploads will appear here.')}</div>`}</section></div></div>`);
+    <div class="psplit wide">${queueCard(tree, waiting, current, reviewed)}
+      <section class="p-stack">${current ? previewCard(tree, current) + decisionCard() : `<div class="pc">${emptyState('All material has been reviewed. New uploads will appear here.')}</div>`}</section></div></div>`);
   main.replaceChildren(page);
 
   page.querySelectorAll('[data-open]').forEach((button) => { button.onclick = () => { view.selected = button.dataset.open; refresh(); }; });
-  page.querySelector('[data-open-file]')?.addEventListener('click', () => window.open(URL.createObjectURL(fileOf(current.id)), '_blank'));
+  page.querySelector('[data-open-file]')?.addEventListener('click', () => window.open(current.fileUrl, '_blank'));
   page.querySelector('[data-form=decision]')?.addEventListener('submit', (event) => {
     event.preventDefault();
     whileBusy(event.submitter, () => decide(event.target, event.submitter.value, current, refresh));

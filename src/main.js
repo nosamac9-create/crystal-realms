@@ -19,9 +19,9 @@ import gsap from 'gsap';
 import { boot } from './app.js';
 // scene builds can stall a frame; keep tweens on real time so fades never hang
 gsap.ticker.lagSmoothing(0);
-import { resetAll } from './state.js';
+import { resetDatabase } from './services/mock-database.js';
 
 const q = new URLSearchParams(location.search);
-if (q.has('reset')) { resetAll(); history.replaceState(null, '', location.pathname); }
+if (q.has('reset')) { resetDatabase(); history.replaceState(null, '', location.pathname); }
 if (q.has('lineup')) import('./dev/lineup.js').then((m) => m.lineup(q.get('lineup')));
 else document.fonts?.ready.then(() => boot());

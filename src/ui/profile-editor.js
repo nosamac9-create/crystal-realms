@@ -1,4 +1,5 @@
 import * as St from '../state.js';
+import * as authService from '../services/auth-service.js';
 import { el, esc, toast, ui } from './dom.js';
 import { majorById } from '../data/content.js';
 import { realmById } from '../data/realms.js';
@@ -8,7 +9,7 @@ import { profileDesign, SKIN_TONES, HAIR_STYLES, HAIR_COLOURS } from '../art/hum
 /* The profile editor, shown in the house while the player stands at the mirror.
    Two side panels hold the choices, a summary card sits under the floating
    crystal, and the character in the middle changes as soon as a choice does.
-   Nothing is saved until the player presses Save. */
+   Nothing is saved until the player presses Save, which goes to authService. */
 
 const LANGUAGES = [{ id: 'en', name: 'English' }, { id: 'ar', name: 'العربية' }];
 const BODIES = [{ id: 'm', name: 'Male' }, { id: 'f', name: 'Female' }];
@@ -46,7 +47,7 @@ function summaryCard(name, realm, level) {
  * @param {() => void} options.onClose  called after Save or Cancel
  */
 export function openProfileEditor({ stage, onClose }) {
-  const S = St.state(), profile = S.profile, account = St.account();
+  const S = St.state(), profile = S.profile;
   const major = majorById(profile.major), realm = realmById(profile.major);
   const xp = St.levelProgress();
   const saved = profileDesign(profile);
@@ -59,7 +60,7 @@ export function openProfileEditor({ stage, onClose }) {
       <div class="field"><label for="profile-name">Display name</label><input id="profile-name" class="input" name="displayName" maxlength="20" autocomplete="off" value="${esc(draft.displayName)}"></div>
       ${choiceGroup('Hint language', 'lang', LANGUAGES, draft.lang)}
       <dl class="profile-facts">
-        <dt>Email</dt><dd>${esc(account?.email || 'Not signed in')}</dd>
+        <dt>Email</dt><dd>${esc(profile.email || 'Not signed in')}</dd>
         <dt>Major and realm</dt><dd>${esc(major.name)} · ${esc(realm.name)}</dd>
         <dt>Level and XP</dt><dd>Level ${S.level} · ${xp.cur} / ${xp.need} XP</dd>
       </dl>
@@ -105,11 +106,13 @@ export function openProfileEditor({ stage, onClose }) {
     root.remove();
     onClose();
   }
-  function save() {
-    const name = draft.displayName.trim();
-    if (!name) { error.textContent = 'Display name cannot be empty.'; nameInput.focus(); return; }
-    Object.assign(profile, { displayName: name, lang: draft.lang, body: draft.body, skin: draft.skin, hair: draft.hair, hairColor: draft.hairColor });
-    St.save();
+  async function save() {
+    const answer = await authService.updateProfile({
+      displayName: draft.displayName, language: draft.lang, characterType: draft.body === 'f' ? 'female' : 'male',
+      look: { skinTone: draft.skin, hairStyle: draft.hair, hairColour: draft.hairColor },
+    });
+    if (answer.errors) { error.textContent = answer.errors.displayName; nameInput.focus(); return; }
+    St.usePlayer(answer.user);
     toast('Profile saved.');
     close();
   }

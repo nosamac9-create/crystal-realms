@@ -1,5 +1,5 @@
 import { el } from '../ui/dom.js';
-import { portalStore, savePortal } from './portal-store.js';
+import * as monitoringService from '../services/monitoring-service.js';
 import { pageHeader, formField, showErrors, readForm } from './portal-ui.js';
 
 /* Admin: system health, AI usage and the monthly cost limit (FR15.9, FR5.8, NFR14). Sample numbers. */
@@ -19,25 +19,23 @@ function costCard(spent, limit) {
     <div class="p-row"><button class="pb sec" type="submit">Save limit</button></div></form>`;
 }
 
-export function monitoringPage(main, { refresh }) {
-  const store = portalStore();
+export async function monitoringPage(main, { refresh }) {
+  const limit = await monitoringService.getAIUsageLimit();
   const spent = AGENTS.reduce((sum, agent) => sum + agent[3], 0);
   const page = el(`<div>${pageHeader('Monitoring', 'System health, AI usage and cost limits. Refreshed every minute.')}
     <div class="pg4">${METRICS.map(([value, text]) => `<div class="pc metric"><b>${value}</b><span>${text}</span></div>`).join('')}</div>
     <div class="pg-wide">
       <div class="pc"><h2>AI agents</h2><div class="p-table"><table class="pt"><thead><tr><th>Agent</th><th>Status</th><th>Median response</th><th>Spend this month</th></tr></thead><tbody>${AGENTS.map(agentRow).join('')}</tbody></table></div></div>
-      <div class="p-stack">${costCard(spent, store.costLimit)}
+      <div class="p-stack">${costCard(spent, limit)}
         <div class="pc"><h2>Adaptive policy</h2><p><span class="st warn">Rule-based fallback in use</span></p>
           <p class="note">Knowledge tracing model AUC on held-out data: 0.71. It replaces the fallback once it reaches 0.75.</p></div></div>
     </div></div>`);
   main.replaceChildren(page);
 
-  page.querySelector('[data-form=limit]').addEventListener('submit', (event) => {
+  page.querySelector('[data-form=limit]').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const limit = +readForm(event.target).limit;
-    if (!(limit >= 10)) return showErrors(event.target, { limit: 'Enter at least $10.' });
-    store.costLimit = limit;
-    savePortal();
+    const answer = await monitoringService.setAIUsageLimit(+readForm(event.target).limit);
+    if (answer.errors) return showErrors(event.target, answer.errors);
     refresh('Cost limit saved.');
   });
 }

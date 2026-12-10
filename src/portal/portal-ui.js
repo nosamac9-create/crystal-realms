@@ -10,7 +10,7 @@ export const icon = (name, size = 18) => icons[name]().replace('<svg', `<svg wid
 
 export const pageHeader = (title, lead) => `<header class="p-top"><h1>${title}</h1><p>${lead}</p></header>`;
 
-const STATUS = { approved: ['ok', 'Approved'], waiting: ['info', 'Waiting for review'], rejected: ['bad', 'Rejected'] };
+const STATUS = { approved: ['ok', 'Approved'], pending: ['info', 'Waiting for review'], rejected: ['bad', 'Rejected'] };
 export const statusChip = (status) => `<span class="st ${STATUS[status][0]}">${STATUS[status][1]}</span>`;
 
 export const emptyState = (text) => `<p class="p-empty">${text}</p>`;
@@ -50,12 +50,16 @@ export function showErrors(form, errs) {
   firstProblem.focus();
 }
 
-/** Disable the button and show its waiting label, then do the work a moment later. */
+/** Disable the button and show its waiting label until the work (which may wait for a service) is done. */
 export function whileBusy(button, work) {
   const label = button.textContent;
   button.disabled = true;
   button.textContent = button.dataset.wait || 'Saving…';
-  setTimeout(() => { button.disabled = false; button.textContent = label; work(); }, WAIT);
+  setTimeout(async () => {
+    await work();
+    button.disabled = false;
+    button.textContent = label;
+  }, WAIT);
 }
 
 /** Ask before something is deleted. Resolves to true when the person confirms. */

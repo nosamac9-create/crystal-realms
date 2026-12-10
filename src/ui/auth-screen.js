@@ -1,10 +1,10 @@
 import './auth-screen.css';
 import { el, ui, esc } from './dom.js';
-import * as St from '../state.js';
+import * as authService from '../services/auth-service.js';
 
 /* The account panel on the title screen: log in, create an account and reset
-   a forgotten password (FR1.1, FR1.2, FR1.4). The accounts are mocked in
-   state.js, so no email is really sent. */
+   a forgotten password (FR1.1, FR1.2, FR1.4). Each form goes to authService.
+   The accounts are mocked there, so no email is really sent. */
 
 const DEMO_ACCOUNTS = [
   { label: 'Player', email: 'sam@uj.edu.sa', password: 'crystal1' },
@@ -105,26 +105,26 @@ export function openAuthScreen({ onDone, studio }) {
     (panel.querySelector('.input.err') || panel.querySelector('.input'))?.focus();
   }
 
-  // Each view's form hands its fields to the matching mock function in state.js.
+  // Each view's form hands its fields to the matching authService function.
   const SUBMIT = {
-    login() {
-      const result = St.login(values);
-      if (result.errs) return show('login', { errs: result.errs, offerReset: result.offerReset });
-      finish(result.role);
+    async login() {
+      const answer = await authService.login(values);
+      if (answer.errors) return show('login', { errs: answer.errors, offerReset: answer.offerPasswordReset });
+      finish(answer.user.role);
     },
-    register() {
-      const result = St.register(values);
-      if (result.errs) return show('register', { errs: result.errs });
+    async register() {
+      const answer = await authService.register(values);
+      if (answer.errors) return show('register', { errs: answer.errors });
       finish('player');
     },
-    'reset-request'() {
-      const result = St.requestPasswordReset(values.email);
-      show(result.errs ? 'reset-request' : 'reset-sent', { errs: result.errs || {} });
+    async 'reset-request'() {
+      const answer = await authService.requestPasswordReset(values.email);
+      show(answer.errors ? 'reset-request' : 'reset-sent', { errs: answer.errors || {} });
     },
-    'reset-new'() {
-      const result = St.resetPassword(values.password, values.repeat);
+    async 'reset-new'() {
+      const answer = await authService.resetPassword({ password: values.password, repeat: values.repeat });
       values.password = ''; values.repeat = '';
-      show(result.errs ? 'reset-new' : 'reset-done', { errs: result.errs || {} });
+      show(answer.errors ? 'reset-new' : 'reset-done', { errs: answer.errors || {} });
     },
   };
 
@@ -139,11 +139,13 @@ export function openAuthScreen({ onDone, studio }) {
     }
   }
 
-  function go(nextView) {
+  async function go(nextView) {
     readFields();
     values.password = ''; values.repeat = '';
-    if (nextView === 'reset-new' && !St.resetLinkWorks()) {
-      return show('reset-new', { errs: { link: 'This reset link is not valid. No account uses that email, or the link was already used.' } });
+    if (nextView === 'reset-new') {
+      const link = await authService.checkResetLink();
+      if (link.errors) return show('reset-new', { errs: link.errors });
+      values.email = link.email;
     }
     show(nextView);
   }

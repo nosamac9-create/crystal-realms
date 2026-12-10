@@ -8,11 +8,12 @@ import { createStudio } from './scenes/studio.js';
 import { createHouse } from './scenes/house.js';
 import { createEscapeRoom } from './scenes/escape.js';
 import { createLibrary } from './scenes/library.js';
-import { MAJORS, COURSES, CHAPTERS, courseById, majorById, coursesOf } from './data/content.js';
+import { MAJORS, COURSES, CHAPTERS, courseById, majorById, coursesOf, loadContent } from './data/content.js';
 import { realmById, applyRealmTheme } from './data/realms.js';
 import { emblem } from './ui/realm-ui.js';
 import { setPortraitRenderer } from './art/portrait.js';
 import * as St from './state.js';
+import * as authService from './services/auth-service.js';
 import { el, ui, toast, closeAll, anyModal } from './ui/dom.js';
 import { Hud } from './ui/hud.js';
 import * as Screens from './ui/screens.js';
@@ -21,6 +22,7 @@ import * as Missions from './ui/missions.js';
 import { chapterShelf, studyDesk } from './ui/library-panels.js';
 import { openProfileEditor } from './ui/profile-editor.js';
 import { openAuthScreen } from './ui/auth-screen.js';
+import { openSetupScreen } from './ui/setup-screen.js';
 import { profileDesign } from './art/human.js';
 import { openPortal } from './portal/portal.js';
 
@@ -43,18 +45,22 @@ export async function boot() {
     document.body.appendChild(G.touchAct);
   }
   setInterval(checkBreak, 30000);
-  const s = St.state();
+  const user = await authService.currentUser();
+  if (!user) await St.loadTitleCharacter();
   // theme the whole interface from the player's realm before the first screen paints
-  applyRealmTheme(realmById(s.profile?.major));
-  if (!s.session) return title();
-  routeAfterLogin(s.session.role);
+  applyRealmTheme(realmById(St.state().profile.major));
+  if (!user) return title();
+  routeAfterLogin(user.role);
 }
 
-function routeAfterLogin(role) {
+// A player-learner's profile, progress and curriculum are loaded through the services before the game opens.
+async function routeAfterLogin(role) {
   if (role === 'admin' || role === 'instructor') return portal(role);
+  await St.loadPlayer();
+  await loadContent();
   if (!St.state().profile.setupDone) return setup();
   const c = St.state().courses.ds201;
-  if (c) return district('ds201', c.current || 'c1');
+  if (c && courseById('ds201')) return district('ds201', c.current || 'c1');
   return worldMap();
 }
 
@@ -126,7 +132,7 @@ export function setup() {
     clearUI(); G.mode = 'setup';
     const studio = await createStudio({ mode: 'setup', body: St.state().profile.body || 'm', major: St.state().profile.major || 'se', engine: G.engine });
     G.engine.setStage(studio); G.stage = studio;
-    Screens.setup({ studio, onDone: () => { toast('Welcome to the College! Pick a course to begin.', { icon: 'spark' }); worldMap(St.state().profile.major); } });
+    openSetupScreen({ studio, onDone: () => { toast('Welcome to the College! Pick a course to begin.', { icon: 'spark' }); worldMap(St.state().profile.major); } });
   }, '', { place: 'Choose your explorer', region: 'Welcome to the College' });
 }
 export function worldMap(focusId) {
@@ -355,10 +361,14 @@ export function escapeRoom(opts) {
 export function portal(role) {
   return fade(async () => {
     clearUI(); G.mode = 'portal'; G.stage && (G.engine.stage = null);
-    openPortal(role, { onSignOut: () => { St.logout(); title(); } });
+    openPortal(role, { onSignOut: logout });
   }, role === 'admin' ? 'Opening the Admin portal' : 'Opening the Instructor portal');
 }
-export function logout() { St.logout(); title(); }
+export async function logout() {
+  await authService.logout();
+  St.forgetPlayer();
+  title();
+}
 /** Settings can be opened from the maps too, so the language and Log out are always in reach. */
 export function openSettings() { Panels.settings({ onLogout: logout }); }
 

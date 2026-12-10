@@ -1,156 +1,61 @@
-import { CHAPTERS, COURSES, PLAYERS, conceptById, ITEMS, courseById } from './data/content.js';
+import { CHAPTERS, ITEMS, conceptById, courseById } from './data/content.js';
+import * as playerService from './services/player-service.js';
+import * as progressService from './services/progress-service.js';
 
-// Client-side store with mock "agent" behaviour (rule-based fallback, FR5.8) — no backend.
-const KEY = 'crystal-realms-v1';
+/* The game's state for the logged-in player-learner: their profile, their
+   progress (learner model, house, friends) and the mock agents' rules that
+   change it. It is loaded through the services after log-in and saved back
+   through them; nothing here touches the stored data itself. */
+
 const DIM_DAYS = 6;
+const PROGRESS_FIELDS = ['mastery', 'xp', 'level', 'courses', 'avoided', 'fails', 'missionsPlayed', 'uploads', 'house', 'friends', 'blocked', 'leaderboard', 'events', 'placementProgress'];
+const DEFAULT_PROFILE = { displayName: '', body: 'm', lang: 'en', major: 'se', setupDone: false, voiceNonFriends: false };
 
-function seedMastery() {
-  const m = {};
-  const preset = { bigo: 82, arr: 91, bsearch: 74, resize: 68, lifo: 85, push: 78, pop: 58, peek: 66, fifo: 49, cqueue: 31, sll: 52, insert: 44, dll: 38, trav: 61 };
-  const last = { pop: 9, fifo: 8, trav: 7 };
-  for (const [cid, chs] of Object.entries(CHAPTERS)) for (const ch of chs) for (const c of ch.concepts) {
-    m[c.id] = { m: preset[c.id] ?? (cid === 'ds201' ? 0 : 0), last: last[c.id] ?? 2, seen: preset[c.id] != null };
-  }
-  return m;
-}
-
-// the demo player's exam is always a little ahead, so the exam planner has days to plan
-const dateInDays = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
-
-const fresh = () => ({
-  accounts: [{ email: 'sam@uj.edu.sa', password: 'crystal1', name: 'Sam Alharbi', role: 'player' }, { email: 'admin@uj.edu.sa', password: 'admin123', name: 'Dr. Hana Alzahrani', role: 'admin' }, { email: 'instructor@uj.edu.sa', password: 'teach123', name: 'Dr. Omar Basri', role: 'instructor' }],
-  session: null,
-  profile: { displayName: 'Sam', body: 'm', lang: 'en', major: 'se', setupDone: true, voiceNonFriends: false },
-  mastery: seedMastery(),
-  xp: 5400, level: 12,
-  courses: { ds201: { placementDone: true, unlocked: ['c1', 'c2', 'c3'], bossPassed: ['c1'], examDate: dateInDays(12), current: 'c2', levelCorrected: false } },
-  avoided: {}, fails: {}, missionsPlayed: 14,
-  uploads: [{ id: 'u1', name: 'My stack notes.pdf', pages: 6, course: 'ds201', missions: [{ type: 'duel', concept: 'push', title: 'Personal: push & pop from my notes' }] }],
-  house: { placed: { s1: 'rug', s2: 'plant', s3: 'lamp' }, equipped: ['scarf'] },
-  friends: PLAYERS.filter((p) => p.friend).map((p) => p.id), blocked: [], reports: [],
-  leaderboard: { optIn: false },
-  events: [],
-  playStart: Date.now(), breakShown: false,
-});
-
-let S;
-try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { S = fresh(); }
-if (!S.accounts) S = fresh();
+let S = { profile: { ...DEFAULT_PROFILE } };
 const subs = new Set();
 export const state = () => S;
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} subs.forEach((f) => f(S)); }
 export const subscribe = (f) => (subs.add(f), () => subs.delete(f));
-export function resetAll() { S = fresh(); save(); }
 
-/* ---------------- per-account progress (each player-learner keeps their own save) ---------------- */
-const PROGRESS_KEYS = ['profile', 'mastery', 'xp', 'level', 'courses', 'avoided', 'fails', 'missionsPlayed', 'uploads', 'house', 'friends', 'blocked', 'reports', 'leaderboard', 'events', 'placementProgress'];
-const newPlayer = (name) => ({
-  profile: { displayName: name, body: 'm', lang: 'en', major: 'se', setupDone: false, voiceNonFriends: false },
-  mastery: {}, xp: 0, level: 1, courses: {}, avoided: {}, fails: {}, missionsPlayed: 0, uploads: [],
-  house: { placed: {}, equipped: [] }, friends: [], blocked: [], reports: [], leaderboard: { optIn: false }, events: [], placementProgress: {},
-});
-function switchTo(email, make) {
-  S.saves ??= {};
-  if (S.session?.email && S.session.role === 'player') S.saves[S.session.email] = Object.fromEntries(PROGRESS_KEYS.map((k) => [k, S[k]]));
-  const next = S.saves[email] || make?.();
-  if (next) PROGRESS_KEYS.forEach((k) => { if (k in next) S[k] = next[k]; });
+/** Saves the progress through progressService. The profile is saved by the screens that change it. */
+export function save() {
+  if (S.userId) progressService.saveProgress(Object.fromEntries(PROGRESS_FIELDS.map((field) => [field, S[field]])));
+  subs.forEach((f) => f(S));
 }
 
-/* ---------------- accounts (FR1) ---------------- */
-export function register({ name, email, password }) {
-  const errs = {};
-  if (!name?.trim()) errs.name = 'Enter your name.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '')) errs.email = 'Enter a valid email address, like name@uj.edu.sa.';
-  else if (S.accounts.some((a) => a.email === email.toLowerCase())) errs.email = 'This email is already registered. Log in instead.';
-  if ((password || '').length < 8) errs.password = 'Use at least 8 characters.';
-  if (Object.keys(errs).length) return { errs };
-  S.accounts.push({ email: email.toLowerCase(), password, name, role: 'player' });
-  switchTo(email.toLowerCase(), () => newPlayer(name.split(' ')[0]));
-  S.session = { email: email.toLowerCase(), role: 'player' };
-  save(); return { ok: true, first: true };
-}
-export function login({ email, password }) {
-  const errs = {};
-  if (!email) errs.email = 'Enter your email address.';
-  if (!password) errs.password = 'Enter your password.';
-  if (Object.keys(errs).length) return { errs };
-  const a = S.accounts.find((x) => x.email === email.toLowerCase());
-  if (!a) return { errs: { email: 'No account uses this email. Check it or create an account.' } };
-  if (a.password !== password) return { errs: { password: 'That password is not right.' }, offerReset: true };
-  if (a.disabled) return { errs: { email: 'This account has been disabled. Ask an Admin for help.' } };
-  if (a.role === 'player' && a.email !== S.session?.email) switchTo(a.email, a.email === 'sam@uj.edu.sa' ? () => { const f = fresh(); return Object.fromEntries(PROGRESS_KEYS.map((k) => [k, f[k]])); } : null);
-  S.session = { email: a.email, role: a.role, name: a.name };
-  S.playStart = Date.now(); S.breakShown = false;
-  save(); return { ok: true, role: a.role };
-}
-export function logout() { if (S.session?.role === 'player') { S.saves ??= {}; S.saves[S.session.email] = Object.fromEntries(PROGRESS_KEYS.map((k) => [k, S[k]])); S.lastPlayer = S.session.email; } S.session = null; save(); }
-export const account = () => S.accounts.find((a) => a.email === S.session?.email);
-
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const validEmail = (email) => EMAIL_SHAPE.test(email || '');
-const findAccount = (email) => S.accounts.find((a) => a.email === (email || '').trim().toLowerCase());
-
-// Checks a new password and its repeat. Returns the problems found, by field.
-function passwordProblems(password, repeat) {
-  const errs = {};
-  if ((password || '').length < 8) errs.password = 'Use at least 8 characters.';
-  if (repeat !== password) errs.repeat = 'The two passwords are not the same.';
-  return errs;
+/**
+ * The services use the class diagram's names (characterType, language, majorId);
+ * the game and its 3D code keep their short ones (body, lang, major). This is the one place that turns one into the other.
+ */
+function profileFromPlayer(player) {
+  return {
+    displayName: player.displayName, email: player.email, setupDone: player.setupDone,
+    body: player.characterType === 'female' ? 'f' : 'm', lang: player.language, major: player.majorId,
+    skin: player.look.skinTone ?? undefined, hair: player.look.hairStyle ?? undefined, hairColor: player.look.hairColour ?? undefined,
+    voiceNonFriends: player.voiceChatWithNonFriends,
+  };
 }
 
-/* ---------------- forgotten password (FR1.4), mocked: no email is really sent ---------------- */
-/** Step 1: ask for a reset link. The answer is the same whether the email has an account or not. */
-export function requestPasswordReset(email) {
-  if (!validEmail(email)) return { errs: { email: 'Enter a valid email address, like name@uj.edu.sa.' } };
-  S.resetRequest = { email: email.trim().toLowerCase(), used: false };
-  save(); return { ok: true };
-}
-/** True when the last reset link was asked for a real account and has not been used yet. */
-export const resetLinkWorks = () => !!S.resetRequest && !S.resetRequest.used && !!findAccount(S.resetRequest.email);
-/** Step 2: the person opened the link and chose a new password. */
-export function resetPassword(password, repeat) {
-  if (!resetLinkWorks()) return { errs: { link: 'This reset link is not valid any more. Ask for a new one.' } };
-  const errs = passwordProblems(password, repeat);
-  if (Object.keys(errs).length) return { errs };
-  findAccount(S.resetRequest.email).password = password;
-  S.resetRequest.used = true;
-  save(); return { ok: true, email: S.resetRequest.email };
+/** Use the player record a service just returned, so the game shows the change at once. */
+export function usePlayer(player) {
+  S.profile = profileFromPlayer(player);
+  subs.forEach((f) => f(S));
 }
 
-/* ---------------- staff accounts (FR15.10, FR1.5): only an Admin can make them ---------------- */
-export const staffAccounts = () => S.accounts.filter((a) => a.role !== 'player');
-export function createStaffAccount({ name, email, role, password }) {
-  const errs = {};
-  if (!name?.trim()) errs.name = 'Enter the person\'s name.';
-  if (!validEmail(email)) errs.email = 'Enter a valid email address, like name@uj.edu.sa.';
-  else if (findAccount(email)) errs.email = 'An account already uses this email.';
-  if (!['admin', 'instructor'].includes(role)) errs.role = 'Choose Admin or Instructor.';
-  if ((password || '').length < 8) errs.password = 'Use at least 8 characters.';
-  if (Object.keys(errs).length) return { errs };
-  S.accounts.push({ email: email.trim().toLowerCase(), password, name: name.trim(), role });
-  save(); return { ok: true };
+/** After a player-learner logs in: their profile and progress, through the services. */
+export async function loadPlayer() {
+  const [player, progress] = await Promise.all([playerService.getPlayer(), progressService.loadProgress()]);
+  S = { ...progress, profile: profileFromPlayer(player), playStart: Date.now(), breakShown: false };
 }
-const activeAdmins = () => S.accounts.filter((a) => a.role === 'admin' && !a.disabled).length;
-/** The last Admin who can still log in cannot be disabled. */
-export const canDisable = (a) => !(a.role === 'admin' && !a.disabled && activeAdmins() === 1);
-export function setAccountDisabled(email, disabled) {
-  const a = findAccount(email);
-  if (!a || (disabled && !canDisable(a))) return { errs: { email: 'At least one Admin must stay active.' } };
-  a.disabled = disabled;
-  save(); return { ok: true };
+
+/** After log-out. The profile stays, so the title screen still shows the last character. */
+export function forgetPlayer() {
+  S = { profile: S.profile };
 }
-/** A staff member changes their own name. */
-export function renameOwnAccount(name) {
-  if (!name?.trim()) return { errs: { name: 'Enter your name.' } };
-  account().name = name.trim(); S.session.name = name.trim();
-  save(); return { ok: true };
-}
-export function changeOwnPassword({ current, password, repeat }) {
-  const errs = passwordProblems(password, repeat);
-  if (account().password !== current) errs.current = 'That is not your current password.';
-  if (Object.keys(errs).length) return { errs };
-  account().password = password;
-  save(); return { ok: true };
+
+/** Before anyone logs in: the title screen shows the last character used on this device. */
+export async function loadTitleCharacter() {
+  const last = await playerService.lastCharacterOnThisDevice();
+  if (last) S.profile = { ...S.profile, body: last.characterType === 'female' ? 'f' : 'm', major: last.majorId };
 }
 
 /* ---------------- learner model helpers ---------------- */
