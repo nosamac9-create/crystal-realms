@@ -12,23 +12,19 @@ import { realmByKey, realmById, realmByBiome } from '../data/realms.js';
    crystal spirit: Cognara an owl, Aegis Hold a wolf, Forgehaven a
    dragon, Axiom a stag, Honeyvale a bee, Voltreach a spider.
 
-   Five of the six are real rigged, animated models — Quaternius, CC0
-   1.0, from Poly Pizza; every model page was checked for the licence,
-   the animated flag and any mention of AI generation. See
-   docs/THIRD_PARTY.md for the list. tools/build_pets.py trims each one
-   to the three clips a companion needs and re-embeds the buffer as the
-   .gltf.json form fetchGlb() rebuilds, because the strict CSP forbids
-   fetching data: URLs.
+   All six are real animated models from Poly Pizza. Five are by
+   Quaternius (CC0 1.0). The owl is "Flying Owl" by Google Data Arts
+   Team (CC-BY 3.0), so it is credited in docs/THIRD_PARTY.md and in
+   the in-game Credits. Every model page was checked for the licence,
+   the animated flag and any mention of AI generation.
+   tools/build_pets.py trims each one to the clips a companion needs
+   and re-embeds the buffer as the .gltf.json form fetchGlb() rebuilds,
+   because the strict CSP forbids fetching data: URLs.
 
    Our own work on top: the spirit treatment (crystal materials in the
    realm palette, glowing eyes and horns, crystal gorget and crest, a
-   rune ring, rim light, glow trail and motes), the clip blending, and
-   the owl below.
-
-   The owl is the exception: there is no CC0 rigged owl on Poly Pizza,
-   OpenGameArt or Quaternius — every one found is CC-BY. Rather than
-   quietly downgrade Cognara, it keeps the code-built owl until a
-   licensed model is chosen. No AI generation anywhere in this file.
+   rune ring, rim light, glow trail and motes) and the clip blending.
+   No AI generation anywhere in this file.
 
    makeCompanion(realmKey) returns a group with:
      userData.tick(t, dt, { speed })  drive the animation
@@ -68,15 +64,6 @@ function rimLit(mat, color, amount = 0.8) {
   return mat;
 }
 
-/** The body: faceted, translucent, lit from within in the realm's glow. */
-const crystal = (P, { deep = false } = {}) => cached(`c${P.glow}${deep}`, () => rimLit(new THREE.MeshPhysicalMaterial({
-  color: deep ? P.deep : P.primary,
-  // glow enough to read as a spirit, not so much that the facets wash out — at 0.85
-  // every animal came out as one bright blob with no silhouette inside it
-  emissive: new THREE.Color(P.glow), emissiveIntensity: deep ? 0.18 : 0.34,
-  roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1,
-  transparent: true, opacity: 0.94, flatShading: true,
-}), P.glow, 0.5));
 /** Wings, webs and other thin membranes. */
 const film = (P) => cached(`f${P.glow}`, () => new THREE.MeshBasicMaterial({
   color: P.glow, transparent: true, opacity: 0.33, blending: THREE.AdditiveBlending,
@@ -84,17 +71,6 @@ const film = (P) => cached(`f${P.glow}`, () => new THREE.MeshBasicMaterial({
 }));
 /** The brightest bits: eyes, the core, the tip of a thread. */
 const spark = (P) => cached(`s${P.glow}`, () => new THREE.MeshBasicMaterial({ color: P.glow, toneMapped: false }));
-
-/** A swept wing outline. A rectangle reads as a card however it is shaded. */
-const wingGeo = (len, w) => {
-  const sh = new THREE.Shape();
-  sh.moveTo(0, 0);
-  sh.quadraticCurveTo(len * 0.45, w * 0.62, len, w * 0.1);
-  sh.quadraticCurveTo(len * 0.72, -w * 0.16, len * 0.42, -w * 0.3);
-  sh.quadraticCurveTo(len * 0.18, -w * 0.36, 0, -w * 0.12);
-  sh.closePath();
-  return new THREE.ShapeGeometry(sh);
-};
 
 let glowTex;
 function glowTexture() {
@@ -150,46 +126,17 @@ const put = (g, geo, mat, x = 0, y = 0, z = 0, rot = [0, 0, 0], s = 1) => {
   g.add(m); return m;
 };
 
-/** A pair of mirrored sub-groups, so wings and legs can be driven together. */
-function pair(parent, build) {
-  return [-1, 1].map((s) => { const p = new THREE.Group(); p.userData.side = s; build(p, s); parent.add(p); return p; });
-}
-
 /* ------------------------------------------------------------------ */
-/* Cognara's owl — the one animal with no CC0 rigged model             */
-/* ------------------------------------------------------------------ */
-const BUILD = {
-  /** Round-bodied, ear tufts, big glowing eyes, wings beating in slow flight. */
-  owl(g, P) {
-    const body = crystal(P), sp = spark(P);
-    put(g, new THREE.IcosahedronGeometry(0.125, 1), body, 0, -0.02, 0).scale.set(0.95, 1.1, 0.9);
-    const head = new THREE.Group(); head.position.set(0, 0.14, 0.015); g.add(head);
-    put(head, new THREE.IcosahedronGeometry(0.115, 1), body).scale.set(1.08, 1, 0.95);
-    for (const s of [-1, 1]) {
-      put(head, new THREE.SphereGeometry(0.034, 10, 8), sp, s * 0.05, 0.015, 0.088);
-      put(head, new THREE.ConeGeometry(0.03, 0.075, 4), body, s * 0.07, 0.09, -0.01, [0, 0, -s * 0.34]);  // ear tufts
-    }
-    put(head, new THREE.ConeGeometry(0.02, 0.045, 4), sp, 0, -0.022, 0.105, [Math.PI / 2, 0, 0]);
-    const wings = pair(g, (p, s) => {
-      p.position.set(s * 0.1, 0.05, 0);
-      for (let i = 0; i < 2; i++) {
-        const f = put(p, wingGeo(0.3 - i * 0.07, 0.17), film(P), 0, -i * 0.03, -0.01 - i * 0.025, [Math.PI / 2, 0, 0]);
-        f.scale.x = s;
-      }
-      put(p, new THREE.ConeGeometry(0.03, 0.26, 4), crystal(P, { deep: true }), s * 0.11, 0, 0, [0, 0, -s * Math.PI / 2]);
-    });
-    const tail = put(g, new THREE.ConeGeometry(0.07, 0.17, 4), crystal(P, { deep: true }), 0, -0.1, -0.1, [1.2, 0, 0]);
-    return { head, wings, tail, kind: 'fly' };
-  },
-};
-
-/* ------------------------------------------------------------------ */
-/* The five CC0 models                                                  */
+/* The six models                                                       */
 /* ------------------------------------------------------------------ */
 /**
  * height — what the model is scaled to, so one group scale suits every realm
  * yaw    — the model's facing, turned so +Z is forward (what the follow code assumes)
  * clips  — our three roles against the pack's clip names
+ * bodyY   — the body's own bottom and top in model units, for a model whose
+ *           bounding box is mostly wing sweep; height then means the body
+ * armour  — armour size as a multiple of height (default 1)
+ * anchors — where the armour hangs on a model that has no bones, in model units
  */
 const SPEC = {
   wolf: { height: 0.34, flies: false, yaw: Math.PI, clips: { idle: 'Idle', move: 'Walk', run: 'Gallop', happy: 'Gallop_Jump' } },
@@ -197,6 +144,8 @@ const SPEC = {
   spider: { height: 0.22, flies: false, yaw: Math.PI, clips: { idle: 'Spider_Idle', move: 'Spider_Walk', happy: 'Spider_Jump' } },
   dragon: { height: 0.34, flies: true, yaw: Math.PI, clips: { idle: 'Flying_Idle', move: 'Fast_Flying', happy: 'Yes' } },
   bee: { height: 0.26, flies: true, yaw: Math.PI, clips: { idle: 'Flying_Idle', move: 'Fast_Flying', happy: 'Yes' } },
+  owl: { height: 0.13, flies: true, yaw: 0, clips: { idle: 'owl_flyA' }, bodyY: [-8, 16], armour: 2.2,
+    anchors: { Neck: [0, 4, 12], Back: [0, 10, -4], Head: [0, 11, 17] } },
 };
 
 const ANIMAL = {
@@ -207,7 +156,7 @@ export const companionAnimal = (realmKey) => ANIMAL[realmKey] || 'owl';
 
 /** Warm the models up before a scene starts, so nothing pops in. */
 export function preloadCompanions(keys) {
-  const want = [...new Set((keys || Object.keys(ANIMAL)).map(companionAnimal))].filter((a) => SPEC[a]);
+  const want = [...new Set((keys || Object.keys(ANIMAL)).map(companionAnimal))];
   return Promise.all(want.map(pet));
 }
 
@@ -231,9 +180,9 @@ function spiritise(root, P) {
     const lum = lumOf(src);
     let role = 'body';
     if (/wing/i.test(name)) role = 'film';
-    else if (/white/i.test(name) && /eye/i.test(name)) role = 'glow';
+    else if (/white|glow/i.test(name) && /eye/i.test(name)) role = 'glow';
     else if (/eye|pupil|nose/i.test(name)) role = 'dark';
-    else if (/horn|antler|claw|teeth|tusk/i.test(name)) role = 'horn';
+    else if (/horn|antler|claw|teeth|tusk|beak/i.test(name)) role = 'horn';
     else if (/light|secondary|accent|stripe/i.test(name)) role = 'accent';
     const key = `p${P.glow}${role}${name}${lum.toFixed(3)}`;
     o.material = cached(key, () => {
@@ -307,6 +256,41 @@ function armour(root, P, target) {
   }
 }
 
+/**
+ * Armour anchors for a model animated by morph targets instead of bones.
+ * Each anchor copies the movement of the vertex nearest to it, so the
+ * crystal pieces ride the body through the wing beat.
+ * Returns a function that moves the anchors to the current pose.
+ */
+function morphAnchors(body, anchors) {
+  let mesh = null;
+  body.traverse((o) => { if (!mesh && o.isMesh && o.morphTargetInfluences) mesh = o; });
+  const rest = mesh.geometry.attributes.position, targets = mesh.geometry.morphAttributes.position;
+  const point = new THREE.Vector3();
+  const list = Object.entries(anchors).map(([name, at]) => {
+    const bone = new THREE.Bone();
+    bone.name = name;
+    const home = new THREE.Vector3(...at);
+    let nearest = 0, best = Infinity;
+    for (let i = 0; i < rest.count; i++) {
+      const d = point.fromBufferAttribute(rest, i).distanceToSquared(home);
+      if (d < best) { best = d; nearest = i; }
+    }
+    const shifts = targets.map((t) => new THREE.Vector3().fromBufferAttribute(t, nearest));
+    // the neck ring has to circle the body, which lies along Z on a flying bird
+    if (name === 'Neck') bone.rotation.x = Math.PI / 2;
+    bone.position.copy(home);
+    mesh.parent.add(bone);
+    return { bone, home, shifts };
+  });
+  return () => {
+    for (const a of list) {
+      a.bone.position.copy(a.home);
+      a.shifts.forEach((shift, i) => a.bone.position.addScaledVector(shift, mesh.morphTargetInfluences[i]));
+    }
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Behaviour                                                            */
 /* ------------------------------------------------------------------ */
@@ -327,41 +311,37 @@ export function makeCompanion(realmKey) {
   g.userData.animal = animal;
   // how far above the ground the group origin has to sit for the feet to land on it
   g.userData.stand = 0;
-  g.userData.flies = spec ? spec.flies : true;
+  g.userData.flies = spec.flies;
 
-  let parts = null, mixer = null, act = null, body = null;
-  if (!spec) {
-    parts = BUILD[animal](inner, P);
-    g.userData.stand = 0.32;
-    g.userData.flies = true;
-  } else {
-    pet(animal).then((gltf) => {
-      body = SkeletonUtils.clone(gltf.scene);
-      body.rotation.y = spec.yaw;
-      body.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(body);
-      const k = spec.height / Math.max(1e-4, box.max.y - box.min.y);
-      body.scale.setScalar(k);
-      body.position.y = -box.min.y * k;            // stand the model on the origin
-      // updated while body is still parentless, so a bone's matrixWorld carries
-      // exactly the model's own scale and nothing the caller has done to the group
-      body.updateMatrixWorld(true);
-      spiritise(body, P);
-      armour(body, P, spec.height);
-      inner.add(body);
-      mixer = new THREE.AnimationMixer(body);
-      const find = (n) => gltf.animations.find((c) => c.name === n);
-      act = {};
-      for (const [role, name] of Object.entries(spec.clips)) {
-        const clip = find(name);
-        if (!clip) continue;
-        const a = mixer.clipAction(clip);
-        a.play(); a.setEffectiveWeight(role === 'idle' ? 1 : 0);
-        act[role] = a;
-      }
-      if (act.happy) { act.happy.setLoop(THREE.LoopOnce); act.happy.clampWhenFinished = true; act.happy.stop(); }
-    });
-  }
+  let mixer = null, act = null, body = null, moveAnchors = null;
+  pet(animal).then((gltf) => {
+    body = SkeletonUtils.clone(gltf.scene);
+    body.rotation.y = spec.yaw;
+    body.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(body);
+    const [bottom, top] = spec.bodyY || [box.min.y, box.max.y];
+    const k = spec.height / Math.max(1e-4, top - bottom);
+    body.scale.setScalar(k);
+    body.position.y = -bottom * k;               // stand the model on the origin
+    if (spec.anchors) moveAnchors = morphAnchors(body, spec.anchors);
+    // updated while body is still parentless, so a bone's matrixWorld carries
+    // exactly the model's own scale and nothing the caller has done to the group
+    body.updateMatrixWorld(true);
+    spiritise(body, P);
+    armour(body, P, spec.height * (spec.armour ?? 1));
+    inner.add(body);
+    mixer = new THREE.AnimationMixer(body);
+    const find = (n) => gltf.animations.find((c) => c.name === n);
+    act = {};
+    for (const [role, name] of Object.entries(spec.clips)) {
+      const clip = find(name);
+      if (!clip) continue;
+      const a = mixer.clipAction(clip);
+      a.play(); a.setEffectiveWeight(role === 'idle' ? 1 : 0);
+      act[role] = a;
+    }
+    if (act.happy) { act.happy.setLoop(THREE.LoopOnce); act.happy.clampWhenFinished = true; act.happy.stop(); }
+  });
 
   // the spirit haze and a soft light, so it reads as a spirit rather than a toy
   // The haze used to be a 0.85 sprite straight over the animal, which washed the
@@ -410,7 +390,6 @@ export function makeCompanion(realmKey) {
     if (act?.happy) { act.happy.reset(); act.happy.setEffectiveWeight(1); act.happy.play(); }
   };
 
-  const kind = parts?.kind;
   g.userData.tick = (t, dt = 0.016, state = {}) => {
     // `__pets = false` from the console hides the companion's geometry, for A/B
     // profiling. The point light stays on: dropping a light changes the light count
@@ -431,23 +410,18 @@ export function makeCompanion(realmKey) {
       const walk = Math.min(1, Math.max(0, (speedSm - 0.35) / 0.9)) * (1 - run);
       const over = act.happy && act.happy.isRunning() ? 1 : 0;
       const base = 1 - over * 0.85;
-      act.idle?.setEffectiveWeight((1 - walk - run) * base);
+      // a model with one clip (the owl) keeps it playing and just beats faster
+      const still = act.move ? 1 - walk - run : 1;
+      act.idle?.setEffectiveWeight(still * base);
+      if (!act.move) act.idle?.setEffectiveTimeScale(0.8 + walk * 0.25 + run * 0.5);
       act.move?.setEffectiveWeight(walk * base);
       act.run?.setEffectiveWeight(run * base);
       if (!act.run && act.move) act.move.setEffectiveTimeScale(1 + run * 0.8);
       if (act.happy) act.happy.setEffectiveWeight(over * 0.85);
       mixer.update(dt);
+      moveAnchors?.();
       inner.position.y = spec.flies ? 0.1 + Math.sin(t * 2.2) * 0.035 + joy * 0.07 : joy * 0.1;
       inner.rotation.z = Math.sin(t * 1.4) * 0.03;
-    } else if (kind === 'fly') {
-      const amp = 0.75 + (moving ? 0.25 : 0) + joy * 0.5;
-      parts.wings?.forEach((w) => {
-        w.rotation.z = -w.userData.side * (Math.sin(t * 5.5) * amp + 0.18);
-        w.rotation.x = Math.sin(t * 5.5 + 1) * 0.12;
-      });
-      inner.position.y = Math.sin(t * 2.2) * 0.035 + joy * 0.07;
-      inner.rotation.x = moving ? 0.22 : 0.04 + Math.sin(t * 1.5) * 0.03;
-      if (parts.tail) parts.tail.rotation.y = Math.sin(t * 2) * 0.18;
     }
 
     // --- the spirit itself ---

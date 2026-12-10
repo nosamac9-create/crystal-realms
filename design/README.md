@@ -14,7 +14,7 @@ This folder holds design work for Crystal Realms. Nothing in it is loaded by the
 | Character animations | Quaternius CC0 animation library. We picked 23 clips and packed them into one file. | `tools/pack_clips.py` |
 | Academy uniform | Quaternius CC0 clothing with our own recoloured cloth. The collar, tie, cape and badge are drawn in code. | `tools/build_chars.py`, `src/art/uniform.js`, `src/art/cloth.js` |
 | Companions: wolf, stag, dragon, bee, spider | Quaternius CC0 models from Poly Pizza. We trimmed the animations and recoloured them in code. | `tools/build_pets.py`, `src/art/companion.js` |
-| Companion: owl (Cognara) | Drawn in code from simple shapes. | `src/art/companion.js` |
+| Companion: owl (Cognara) | "Flying Owl" by Google Data Arts Team, CC BY 3.0, from Poly Pizza. We split it into named parts and recoloured it in code like the others. | `tools/build_pets.py`, `src/art/companion.js` |
 | Houses, props, trees, plants | Quaternius CC0 village and nature kits with our own colour variants. Houses are put together by code. | `tools/build_kits.py`, `src/engine/kit.js` |
 | Ground textures, snow, plaster, palm leaf, flowers | Our own Python textures made from noise and simple drawing. | `tools/gen_textures.py` |
 | Other textures: roof, wood, cloud, brick, planks, water, bark | Free textures from BabylonJS Assets, the three.js examples and Poly Haven. | Listed in `docs/THIRD_PARTY.md` |
@@ -42,8 +42,8 @@ Each file has a preview picture next to it with the same name and `.png`.
 
 Things to know when you open them:
 
-- Five landmark files were made by running the landmark's script from `tools/blender/` in Blender. The rebuilt models match the ones the game ships.
-- The Cognara spire was also built in Blender by script, but that script was not saved. Its file was made by importing the model the game ships.
+- All six landmark files were made by running the landmark's script from `tools/blender/` in Blender. The rebuilt models match the ones the game ships.
+- In the showcase file the Cognara companion is still the older owl that was drawn in code. The game now uses the Flying Owl model.
 - Landmarks use plain flat colours here. The game gives them their realm shading and glow when it loads them. In the showcase file only, the glowing parts were given a simple glow so they read on screen.
 - The students and companions in the showcase are copies taken from the running game in a standing pose. They are plain meshes with no skeleton, so they cannot be animated in Blender. The game files were only read, not changed.
 - The showcase has three cameras: `Camera_Hero` (everything), `Camera_Characters` (students and companions) and `Camera_Landmarks` (the six buildings from above).

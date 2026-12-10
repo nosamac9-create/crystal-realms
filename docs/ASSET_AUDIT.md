@@ -2,16 +2,16 @@
 
 This is every asset file the game ships, with what it is, where it came from, its licence and how it was made.
 
-- Files in `public/assets/`: 172
+- Files in `public/assets/`: 173
 - Files in `src/assets/`: 36
 - Font files added by the build: 20
 
 ## Result
 
 - **No AI-generated assets.** By this we mean no file was made by an AI image, texture or 3D model generator. Every file is one of: a free third-party asset with a known licence, a file made by one of our scripts, a model built in Blender by script, or an SVG written as code.
-- For third-party files this rests on the source: the Quaternius packs are hand-made low-poly art released as CC0, and each companion page on Poly Pizza was read before download and says nothing about AI generation.
+- For third-party files this rests on the source: the Quaternius packs are hand-made low-poly art released as CC0, and each companion page on Poly Pizza was read before download and says nothing about AI generation. The owl comes from the web project "3 Dreams of Black" by Google Data Arts Team.
 - **The two reference boards are not in the build.** `design/references/character-vision-board.png` and `design/references/realm-logos-board.png` are reference images. The game does not import them. After `npm run build` there is no copy of them in `dist/`: the build has 17 PNG files and they are the same 17 that are in `public/assets/`.
-- **Nothing has an unknown source.** A few files have a recorded source but a detail is missing. They are listed under "Things to check" below. None of them was replaced.
+- **Nothing has an unknown source.** Every texture that was renamed or resized has now been matched to its exact upstream file by comparing the pixels. A few details are still missing. They are listed under "Things to check" below. None of the files was replaced.
 
 ## Things to check
 
@@ -19,11 +19,9 @@ These files have a known source and licence. What is missing is one detail of ho
 
 | File | What is recorded | What is missing |
 |---|---|---|
-| `public/assets/realms/cognara-spire.gltf.json` | Built in Blender by script like the other five landmarks. The file was exported by Blender and has no textures. | The script was not saved in `tools/blender/`, so it cannot be rebuilt from source yet. |
-| `public/assets/env/brick.jpg`, `brick_n.jpg`, `planks.jpg`, `planks_n.jpg` | From the three.js examples (MIT). | Upstream the files are called `brick_diffuse.jpg`, `brick_bump.jpg`, `hardwood2_diffuse.jpg` and `hardwood2_bump.jpg`. Ours were renamed and resized, and the two `_n` files look like the bump maps turned into normal maps. That step is not written down. |
-| `public/assets/env/rockA_0.jpg`, `rockA_1.jpg`, `rockA_2.jpg`, `grass_blade.png` | From the ez-tree demo assets (MIT). | Upstream has the grass and rock models but not these as separate images, so they were most likely taken out of the models. That step is not written down. |
-| `public/assets/env/roof.jpg`, `wood.jpg` | From BabylonJS Assets (CC BY 4.0). Files with these names exist upstream. | Ours are not byte-identical to upstream, most likely because they were resized. |
-| `public/assets/env/bark_willow.jpg`, `bark_willow_n.jpg` | From Poly Haven (CC0). | Resized to 512, so not byte-identical to the download. |
+| `public/assets/env/brick_n.jpg`, `planks_n.jpg` | Normal maps computed from the three.js bump maps `brick_bump.jpg` and `hardwood2_bump.jpg` (MIT). The match was confirmed by comparing the pixels. | Which tool did the conversion is not written down. |
+| `public/assets/env/grass_blade.png` | Taken out of `grass.glb` in ez-tree (MIT). Same pixels as the image inside that model. | Inside the model the image is called `tall-grass-png-44173_bw`. The name suggests the ez-tree author got it from a free PNG site. ez-tree ships it under MIT, but its first source is not stated there. |
+| `public/assets/env/brick.jpg`, `planks.jpg`, `waternormals.jpg` and the two normal maps above | From the three.js examples. The three.js repository is MIT. | three.js does not say where its example textures first came from. |
 | Character outfit parts and their textures | Quaternius, CC0. | The copy we downloaded came from a GitHub mirror with no licence file beside it. The licence was confirmed on the Quaternius itch.io page instead. Details are in `docs/THIRD_PARTY.md`. |
 | `public/assets/chars/anims.json` | Packed by `tools/pack_clips.py` from the Quaternius animation library. | The in-between file with the 23 chosen clips is not kept in the project. |
 
@@ -284,6 +282,16 @@ These files have a known source and licence. What is missing is one detail of ho
 | `public/assets/pets/stag.gltf.json` | Stag companion, rigged and animated. https://poly.pizza/m/tQdzbZ1Cmw |
 | `public/assets/pets/wolf.gltf.json` | Wolf companion, rigged and animated. https://poly.pizza/m/P1gU3Qkr9r |
 
+### Companion owl (1 file)
+
+- Source: "Flying Owl" by Google Data Arts Team, from Poly Pizza: https://poly.pizza/m/LxDvGVarJ2
+- Licence: CC BY 3.0 (credit required, shown in the in-game Credits): https://creativecommons.org/licenses/by/3.0/
+- How it was made: Third-party model, modified. It is one mesh animated by 20 morph targets, with vertex colours and no textures. `tools/build_pets.py` splits it into five named parts (body, markings, claws, beak, eyes) by vertex colour and wraps it as `.gltf.json`. The shape and the wing-beat animation are not changed. The game recolours it in code.
+
+| File | What it is |
+|---|---|
+| `public/assets/pets/owl.gltf.json` | Owl companion, animated by morph targets. https://poly.pizza/m/LxDvGVarJ2 |
+
 ### Realm landmarks (6 files)
 
 - Source: Ours
@@ -294,7 +302,7 @@ These files have a known source and licence. What is missing is one detail of ho
 |---|---|
 | `public/assets/realms/aegis-bastion.gltf.json` | Aegis Hold: bastion watchtower (`tools/blender/aegis_bastion.py`) |
 | `public/assets/realms/axiom-library.gltf.json` | Axiom: domed library (`tools/blender/axiom_library.py`) |
-| `public/assets/realms/cognara-spire.gltf.json` | Cognara: the Cognitive Citadel spire. Built in Blender by script, but that script was not saved (see "Things to check") |
+| `public/assets/realms/cognara-spire.gltf.json` | Cognara: the Cognitive Citadel spire (`tools/blender/cognara_spire.py`) |
 | `public/assets/realms/forgehaven-foundry.gltf.json` | Forgehaven: foundry (`tools/blender/forgehaven_foundry.py`) |
 | `public/assets/realms/honeyvale-hive.gltf.json` | Honeyvale: great hive (`tools/blender/honeyvale_hive.py`) |
 | `public/assets/realms/voltreach-relay.gltf.json` | Voltreach: relay tower (`tools/blender/voltreach_relay.py`) |
@@ -327,58 +335,58 @@ These files have a known source and licence. What is missing is one detail of ho
 
 ### BabylonJS textures (3 files)
 
-- Source: BabylonJS Assets: https://github.com/BabylonJS/Assets (folder `textures/`)
+- Source: BabylonJS Assets: https://github.com/BabylonJS/Assets (folder `textures/`, exact file per row below)
 - Licence: CC BY 4.0 (credit required, shown in the in-game Credits)
-- How it was made: Third-party textures.
+- How it was made: Third-party textures. One is unchanged, two were resized and saved again as JPEG.
 
 | File | What it is |
 |---|---|
-| `public/assets/env/cloud.png` | Cloud. Same file, byte for byte, as `textures/cloud.png` upstream |
-| `public/assets/env/roof.jpg` | Roof tiles texture. Upstream name `textures/roof.jpg` (see "Things to check") |
-| `public/assets/env/wood.jpg` | Wood texture. Upstream name `textures/wood.jpg` (see "Things to check") |
+| `public/assets/env/cloud.png` | Cloud. Same file, byte for byte, as `textures/cloud.png`: https://github.com/BabylonJS/Assets/blob/master/textures/cloud.png |
+| `public/assets/env/roof.jpg` | Roof tiles texture. From `textures/roof.jpg` (985 x 780), stretched to 1024 x 1024: https://github.com/BabylonJS/Assets/blob/master/textures/roof.jpg |
+| `public/assets/env/wood.jpg` | Wood texture. From `textures/woodAlbedo.png` (512 x 512), saved as JPEG: https://github.com/BabylonJS/Assets/blob/master/textures/woodAlbedo.png |
 
 ### three.js example textures (5 files)
 
-- Source: three.js: https://github.com/mrdoob/three.js (folder `examples/textures/`)
+- Source: three.js: https://github.com/mrdoob/three.js (folder `examples/textures/`, exact file per row below)
 - Licence: MIT
-- How it was made: Third-party textures.
+- How it was made: Third-party textures. Renamed and resized. The two normal maps were computed from the upstream bump maps.
 
 | File | What it is |
 |---|---|
-| `public/assets/env/brick.jpg` | Brick wall, colour. Renamed and resized (see "Things to check") |
-| `public/assets/env/brick_n.jpg` | Brick wall, normal map. Renamed and converted (see "Things to check") |
-| `public/assets/env/planks.jpg` | Wooden floor planks, colour. Renamed and resized (see "Things to check") |
-| `public/assets/env/planks_n.jpg` | Wooden floor planks, normal map. Renamed and converted (see "Things to check") |
-| `public/assets/env/waternormals.jpg` | Water ripples, normal map. Same file, byte for byte, as `examples/textures/waternormals.jpg` upstream |
+| `public/assets/env/brick.jpg` | Brick wall, colour. From `brick_diffuse.jpg`, saved again at 1024: https://github.com/mrdoob/three.js/blob/dev/examples/textures/brick_diffuse.jpg |
+| `public/assets/env/brick_n.jpg` | Brick wall, normal map. Computed from the bump map `brick_bump.jpg`: https://github.com/mrdoob/three.js/blob/dev/examples/textures/brick_bump.jpg |
+| `public/assets/env/planks.jpg` | Wooden floor planks, colour. From `hardwood2_diffuse.jpg`, resized to 1024 x 512: https://github.com/mrdoob/three.js/blob/dev/examples/textures/hardwood2_diffuse.jpg |
+| `public/assets/env/planks_n.jpg` | Wooden floor planks, normal map. Computed from the bump map `hardwood2_bump.jpg`: https://github.com/mrdoob/three.js/blob/dev/examples/textures/hardwood2_bump.jpg |
+| `public/assets/env/waternormals.jpg` | Water ripples, normal map. Same file, byte for byte, as `waternormals.jpg`: https://github.com/mrdoob/three.js/blob/dev/examples/textures/waternormals.jpg |
 
 ### Poly Haven texture (2 files)
 
-- Source: Poly Haven: https://polyhaven.com (texture "bark_willow")
+- Source: Poly Haven, texture "Bark Willow 02": https://polyhaven.com/a/bark_willow_02
 - Licence: CC0 1.0
-- How it was made: Third-party texture, resized to 512.
+- How it was made: Third-party texture. The 1k JPEG download, resized to 512.
 
 | File | What it is |
 |---|---|
-| `public/assets/env/bark_willow.jpg` | Willow bark for palm trunks, colour |
-| `public/assets/env/bark_willow_n.jpg` | Willow bark for palm trunks, normal map |
+| `public/assets/env/bark_willow.jpg` | Willow bark for palm trunks, colour, from `bark_willow_02_diff_1k.jpg` |
+| `public/assets/env/bark_willow_n.jpg` | Willow bark for palm trunks, normal map, from `bark_willow_02_nor_gl_1k.jpg` |
 
 ### ez-tree demo assets (9 files)
 
-- Source: ez-tree by Daniel Greenheck: https://github.com/dgreenheck/ez-tree
+- Source: ez-tree by Daniel Greenheck: https://github.com/dgreenheck/ez-tree (folder `src/app/public/models/`, exact file per row below)
 - Licence: MIT (licence file ships next to them)
-- How it was made: Third-party models and textures, re-encoded only.
+- How it was made: Third-party models and textures. The models are re-encoded only. The four images were taken out of the models and saved again.
 
 | File | What it is |
 |---|---|
 | `public/assets/env/EZTREE_LICENSE.txt` | The MIT licence text for these files |
-| `public/assets/env/grass.gltf.json` | Grass clump model |
-| `public/assets/env/grass_blade.png` | Grass blade texture (see "Things to check") |
-| `public/assets/env/rock1.gltf.json` | Boulder model 1 |
-| `public/assets/env/rock2.gltf.json` | Boulder model 2 |
-| `public/assets/env/rock3.gltf.json` | Boulder model 3 |
-| `public/assets/env/rockA_0.jpg` | Boulder texture (see "Things to check") |
-| `public/assets/env/rockA_1.jpg` | Boulder texture (see "Things to check") |
-| `public/assets/env/rockA_2.jpg` | Boulder texture (see "Things to check") |
+| `public/assets/env/grass.gltf.json` | Grass clump model. From `grass.glb`: https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/models/grass.glb |
+| `public/assets/env/grass_blade.png` | Grass blade texture. Taken out of `grass.glb` (https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/models/grass.glb), where the image is called `tall-grass-png-44173_bw`. Same pixels |
+| `public/assets/env/rock1.gltf.json` | Boulder model 1. From `rock1.glb`: https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/models/rock1.glb |
+| `public/assets/env/rock2.gltf.json` | Boulder model 2. From `rock2.glb`: https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/models/rock2.glb |
+| `public/assets/env/rock3.gltf.json` | Boulder model 3. From `rock3.glb`: https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/models/rock3.glb |
+| `public/assets/env/rockA_0.jpg` | Boulder normal map. Taken out of `rock1.glb` (https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/models/rock1.glb), where the image is called `Stones_1001_Normal`. Resized to 512 |
+| `public/assets/env/rockA_1.jpg` | Boulder colour. Taken out of `rock1.glb` (https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/models/rock1.glb), where the image is called `Stones_1001_BaseColor`. Resized to 512 |
+| `public/assets/env/rockA_2.jpg` | Boulder roughness. Taken out of `rock1.glb` (https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/models/rock1.glb), where the image is called `Stones_1001_Roughness`. Resized to 512 |
 
 ### Text files (1 file)
 
@@ -473,7 +481,9 @@ The build also contains code libraries (three.js, Rapier, GSAP). They are code, 
 
 - Every file under `public/assets/` and `src/assets/` was matched to a group. The list has no leftovers.
 - Each group was matched to the script that writes those files, by reading the scripts in `tools/`.
-- The five landmark scripts were run again in Blender and gave models with the same vertex counts as the shipped files.
+- All six landmarks rebuild from the scripts in `tools/blender/`. Five gave models with the same vertex counts as the shipped files. The Cognara script was rewritten from the saved Blender steps and gives the same size and shape for every part; the shipped file is now the one it builds.
 - `cloud.png` and `waternormals.jpg` were compared with the upstream repositories and are the same files.
+- Every other third-party texture was downloaded again from upstream, resized to our size and compared pixel by pixel. All of them match their upstream file closely (correlation 0.94 to 1.0). This is how `wood.jpg` was traced to `woodAlbedo.png` and the bark to `bark_willow_02`, which were recorded wrongly before.
+- The owl model page was read before download: licence CC-BY 3.0, creator Google Data Arts Team, animated, no mention of AI generation. The file has no textures and no outside links.
 - All 36 SVG files were searched for embedded pictures. There are none.
 - `dist/` was searched for the reference boards after a fresh build. They are not there.

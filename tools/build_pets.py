@@ -1,10 +1,15 @@
-"""Convert the CC0 companion animals (.glb) into the project's trimmed .gltf.json form.
+"""Convert the companion animals (.glb) into the project's trimmed .gltf.json form.
 
-Source models are all by Quaternius, CC0 1.0, downloaded from Poly Pizza. Every model
-page was checked: licence CC0 1.0, "Animated: true", creator Quaternius, and no mention
-of AI generation anywhere on the page. See docs/THIRD_PARTY.md for the per-model links.
+Five models are by Quaternius, CC0 1.0. The owl is "Flying Owl" by Google Data Arts
+Team, CC-BY 3.0, so it must stay credited. All six were downloaded from Poly Pizza and
+every model page was checked: licence, "Animated: true", creator, and no mention of AI
+generation anywhere on the page. See docs/THIRD_PARTY.md for the per-model links.
 
-Two jobs:
+Three jobs:
+
+0. **Name the owl's parts.** The owl is one mesh painted with vertex colours. Each
+   colour becomes its own named material, so the game can tell body, markings, claws,
+   beak and eyes apart the same way it does for the other five.
 
 1. **Trim.** The packs ship a full combat/idle set (the stag has 26 clips, half of them
    duplicated with and without the `AnimalArmature|` prefix). A companion needs three:
@@ -17,6 +22,7 @@ Two jobs:
    the server serves normally.
 
   Source models:  /tmp/pets/glb/*.glb   (or $CR_PET_SRC)
+  One pet only:   python3 tools/build_pets.py owl
   Output:         public/assets/pets/*.gltf.json
 
 Run: python3 tools/build_pets.py
@@ -34,6 +40,23 @@ PETS = {
     'spider': ('spider.glb', {'idle': 'Spider_Idle', 'move': 'Spider_Walk', 'happy': 'Spider_Jump'}),
     'dragon': ('dragon.glb', {'idle': 'Flying_Idle', 'move': 'Fast_Flying', 'happy': 'Yes'}),
     'bee': ('bee.glb', {'idle': 'Flying_Idle', 'move': 'Fast_Flying', 'happy': 'Yes'}),
+    'owl': ('owl.glb', {'idle': 'owl_flyA'}),
+}
+
+# who made each model; anything not listed here is by Quaternius
+QUATERNIUS = 'Quaternius (CC0 1.0) via Poly Pizza'
+CREDIT = {
+    'owl': '"Flying Owl" by Google Data Arts Team (CC-BY 3.0) via Poly Pizza, '
+           'https://poly.pizza/m/LxDvGVarJ2. Changed by G13: split into named parts.',
+}
+
+# the owl's vertex colours (rounded to 2 places) and the part each one paints
+OWL_PARTS = {
+    (0.66, 0.60, 0.54): 'Owl_Body',
+    (0.05, 0.04, 0.03): 'Owl_Markings',
+    (0.03, 0.03, 0.02): 'Owl_Claws',
+    (0.62, 0.42, 0.05): 'Owl_Beak',
+    (0.01, 0.01, 0.01): 'Owl_Eye_Glow',
 }
 
 
@@ -51,6 +74,42 @@ def read_glb(path):
             blob = chunk
         off += 8 + ln
     return gltf, blob
+
+
+def read_accessor(gltf, blob, index, fmt, size):
+    """Unpack one tightly packed accessor into a list of tuples."""
+    a = gltf['accessors'][index]
+    view = gltf['bufferViews'][a['bufferView']]
+    start = view.get('byteOffset', 0) + a.get('byteOffset', 0)
+    step = struct.calcsize(fmt) * size
+    return [struct.unpack_from('<' + fmt * size, blob, start + i * step) for i in range(a['count'])]
+
+
+def split_by_colour(gltf, blob, parts):
+    """Turn one vertex-coloured primitive into one primitive per colour."""
+    mesh = gltf['meshes'][0]
+    prim = mesh['primitives'][0]
+    colours = read_accessor(gltf, blob, prim['attributes'].pop('COLOR_0'), 'f', 3)
+    index = [i[0] for i in read_accessor(gltf, blob, prim['indices'], 'H', 1)]
+    triangles = {}
+    for t in range(0, len(index), 3):
+        colour = tuple(round(c, 2) for c in colours[index[t]])
+        triangles.setdefault(colour, []).extend(index[t:t + 3])
+    out = bytearray(blob)
+    gltf['materials'], mesh['primitives'] = [], []
+    for colour, tris in triangles.items():
+        while len(out) % 4:
+            out.append(0)
+        gltf['bufferViews'].append({'buffer': 0, 'byteOffset': len(out),
+                                    'byteLength': len(tris) * 2, 'target': 34963})
+        gltf['accessors'].append({'bufferView': len(gltf['bufferViews']) - 1,
+                                  'componentType': 5123, 'count': len(tris), 'type': 'SCALAR'})
+        out += struct.pack(f'<{len(tris)}H', *tris)
+        gltf['materials'].append({'name': parts[colour], 'pbrMetallicRoughness': {
+            'baseColorFactor': [*colour, 1], 'metallicFactor': 0, 'roughnessFactor': 0.8}})
+        mesh['primitives'].append({**prim, 'indices': len(gltf['accessors']) - 1,
+                                   'material': len(gltf['materials']) - 1})
+    return gltf, bytes(out)
 
 
 def pick_clips(gltf, wanted):
@@ -150,7 +209,10 @@ def trim(gltf, blob, keep_anims):
 def main():
     os.makedirs(OUT, exist_ok=True)
     manifest = {}
+    only = sys.argv[1:]
     for name, (src, wanted) in PETS.items():
+        if only and name not in only:
+            continue
         path = os.path.join(SRC, src)
         if not os.path.exists(path):
             sys.exit(f'missing {path} (set CR_PET_SRC)')
@@ -159,12 +221,13 @@ def main():
             if 'uri' in im and not im['uri'].startswith('data:'):
                 raise ValueError(f'{src}: external image {im["uri"]!r}')
         before = len(blob)
+        if name == 'owl':
+            gltf, blob = split_by_colour(gltf, blob, OWL_PARTS)
         keep, roles = pick_clips(gltf, wanted)
         gltf, blob = trim(gltf, blob, keep)
         gltf['buffers'][0]['uri'] = ('data:application/octet-stream;base64,'
                                      + base64.b64encode(blob).decode())
-        gltf['asset']['extras'] = {'source': 'Quaternius (CC0 1.0) via Poly Pizza',
-                                   'clips': roles}
+        gltf['asset']['extras'] = {'source': CREDIT.get(name, QUATERNIUS), 'clips': roles}
         dst = os.path.join(OUT, name + '.gltf.json')
         json.dump(gltf, open(dst, 'w'), separators=(',', ':'))
         manifest[name] = roles

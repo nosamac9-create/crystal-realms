@@ -60,7 +60,6 @@ These files know nothing about courses or missions. They only draw and move thin
 | `noise.js` | Random numbers and smooth noise, used to shape land and place things. |
 | `particles.js` | Small floating lights and sparks. |
 | `atmosphere.js` | Light shafts. |
-| `sky.js`, `terrain.js`, `water.js` | Older versions that are no longer used. |
 
 ### `src/art/` (things you see in the world)
 
@@ -74,7 +73,6 @@ These files know nothing about courses or missions. They only draw and move thin
 | `crystal.js` | Knowledge crystals, the boss gate and quest markers. |
 | `buildings.js` | Shared materials and a few buildings made in code. |
 | `props.js` | Small objects made in code, used by the biomes. |
-| `character.js`, `toon.js` | Older versions that are no longer used. |
 
 ### `src/scenes/` (the places)
 

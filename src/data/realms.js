@@ -6,7 +6,7 @@
    that names or colours a realm reads from here: UI theming, the major
    picker, loading cards, world-map labels, HUD badges and docs.
 
-   Palettes are sampled from docs/design/six-realms.png — the swatch row
+   Palettes are sampled from design/references/realm-logos-board.png — the swatch row
    at the foot of each card plus its emblem and heading colours. The
    board itself is DESIGN REFERENCE ONLY: no part of
    that image (or any crop of it) ships in the game. Every emblem and
