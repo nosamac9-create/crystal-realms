@@ -105,6 +105,12 @@ uv run pytest
 
 The tests use a temporary SQLite file and a pretend file storage, so they never touch the real database or bucket.
 
+The frontend has a few tests too, run by Node itself (no browser needed):
+
+```bash
+npm test
+```
+
 To make a production build of the game and view it:
 
 ```bash

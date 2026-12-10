@@ -25,6 +25,7 @@ One file, `src/app.js`, sits in the middle. It decides which scene and which UI 
 | `index.html` | The page. It has a canvas for 3D, a layer for labels and a layer for the UI. |
 | `src/` | All the game code. |
 | `backend/` | The FastAPI server and its tests. |
+| `tests/` | Frontend tests that run in Node with no browser (`npm test`). `curriculum-tree.test.js` checks that the portal tree keeps every course under its own major. |
 | `database/` | `schema.sql`, the database tables. The team writes it and runs it in Supabase. The backend never creates or changes a table. |
 | `.env.example` | The two game settings (`VITE_API_URL`, `VITE_USE_MOCK`). `backend/.env.example` lists the server's settings. |
 | `public/assets/` | Models and textures the game loads while it runs. |
@@ -49,10 +50,10 @@ Each file is one area of the class diagram. Screens import a service as a whole,
 |---|---|
 | `api-client.js` | The one place that talks to the backend. It reads the server address from `VITE_API_URL`, keeps the login token in the browser and adds it to every request. `api.get`, `api.post`, `api.put`, `api.delete` and `api.upload` answer with the server's JSON. If the server cannot be reached it shows a message and answers `{ errors }`. It also exports `USE_MOCK`. |
 | `auth-service.js` | User: `register`, `login`, `logout`, `currentUser`, the three password reset steps (`requestPasswordReset`, `checkResetLink`, `resetPassword`), `updateProfile` and `changePassword`. `takeResetToken()` reads the token from a reset link in the address. |
-| `player-service.js` | PlayerLearner: `getPlayer`, `chooseCharacter` (the first-login setup), `switchLanguage`, the voice chat setting, and the last character shown on the title screen. |
+| `player-service.js` | PlayerLearner: `getPlayer`, `chooseCharacter` (the first-login setup), `switchLanguage`, `changeMajor`, the voice chat setting, and the last character (and look) shown on the title screen. |
 | `progress-service.js` | The player's game progress (mastery, XP, level, districts, house, friends): `loadProgress` and `saveProgress`. Progress is not in the database this sprint, so it is kept in the browser. |
 | `account-service.js` | Admin: `listStaffAccounts`, `createAccount` for Admin and Instructor accounts, and `setAccountActive` to switch one off or on. |
-| `course-service.js` | Major, Course, Chapter and Concept: `getCurriculum` (everything at once), list, add, edit and delete for each level, `addPrerequisite` and `confirmConceptMap`. The game world and the portal both read this one curriculum. |
+| `course-service.js` | Major, Course, Chapter and Concept: `getCurriculum` (everything at once), list, add, edit and delete for courses, chapters and concepts, `editMajor` (the six majors are the realms, so they are only renamed), `addPrerequisite` and `confirmConceptMap`. The game world and the portal both read this one curriculum. |
 | `material-service.js` | CourseMaterial: `uploadMaterial` (waits for review), `addMaterial` (the Instructor's own, approved at once), `uploadCorrectedFile`, `listForReview`, `openMaterial` (two short-lived links to the PDF: one to show it, one to save it under its original name), `approveMaterial`, `rejectMaterial(comment)` and the Admin's notices. |
 | `browser-store.js` | Small helpers for the few things that stay in the browser: game progress, the voice chat switch and the last character. `clearStored()` wipes them for `?reset`. |
 | `report-service.js`, `monitoring-service.js` | Reports from players and the Admin's AI usage limit. Not Sprint 1 requirements, so they still use the mock data. |
@@ -142,13 +143,14 @@ Each scene file has one `create...` function that builds the place and returns i
 | File | What it does |
 |---|---|
 | `dom.js` | Small helpers: make an element, open a window, show a short message, draw icons. |
-| `auth-screen.js` | The account panel on the title screen: log in, create an account, and the three steps of resetting a forgotten password. Each form has labels and shows its errors under the fields. |
+| `auth-screen.js` | The account panel on the title screen: a start view, log in, create an account, and the three steps of resetting a forgotten password. Each form has labels and shows its errors under the fields. Every view after the start has a Back button (and Esc) that returns to the view the player came from. |
 | `setup-screen.js` | The first-login setup: male or female character, display name, hint language and realm. It saves through `playerService.chooseCharacter()`. |
 | `settings-panel.js` | The Settings window: hint language, voice chat with non-friends, credits, Edit profile and Log out. It opens from the HUD and from both maps. |
 | `screens.js` | Full screens: the College map, the realm map and the course introduction. Both maps have a Settings button. |
 | `hud.js` | The bar you see while walking in a district: level, quests and buttons. |
 | `panels.js` | The windows: mission hub, knowledge map, exam planner, friends, leaderboards, house and escape room. |
-| `profile-editor.js` | The profile editor shown in the house: a panel on each side of the character (name, hint language and account info on the left, body, skin and hair on the right), the summary card under the crystal, and Save and Cancel. |
+| `profile-editor.js` | The profile editor shown in the house: a panel on each side of the character (name, hint language, major and account info on the left, body, skin and hair on the right), the summary card under the crystal, and Save and Cancel. |
+| `major-change.js` | A change of major from the profile editor: asks the player first, then saves it with `playerService.changeMajor()`. |
 | `library-panels.js` | The two windows inside the library: a chapter bookshelf (that chapter's material, missions and concepts) and the study desk (the player's own notes, personal missions and the exam planner). |
 | `missions.js` | The mission window: shows questions, calls the guides for hints and explanations, then shows the results. Also the placement test. |
 | `realm-ui.js` | Draws realm emblems, badges and realm cards. |
@@ -170,9 +172,9 @@ The Admin and Instructor pages. They look like a normal website. Every page load
 | File | What it does |
 |---|---|
 | `portal.js` | The frame: the side menu with its number badges, the page area, the "saved" message above a page and Sign out. Each page is an `async` function that gets `{ user, refresh }`, loads its data and draws itself. If the Admin switches page while one is still loading, only the newest one is shown. |
-| `curriculum-tree.js` | Turns the four lists from `courseService.getCurriculum()` into one tree (major, course, chapter, concept) and finds nodes in it. |
+| `curriculum-tree.js` | Turns the four lists from `courseService.getCurriculum()` into one tree (major, course, chapter, concept) and finds nodes in it. The majors come in the game's realm order, chapters in their saved order, and each node's id starts with its kind (`major:se`, `course:ds201`) so a major and a course with the same code never mix. |
 | `portal-ui.js` | Pieces every page uses: page header, status chip, a form field with its error line, the busy button and the confirm dialog. |
-| `curriculum-page.js` | Admin: the curriculum tree on the left and the chosen entry on the right, where it can be renamed, deleted or given a new child. Each action calls the matching `courseService` function. |
+| `curriculum-page.js` | Admin: the curriculum tree on the left and the chosen entry on the right, where it can be renamed, deleted or given a new child. Majors can only be renamed. Picking an entry redraws the page from the data already loaded; each save calls the matching `courseService` function and loads the page again. A delete first says what goes with it. |
 | `concept-map.js` | Admin: a chapter's concept map (boxes and prerequisite arrows), the form that links two concepts, and the item bank. |
 | `material-upload.js` | The upload form (course, chapter, use, PDF file) that the two material pages share. The backend checks the file and the form shows its answer. |
 | `material-page.js` | Admin: upload material for review, see every file's status, read the reason for a rejection and answer it with a corrected file. A file name opens the preview panel. |
@@ -208,9 +210,9 @@ A FastAPI server. Run it from the `backend/` folder with `uv run uvicorn app.mai
 | `app/curriculum.py` | Helpers for the curriculum routes: find a major, course, chapter or concept by its code and make new codes. |
 | `app/materials.py` | Helpers for the material routes: save an upload (stored as `course/material id/file name.pdf`, so a PDF viewer shows a readable title), list material, notify the Admins, delete files. |
 | `app/routers/accounts.py` | User: register, log in, log out, forgot and reset password, get and update the profile (FR1.1 to FR1.5). |
-| `app/routers/player.py` | PlayerLearner: the first-login setup and the language switch (FR2.1, FR2.2). |
+| `app/routers/player.py` | PlayerLearner: the first-login setup, the language switch (FR2.1, FR2.2) and a change of major. |
 | `app/routers/admin.py` | Admin: staff accounts (FR15.10), upload material and corrected files (FR15.2) and the notices from the Instructors. |
-| `app/routers/admin_courses.py` | Admin: add, edit and delete majors, courses, chapters and concepts, prerequisites and the concept map (FR15.1). |
+| `app/routers/admin_courses.py` | Admin: rename majors; add, edit and delete courses, chapters and concepts; prerequisites and the concept map (FR15.1). |
 | `app/routers/instructor.py` | Instructor: list material waiting for review, approve, reject with a comment, and add their own material (FR15.4 to FR15.7). |
 | `app/routers/course_content.py` | For every logged-in user: the whole curriculum in one answer. For both staff roles: the list of material and the short-lived links to one PDF (FR15.4). |
 | `seed.py`, `seed_curriculum.py` | Add the starting data: the first Admin from `.env` and the sample courses, chapters and concepts. Data only, safe to run twice. |
@@ -237,7 +239,7 @@ The realm emblems, small marks and pillar icons as SVG files.
 
 ### 2. Login
 
-1. `title()` builds the glade scene with `createStudio()` and shows the account panel with `openAuthScreen()` from `ui/auth-screen.js`.
+1. `title()` builds the glade scene with `createStudio()`, with the last player's saved look, and shows the account panel with `openAuthScreen()` from `ui/auth-screen.js`. It opens on a start view with Log in and Create account.
 2. The player types an email and password. The panel calls `authService.login()`, which posts them to `/accounts/login`. The backend checks the password hash and answers with the user and a login token, and `api-client.js` keeps the token for the next requests. A wrong password shows an error and offers the password reset. Creating an account calls `authService.register()`, which logs the new player in straight away.
 3. A forgotten password: `authService.requestPasswordReset()` makes the backend email a link to the game with `?reset-token=...` in the address. When the page opens with that link, `boot()` takes the token with `authService.takeResetToken()` and the account panel opens on "Choose a new password".
 4. `routeAfterLogin()` in `app.js` decides where to go:
@@ -318,8 +320,9 @@ The library uses the same data and logic as the old library window (`COURSE_SHEL
 1. The Profile button on the HUD and "Edit profile" in Settings both call `editProfile()` in `app.js`. It opens the house if the player is not there yet. Inside the house, pressing E at the wardrobe does the same thing.
 2. `openProfileEditor()` in `profile-editor.js` asks the house to start editing. `house-profile.js` stands the player in front of the mirror, the camera moves to a close-up and the realm crystal appears beside them.
 3. The editor keeps a draft copy of the profile. Every change to body type, skin or hair builds a new look with `profileDesign()` in `human.js` and the house swaps the character straight away. The card under the crystal shows the name, realm, level and mastery from the same draft.
-4. **Save** sends the draft to `authService.updateProfile()`. The answer goes into the state with `St.usePlayer()`, so the new name and look are used in every scene. **Cancel** or Esc puts the old look back.
-5. The email, major and level are shown but cannot be changed here.
+4. **Save** sends the draft to `authService.updateProfile()`. The answer goes into the state with `St.usePlayer()`, so the new name and look are used in every scene (the house, the district, the library, the escape room and the title screen). **Cancel** or Esc puts the old look back.
+5. Picking another major asks first (`major-change.js`) and is saved straight away with `playerService.changeMajor()`. The editor then applies the new realm's theme, and the house swaps the companion and the crystal's colours with `setRealm()`.
+6. The email and level are shown but cannot be changed here.
 
 ## How the "agents" work
 
