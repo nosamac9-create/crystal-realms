@@ -39,7 +39,7 @@ export async function login({ email, password }) {
 async function rememberLastCharacter() {
   if (loggedIn?.role !== 'player') return;
   const { player } = await api.get('/player');
-  if (player) writeStored('last-character', { characterType: player.characterType, majorId: player.majorId });
+  if (player) writeStored('last-character', { characterType: player.characterType, majorId: player.majorId, look: player.look });
 }
 
 /** FR1.3: ends the session by forgetting the token. */

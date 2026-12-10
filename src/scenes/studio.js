@@ -28,13 +28,14 @@ function shadeForLowSun(guide) {
   });
 }
 
-export async function createStudio({ mode = 'title', body = 'm', major = 'se', engine } = {}) {
+// savedLook: the saved character to show on the title screen; setup starts from the plain uniform
+export async function createStudio({ mode = 'title', body = 'm', major = 'se', savedLook = null, engine } = {}) {
   const X = GLADE;
   // every realm's uniform in both cuts, so switching realm in setup is instant
   const fits = {};
   for (const r of REALMS) for (const b of ['m', 'f']) fits[r.id + b] = playerDesign(b, r.id);
   const fitFor = (b, mj) => fits[mj + b] || fits['se' + b];
-  await Promise.all([preloadHumans([...Object.values(fits), guideDesign('tutor')]), loadKits(), preloadCompanions()]);
+  await Promise.all([preloadHumans([...Object.values(fits), ...(savedLook ? [savedLook] : []), guideDesign('tutor')]), loadKits(), preloadCompanions()]);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 2400);
   scene.fog = new THREE.FogExp2('#a9b8ae', 0.012);
@@ -97,7 +98,7 @@ export async function createStudio({ mode = 'title', body = 'm', major = 'se', e
   const shafts = lightShafts({ sunDir: sd, color: '#ffd9a0', count: 5, opacity: 0.14, radius: 13, height: 17, seed: 4 }); scene.add(shafts);
 
   let shownBody = body, shownMajor = major;
-  let hero = buildHuman({ design: fitFor(body, major) }); hero.position.y = 0.31; scene.add(hero);
+  let hero = buildHuman({ design: savedLook || fitFor(body, major) }); hero.position.y = 0.31; scene.add(hero);
   const tutor = makeGuide('tutor'); tutor.position.set(3.2, H(3.2, -2.6), -2.6); tutor.rotation.y = -0.5; scene.add(tutor);
   shadeForLowSun(tutor);
   // on campus the companion is the player's own realm's animal

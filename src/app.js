@@ -129,7 +129,8 @@ function setTouch(on) { if (G.joy) G.joy.style.display = on ? '' : 'none'; if (G
 export function title({ resetToken = null } = {}) {
   return fade(async () => {
     clearUI(); G.mode = 'title';
-    const studio = await createStudio({ mode: 'title', body: St.state().profile.body || 'm', major: St.state().profile.major || 'se', engine: G.engine });
+    const profile = St.state().profile;
+    const studio = await createStudio({ mode: 'title', body: profile.body || 'm', major: profile.major || 'se', savedLook: profileDesign(profile), engine: G.engine });
     G.engine.setStage(studio); G.stage = studio;
     openAuthScreen({ onDone: routeAfterLogin, studio, resetToken });
   }, '');
@@ -218,7 +219,7 @@ export function district(courseId, chId) {
     const bossOpen = St.allRestored(courseId, ch.id) || S.courses[courseId].bossPassed.includes(ch.id);
     const stage = await createDistrict({
       engine: G.engine, input: G.input, biome, chapter: { ...ch, index: chs.indexOf(ch) }, crystals, quests: G.quests,
-      profile: { body: S.profile.body, major: S.profile.major, equipped: S.house.equipped }, bossOpen, labelsEl: document.getElementById('labels'),
+      profile: { ...S.profile, equipped: S.house.equipped }, bossOpen, labelsEl: document.getElementById('labels'),
       hooks: {
         onNear: (n) => { G.near = n; G.hud?.prompt(n); },
         onCrystal: (c) => Panels.crystalInfo(courseId, c),

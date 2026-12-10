@@ -53,8 +53,8 @@ export async function login({ email, password }) {
 export async function logout() {
   const user = findById(sessionUserId());
   if (user?.role === 'player') {
-    const { characterType, majorId } = playerRecord(user.userId);
-    table('device').lastCharacter = { characterType, majorId };
+    const { characterType, majorId, look } = playerRecord(user.userId);
+    table('device').lastCharacter = { characterType, majorId, look };
   }
   table('session').userId = null;
   saveTables();

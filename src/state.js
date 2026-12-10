@@ -55,7 +55,9 @@ export function forgetPlayer() {
 /** Before anyone logs in: the title screen shows the last character used on this device. */
 export async function loadTitleCharacter() {
   const last = await playerService.lastCharacterOnThisDevice();
-  if (last) S.profile = { ...S.profile, body: last.characterType === 'female' ? 'f' : 'm', major: last.majorId };
+  if (!last) return;
+  const look = last.look || {};
+  S.profile = { ...S.profile, body: last.characterType === 'female' ? 'f' : 'm', major: last.majorId, skin: look.skinTone ?? undefined, hair: look.hairStyle ?? undefined, hairColor: look.hairColour ?? undefined };
 }
 
 /* ---------------- learner model helpers ---------------- */
