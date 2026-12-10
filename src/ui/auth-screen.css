@@ -4,6 +4,8 @@
 .auth-panel { align-self: center; width: 100%; max-width: 470px; justify-self: end; }
 .auth-panel h2 { font-size: 30px; }
 .auth-panel .link { justify-self: center; }
+/* Back sits on its own line above the view, at the start of the panel */
+.auth-back { display: flex; width: fit-content; margin-bottom: var(--space-3); }
 .auth-note { padding: var(--space-3) var(--space-4); }
 .demo-accounts {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2);

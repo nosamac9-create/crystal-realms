@@ -5,7 +5,8 @@ import * as authService from '../services/auth-service.js';
 /* The account panel on the title screen: log in, create an account and reset
    a forgotten password (FR1.1, FR1.2, FR1.4). Each form goes to authService.
    The reset link arrives by email. With the mock data no email is sent, so a
-   button stands in for the link. */
+   button stands in for the link. Every view but the first has a Back button
+   (Esc works too) that returns to the view the player came from. */
 
 const DEMO_ACCOUNTS = authService.demoAccounts;
 // the button shows a waiting label for this long, as it will when a server answers
@@ -23,7 +24,18 @@ const tabs = (active) => `<div class="tabs" role="tablist">
   <button type="button" role="tab" aria-selected="${active === 'login'}" data-go="login">Log in</button>
   <button type="button" role="tab" aria-selected="${active === 'register'}" data-go="register">Create account</button></div>`;
 
+const TABS = ['login', 'register'];
+
+const backButton = '<button type="button" class="btn xs paper auth-back" data-back aria-keyshortcuts="Escape">← Back</button>';
+
 const VIEWS = {
+  start: () => `<div class="stack">
+    <h2>Welcome, explorer</h2>
+    <p class="muted">Log in to carry on where you left off, or create an account to begin.</p>
+    <button type="button" class="btn gold" data-go="login">Log in</button>
+    <button type="button" class="btn paper" data-go="register">Create account</button>
+  </div>`,
+
   login: ({ values, errors, offerReset }) => `${tabs('login')}<form class="stack" novalidate>
     ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
     ${field({ name: 'password', label: 'Password', type: 'password', value: values.password, error: errors.password, autocomplete: 'current-password' })}
@@ -48,7 +60,6 @@ const VIEWS = {
     <p class="muted">Enter the email you registered with. We will send you a link to choose a new password.</p>
     ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
     <button class="btn gold" type="submit" data-wait="Sending…">Send reset link</button>
-    <button type="button" class="link" data-go="login">Back to log in</button>
   </form>`,
 
   'reset-sent': ({ values }) => `<div class="stack">
@@ -57,21 +68,19 @@ const VIEWS = {
     ${authService.resetLinkIsEmailed ? '<p class="small muted">Open the link in the email to choose a new password. It stops working after 30 minutes. If nothing arrives in a few minutes, look in your spam folder.</p>'
     : `<p class="small muted">This is a demo, so no email is really sent. Use the button below in place of the link.</p>
     <button type="button" class="btn gold" data-go="reset-new">Open the reset link</button>`}
-    <button type="button" class="link" data-go="login">Back to log in</button>
+    <button type="button" class="link" data-go="login">Go to log in</button>
   </div>`,
 
   'reset-new': ({ values, errors }) => (errors.link ? `<div class="stack">
     <h2>This link does not work</h2>
     <div class="card auth-note"><span class="ferr" role="alert">${esc(errors.link)}</span></div>
     <button type="button" class="btn gold" data-go="reset-request">Ask for a new link</button>
-    <button type="button" class="link" data-go="login">Back to log in</button>
   </div>` : `<form class="stack" novalidate>
     <h2>Choose a new password</h2>
     <p class="muted">For <b>${esc(values.email)}</b>.</p>
     ${field({ name: 'password', label: 'New password', type: 'password', error: errors.password, hint: 'At least 8 characters.', autocomplete: 'new-password' })}
     ${field({ name: 'repeat', label: 'Repeat the new password', type: 'password', error: errors.repeat, autocomplete: 'new-password' })}
     <button class="btn gold" type="submit" data-wait="Saving…">Save new password</button>
-    <button type="button" class="link" data-go="login">Back to log in</button>
   </form>`),
 
   'reset-done': () => `<div class="stack">
@@ -95,13 +104,35 @@ export function openAuthScreen({ onDone, studio, resetToken = null }) {
   </div>`);
   ui().appendChild(root);
   const panel = root.querySelector('.auth-panel');
-  let view = 'login';
+  let view = 'start';
   const values = {};
+  // the views the player came through, for Back
+  const trail = [];
+
+  function draw(nextView, extra = {}) {
+    view = nextView;
+    panel.innerHTML = (view === 'start' ? '' : backButton) + VIEWS[view]({ values, errors: {}, ...extra });
+    (panel.querySelector('.input.err') || panel.querySelector('.input') || panel.querySelector('.btn.gold'))?.focus();
+  }
+
+  // Going to a view already on the trail goes back to it. Switching between the two tabs does
+  // not add a step, and Back never returns to a reset link's form: the link may be used up by then.
+  function remember(nextView) {
+    const earlier = trail.indexOf(nextView);
+    if (earlier >= 0) trail.length = earlier;
+    else if (!(TABS.includes(view) && TABS.includes(nextView)) && !['reset-new', 'reset-done'].includes(view)) trail.push(view);
+  }
 
   function show(nextView, extra = {}) {
-    view = nextView;
-    panel.innerHTML = VIEWS[view]({ values, errors: {}, ...extra });
-    (panel.querySelector('.input.err') || panel.querySelector('.input'))?.focus();
+    if (nextView !== view) remember(nextView);
+    draw(nextView, extra);
+  }
+
+  function goBack() {
+    if (view === 'start') return;
+    readFields();
+    values.password = ''; values.repeat = '';
+    draw(trail.pop() || 'start');
   }
 
   // Each view's form hands its fields to the matching authService function.
@@ -128,6 +159,7 @@ export function openAuthScreen({ onDone, studio, resetToken = null }) {
   };
 
   function finish(result) {
+    document.removeEventListener('keydown', onKey);
     studio?.cheer();
     setTimeout(() => onDone(result), 500);
   }
@@ -149,7 +181,14 @@ export function openAuthScreen({ onDone, studio, resetToken = null }) {
     show(nextView);
   }
 
+  function onKey(event) {
+    if (!root.isConnected) return document.removeEventListener('keydown', onKey);
+    if (event.key === 'Escape' && view !== 'start') { event.preventDefault(); goBack(); }
+  }
+  document.addEventListener('keydown', onKey);
+
   panel.addEventListener('click', (event) => {
+    if (event.target.closest('[data-back]')) return goBack();
     const link = event.target.closest('[data-go]');
     if (link) return openView(link.dataset.go);
     const demo = event.target.closest('[data-demo]');
@@ -167,5 +206,5 @@ export function openAuthScreen({ onDone, studio, resetToken = null }) {
     setTimeout(SUBMIT[view], WAITING_LABEL_MS);
   });
   if (resetToken) openView('reset-new');
-  else show('login');
+  else draw('start');
 }
