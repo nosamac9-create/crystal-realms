@@ -6,11 +6,12 @@ Keep this file up to date when files are added, moved or renamed.
 
 ## The big idea
 
-The game has three layers.
+The game has four layers.
 
-1. **State** remembers everything about the player: account, character, mastery of each concept, XP and unlocked districts. It is saved in the browser with `localStorage`. There is no server.
-2. **Scenes** are the 3D places: the title glade, the College map, a realm map, a district, the course library, the house and the escape room. Only one scene is shown at a time.
-3. **UI** is the HTML drawn on top of the 3D view: login form, HUD, panels and the mission window.
+1. **Services** (`src/services/`) are the only code that reads or saves data: accounts, the player's choices and progress, the curriculum and the course material. Every service function is `async` and answers with the same data the real server will send. Today they keep the data in the browser (`localStorage`). There is no server yet.
+2. **State** (`src/state.js`) is the game's copy of the logged-in player while they play: character, mastery of each concept, XP and unlocked districts. It loads and saves through the services.
+3. **Scenes** are the 3D places: the title glade, the College map, a realm map, a district, the course library, the house and the escape room. Only one scene is shown at a time.
+4. **UI** is the HTML drawn on top of the 3D view (login form, HUD, panels, the mission window), plus the Admin and Instructor portal.
 
 One file, `src/app.js`, sits in the middle. It decides which scene and which UI are on screen and switches between them.
 
@@ -33,14 +34,37 @@ One file, `src/app.js`, sits in the middle. It decides which scene and which UI 
 | File | What it does |
 |---|---|
 | `main.js` | The first file that runs. It loads the fonts and styles, then calls `boot()`. It also handles the `?reset` and `?lineup` address options. |
-| `app.js` | The game controller. It creates the 3D engine and has one function per mode: `title`, `setup`, `worldMap`, `realmMap`, `district`, `house`, `escapeRoom`, `portal`. It also starts missions and updates the world after one ends. |
-| `state.js` | The player's data and the simulated agents. The mock accounts (register, log in, log out, reset a forgotten password, staff accounts made by an Admin), mastery of each concept, which mission to recommend next, and how a finished mission changes mastery and XP. |
+| `app.js` | The game controller. It creates the 3D engine and has one function per mode: `title`, `setup`, `worldMap`, `realmMap`, `district`, `house`, `escapeRoom`, `portal`. After a log-in, `routeAfterLogin()` loads the player and the curriculum and picks the first screen. It also starts missions and updates the world after one ends. |
+| `state.js` | The logged-in player's game data and the simulated agents: mastery of each concept, which mission to recommend next, and how a finished mission changes mastery and XP. `loadPlayer()` fills it from the services after a log-in, `save()` sends the progress back, and `usePlayer()` takes in a player that a service has just answered with. |
+
+### `src/services/` (the data, ready for the backend)
+
+Each file is one area of the class diagram. Screens import a service as a whole, for example `import * as authService from '../services/auth-service.js'`, and call `await authService.login(values)`.
+
+| File | What it does |
+|---|---|
+| `auth-service.js` | User: `register`, `login`, `logout`, `currentUser`, the three password reset steps (`requestPasswordReset`, `checkResetLink`, `resetPassword`), `updateProfile` and `changePassword`. |
+| `player-service.js` | PlayerLearner: `getPlayer`, `chooseCharacter` (the first-login setup), `switchLanguage`, the voice chat setting, and the last character shown on the title screen. |
+| `progress-service.js` | The player's game progress (mastery, XP, level, districts, house, friends): `loadProgress` and `saveProgress`. |
+| `account-service.js` | Admin: `listStaffAccounts`, `createAccount` for Admin and Instructor accounts, `setAccountActive` to switch one off or on, and the account log. |
+| `course-service.js` | Major, Course, Chapter and Concept: `getCurriculum` (everything at once), list, add, edit and delete for each level, `addPrerequisite` and `confirmConceptMap`. The game world and the portal both read this one curriculum. |
+| `material-service.js` | CourseMaterial: `uploadMaterial` (waits for review), `addMaterial` (the Instructor's own, approved at once), `uploadCorrectedFile`, `listForReview`, `approveMaterial`, `rejectMaterial(comment)` and the Admin's notices. It also checks that a file is a readable PDF. |
+| `report-service.js`, `monitoring-service.js` | Reports from players and the Admin's AI usage limit. Not Sprint 1 requirements, but here so no screen reads data itself. |
+| `validation.js` | The field checks the server makes: email, password, and the helpers that build `{ errors }`. |
+| `records.js` | How a User and a PlayerLearner look when a service hands them back. The password is never in it. |
+| `mock-database.js` | The pretend database: tables kept in `localStorage`, `saveTables()` and `resetDatabase()` for `?reset`. Only the services use it. |
+| `mock-seed.js`, `mock-seed-curriculum.js` | The sample data the pretend database starts with: the demo accounts, Sam's progress, the material files, the reports and the sample curriculum. |
+
+The answers use the class diagram's names: `userId`, `displayName`, `characterType`, `language`, `majorId`, `courseId`, `chapterId`, `conceptId`, `materialId`, `fileUrl`, `status`, `comment`. A refused request answers `{ errors: { field: message } }`, and the screen writes each message under its field.
+
+**How the backend plugs in.** Only the inside of each service function changes. For example, `login` will become a `fetch` to the server's log-in address that returns the same `{ user }` or `{ errors }`. No screen, page or game file changes, because none of them touch the data directly. When every service calls the server, `mock-database.js` and the two seed files are deleted.
 
 ### `src/data/` (the content)
 
 | File | What it holds |
 |---|---|
-| `content.js` | The mock curriculum: majors, courses, chapters, concepts, question items, hints, badges and library material. |
+| `curriculum.js` | The curriculum as the game uses it: majors, courses, chapters and concepts. `loadCurriculum()` fills it from `courseService` after each log-in, so a course the Admin adds shows up as a new city. Courses or chapters that have nothing to play yet are left out. |
+| `content.js` | The mock learning content: question items, hints, badges and library material. `loadContent()` loads the curriculum and makes generic question items for every course that has none of its own. |
 | `generic-items.js` | Extra question items used by courses that do not have their own yet. |
 | `realms.js` | The six realms: name, animal, motto and colour palette. It also sets the realm colours on the page as CSS variables. |
 
@@ -108,9 +132,11 @@ Each scene file has one `create...` function that builds the place and returns i
 |---|---|
 | `dom.js` | Small helpers: make an element, open a window, show a short message, draw icons. |
 | `auth-screen.js` | The account panel on the title screen: log in, create an account, and the three steps of resetting a forgotten password. Each form has labels and shows its errors under the fields. |
-| `screens.js` | Full screens: the first-visit character setup, the College map, the realm map and the course introduction. Both maps have a Settings button. |
+| `setup-screen.js` | The first-login setup: male or female character, display name, hint language and realm. It saves through `playerService.chooseCharacter()`. |
+| `settings-panel.js` | The Settings window: hint language, voice chat with non-friends, credits, Edit profile and Log out. It opens from the HUD and from both maps. |
+| `screens.js` | Full screens: the College map, the realm map and the course introduction. Both maps have a Settings button. |
 | `hud.js` | The bar you see while walking in a district: level, quests and buttons. |
-| `panels.js` | The windows: mission hub, knowledge map, exam planner, friends, leaderboards, settings, house and escape room. |
+| `panels.js` | The windows: mission hub, knowledge map, exam planner, friends, leaderboards, house and escape room. |
 | `profile-editor.js` | The profile editor shown in the house: a panel on each side of the character (name, hint language and account info on the left, body, skin and hair on the right), the summary card under the crystal, and Save and Cancel. |
 | `library-panels.js` | The two windows inside the library: a chapter bookshelf (that chapter's material, missions and concepts) and the study desk (the player's own notes, personal missions and the exam planner). |
 | `missions.js` | The mission window: shows questions, calls the guides for hints and explanations, then shows the results. Also the placement test. |
@@ -128,16 +154,16 @@ Each scene file has one `create...` function that builds the place and returns i
 
 ### `src/portal/`
 
-The Admin and Instructor pages. They look like a normal website and use mock data that is kept in the saved state.
+The Admin and Instructor pages. They look like a normal website. Every page loads its data from the services each time it is drawn, so it always shows what is saved.
 
 | File | What it does |
 |---|---|
-| `portal.js` | The frame: the side menu with its number badges, the page area, the "saved" message above a page and Sign out. Each page is a function that draws itself. |
-| `portal-store.js` | The portal's data and the functions that change it: the curriculum tree (major, course, chapter, concept), the material files with their review status, and the notices sent to Admins. These functions become API calls when the backend arrives. |
+| `portal.js` | The frame: the side menu with its number badges, the page area, the "saved" message above a page and Sign out. Each page is an `async` function that gets `{ user, refresh }`, loads its data and draws itself. |
+| `curriculum-tree.js` | Turns the four lists from `courseService.getCurriculum()` into one tree (major, course, chapter, concept) and finds nodes in it. |
 | `portal-ui.js` | Pieces every page uses: page header, status chip, a form field with its error line, the busy button and the confirm dialog. |
-| `curriculum-page.js` | Admin: the curriculum tree on the left and the chosen entry on the right, where it can be renamed, deleted or given a new child. |
+| `curriculum-page.js` | Admin: the curriculum tree on the left and the chosen entry on the right, where it can be renamed, deleted or given a new child. Each action calls the matching `courseService` function. |
 | `concept-map.js` | Admin: a chapter's concept map (boxes and prerequisite arrows), the form that links two concepts, and the item bank. |
-| `material-upload.js` | The upload form (course, chapter, use, PDF file) and the checks a file must pass: it must be a PDF, not empty, not too large, and start like a real PDF. |
+| `material-upload.js` | The upload form (course, chapter, use, PDF file) that the two material pages share. `materialService` checks the file and the form shows its answer. |
 | `material-page.js` | Admin: upload material for review, see every file's status, read the reason for a rejection and answer it with a corrected file. |
 | `review-page.js` | Instructor: the list of material waiting for review, a preview, and Approve or Reject with a required comment. |
 | `add-material-page.js` | Instructor: add their own material, which is saved as approved. |
@@ -160,24 +186,24 @@ The realm emblems, small marks and pillar icons as SVG files.
 
 1. `index.html` loads `src/main.js`.
 2. `main.js` waits for the fonts, then calls `boot()` in `app.js`.
-3. `boot()` creates the 3D engine and the input handler, then reads the saved state.
-4. If nobody is logged in, it calls `title()`.
+3. `boot()` creates the 3D engine and the input handler, then asks `authService.currentUser()` who is logged in.
+4. If nobody is logged in, it shows the last player's character (`St.loadTitleCharacter()`) and calls `title()`.
 
 ### 2. Login
 
 1. `title()` builds the glade scene with `createStudio()` and shows the account panel with `openAuthScreen()` from `ui/auth-screen.js`.
-2. The player types an email and password. The panel calls `login()` in `state.js`. A wrong password shows an error and offers the password reset.
-3. `login()` checks the mock account list, saves the session and loads that player's own progress.
-4. `routeAfterLogin()` in `app.js` decides where to go:
+2. The player types an email and password. The panel calls `authService.login()`. A wrong password shows an error and offers the password reset. Creating an account calls `authService.register()`, which logs the new player in straight away.
+3. `routeAfterLogin()` in `app.js` decides where to go:
    - an admin or instructor goes to the portal,
-   - a new player goes to `setup()`,
+   - for a player it first runs `St.loadPlayer()` (the player and their progress, from `playerService` and `progressService`) and `loadContent()` (the curriculum, from `courseService`),
+   - a new player then goes to `setup()`, with an "Account created" message,
    - a returning player goes straight back to their district.
 
 ### 3. Setup (first time only)
 
-1. `setup()` shows the same glade with the setup form from `Screens.setup()`.
+1. `setup()` shows the same glade with the setup form from `openSetupScreen()` in `ui/setup-screen.js`.
 2. The player picks a character, a name, a language and a realm (their major).
-3. The choices are saved in the state, and the game opens the College map.
+3. The choices are saved with `playerService.chooseCharacter()`, and the game opens the College map.
 
 ### 4. The College map and the realm map
 
@@ -245,7 +271,7 @@ The library uses the same data and logic as the old library window (`COURSE_SHEL
 1. The Profile button on the HUD and "Edit profile" in Settings both call `editProfile()` in `app.js`. It opens the house if the player is not there yet. Inside the house, pressing E at the wardrobe does the same thing.
 2. `openProfileEditor()` in `profile-editor.js` asks the house to start editing. `house-profile.js` stands the player in front of the mirror, the camera moves to a close-up and the realm crystal appears beside them.
 3. The editor keeps a draft copy of the profile. Every change to body type, skin or hair builds a new look with `profileDesign()` in `human.js` and the house swaps the character straight away. The card under the crystal shows the name, realm, level and mastery from the same draft.
-4. **Save** copies the draft into the saved profile (`St.save()`), so the new name and look are used in every scene. **Cancel** or Esc puts the old look back.
+4. **Save** sends the draft to `authService.updateProfile()`. The answer goes into the state with `St.usePlayer()`, so the new name and look are used in every scene. **Cancel** or Esc puts the old look back.
 5. The email, major and level are shown but cannot be changed here.
 
 ## How the "agents" work
@@ -263,7 +289,8 @@ The report describes several AI agents. In this prototype they are simple rules 
 
 - Realm colours are never written into a component. They come from the `--realm-*` CSS variables set by `src/data/realms.js`.
 - 3D models are stored as `.gltf.json` so the game works on hosts with strict security rules.
-- Everything is saved in the browser. Adding `?reset` to the address clears it.
+- Everything is saved in the browser by `src/services/mock-database.js`. Adding `?reset` to the address puts the sample data back.
+- Logging out from the HUD, either map or the portal goes through `logout()` in `app.js`, which calls `authService.logout()` and returns to the title screen.
 - The guides' portraits are not image files. `portrait.js` renders them from the 3D characters when the game runs. `?lineup=guides` shows both guides, and `?lineup=guides-realms` shows the Hint Guide in all six realms.
 - The guide dialogue follows the system's reduced-motion setting: no typewriter and no shimmer.
 - In the browser console, `GX.title()`, `GX.setup()`, `GX.worldMap()` and `GX.district('ds201','c1')` jump straight to a mode. `GX.enterLibrary()` and `GX.leaveLibrary()` go through the library door from a district. `GX.house()` opens the house and `GX.editProfile()` opens it with the profile editor. This is handy for demos.
