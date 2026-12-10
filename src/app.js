@@ -20,6 +20,7 @@ import * as Panels from './ui/panels.js';
 import * as Missions from './ui/missions.js';
 import { chapterShelf, studyDesk } from './ui/library-panels.js';
 import { openProfileEditor } from './ui/profile-editor.js';
+import { openAuthScreen } from './ui/auth-screen.js';
 import { profileDesign } from './art/human.js';
 import { openPortal } from './portal/portal.js';
 
@@ -117,7 +118,7 @@ export function title() {
     clearUI(); G.mode = 'title';
     const studio = await createStudio({ mode: 'title', body: St.state().profile.body || 'm', major: St.state().profile.major || 'se', engine: G.engine });
     G.engine.setStage(studio); G.stage = studio;
-    Screens.auth({ onDone: (r) => routeAfterLogin(r.role), studio });
+    openAuthScreen({ onDone: (r) => routeAfterLogin(r.role), studio });
   }, '');
 }
 export function setup() {
@@ -137,7 +138,7 @@ export function worldMap(focusId) {
     G.input.onTap = null; // the map handles its own clicks/taps
     // Clicking a realm no longer opens a list beside the map: it flies you into the
     // realm's own map, where each course is a place you can see (see realmMap).
-    Screens.mapUI({ map, onRealm: (id) => realmMap(id), onHome: () => G.course ? district(G.course, G.ch) : null });
+    Screens.mapUI({ map, onRealm: (id) => realmMap(id), onHome: () => G.course ? district(G.course, G.ch) : null, onSettings: openSettings });
     if (focusId) setTimeout(() => map.focus(focusId), 300);
   }, '', { place: 'The College', region: 'Six realms, one academy', kind: 'map' });
 }
@@ -172,7 +173,7 @@ export function realmMap(majorId) {
     });
     G.engine.setStage(map, { bloom: 0.18, bloomThreshold: 0.9, bloomRadius: 0.4 }); G.stage = map;
     G.input.onTap = null;
-    Screens.realmMapUI({ map, realm, major, areas, onCourse: (id) => openCourse(id), onBack: () => worldMap(majorId) });
+    Screens.realmMapUI({ map, realm, major, areas, onCourse: (id) => openCourse(id), onBack: () => worldMap(majorId), onSettings: openSettings });
   }, '', { place: realm.name, region: realm.world.name, kind: 'map' });
 }
 export async function openCourse(courseId) {
@@ -358,6 +359,8 @@ export function portal(role) {
   }, role === 'admin' ? 'Opening the Admin portal' : 'Opening the Instructor portal');
 }
 export function logout() { St.logout(); title(); }
+/** Settings can be opened from the maps too, so the language and Log out are always in reach. */
+export function openSettings() { Panels.settings({ onLogout: logout }); }
 
 /* ---------------- break reminder (FR6.10) ---------------- */
 function checkBreak() {

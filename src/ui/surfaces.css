@@ -75,6 +75,8 @@
 .input { min-height: var(--control); padding: 0 var(--space-4); border-radius: var(--radius-field); }
 textarea.input { padding: var(--space-3) var(--space-4); line-height: 1.5; resize: vertical; }
 .ferr:empty { display: none; }
+/* a toggle keeps its own width under its label */
+.field > .seg { justify-self: start; }
 
 /* ---------- small labels ---------- */
 .chip, .ribbon { border-radius: var(--radius-pill); }
@@ -88,6 +90,10 @@ textarea.input { padding: var(--space-3) var(--space-4); line-height: 1.5; resiz
 .grid3 { gap: var(--space-4); }
 
 /* ---------- HUD and top bars ---------- */
+.map-tools { top: var(--space-4); left: var(--space-4); gap: var(--space-2); }
+.setup-panel { max-height: 92vh; overflow: auto; }
+/* the main button stays in sight while the choices above it scroll */
+.setup-panel > .btn { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -10px 18px 6px rgba(9, 9, 14, 0.9); }
 .hud-top { top: var(--space-4); left: var(--space-4); right: var(--space-4); align-items: center; gap: var(--space-3); }
 .me { border-radius: var(--radius-pill); }
 .hud-realm { border-radius: var(--radius-pill); }
@@ -116,6 +122,16 @@ pre.code, .kn-canvas, .portrait, .bubble { border-radius: var(--radius-card); }
 
 @media (max-width: 1100px) {
   .hbtn { width: 42px; height: 42px; }
+  /* the map's name drops under the buttons in the corner */
+  .map-title { top: 68px; }
+}
+/* wide windows: the setup panel is wide enough for two realm cards side by side */
+@media (min-width: 1500px) {
+  .setup { grid-template-columns: 1fr minmax(400px, 760px); }
+}
+/* medium windows: the explorer stays in view beside a narrower setup panel */
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: landscape) {
+  .setup { grid-template-columns: 1fr minmax(360px, 440px); gap: var(--space-4); padding: var(--space-4); overflow: hidden; }
 }
 @media (max-width: 900px), (orientation: portrait) {
   .panel { padding: var(--space-4); }

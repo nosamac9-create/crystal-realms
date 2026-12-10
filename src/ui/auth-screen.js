@@ -1,0 +1,169 @@
+import './auth-screen.css';
+import { el, ui, esc } from './dom.js';
+import * as St from '../state.js';
+
+/* The account panel on the title screen: log in, create an account and reset
+   a forgotten password (FR1.1, FR1.2, FR1.4). The accounts are mocked in
+   state.js, so no email is really sent. */
+
+const DEMO_ACCOUNTS = [
+  { label: 'Player', email: 'sam@uj.edu.sa', password: 'crystal1' },
+  { label: 'Admin', email: 'admin@uj.edu.sa', password: 'admin123' },
+  { label: 'Instructor', email: 'instructor@uj.edu.sa', password: 'teach123' },
+];
+// the button shows a waiting label for this long, as it will when a server answers
+const WAIT = 450;
+
+function field({ name, label, type = 'text', value = '', error = '', hint = '', autocomplete = 'off' }) {
+  const note = error ? `<span class="ferr" id="auth-${name}-note" role="alert">${esc(error)}</span>`
+    : hint ? `<span class="small muted" id="auth-${name}-note">${esc(hint)}</span>` : '';
+  return `<div class="field"><label for="auth-${name}">${label}</label>
+    <input id="auth-${name}" name="${name}" class="input ${error ? 'err' : ''}" type="${type}" value="${esc(value)}"
+      autocomplete="${autocomplete}" ${note ? `aria-describedby="auth-${name}-note"` : ''} ${error ? 'aria-invalid="true"' : ''}>${note}</div>`;
+}
+
+const tabs = (active) => `<div class="tabs" role="tablist">
+  <button type="button" role="tab" aria-selected="${active === 'login'}" data-go="login">Log in</button>
+  <button type="button" role="tab" aria-selected="${active === 'register'}" data-go="register">Create account</button></div>`;
+
+const VIEWS = {
+  login: ({ values, errs, offerReset }) => `${tabs('login')}<form class="stack" novalidate>
+    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errs.email, autocomplete: 'email' })}
+    ${field({ name: 'password', label: 'Password', type: 'password', value: values.password, error: errs.password, autocomplete: 'current-password' })}
+    ${offerReset ? '<div class="card hl auth-note">Forgot it? <button type="button" class="link" data-go="reset-request">Reset your password</button></div>' : ''}
+    <button class="btn gold" type="submit" data-wait="Logging in…">Log in</button>
+    <button type="button" class="link" data-go="reset-request">Forgot your password?</button>
+    <div class="demo-accounts"><span class="small muted">Demo accounts</span>
+      ${DEMO_ACCOUNTS.map((a, i) => `<button type="button" class="btn xs paper" data-demo="${i}">${a.label}</button>`).join('')}</div>
+  </form>`,
+
+  register: ({ values, errs }) => `${tabs('register')}<form class="stack" novalidate>
+    ${field({ name: 'name', label: 'Name', value: values.name, error: errs.name, autocomplete: 'name' })}
+    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errs.email, autocomplete: 'email' })}
+    ${field({ name: 'password', label: 'Password', type: 'password', value: values.password, error: errs.password, hint: 'At least 8 characters.', autocomplete: 'new-password' })}
+    ${errs.email?.includes('already registered') ? '<div class="card hl auth-note">Already have an account? <button type="button" class="link" data-go="login">Log in instead</button></div>' : ''}
+    <button class="btn gold" type="submit" data-wait="Creating your account…">Create account</button>
+    <p class="small muted">This makes a player-learner account. Admin and Instructor accounts are created by an Admin.</p>
+  </form>`,
+
+  'reset-request': ({ values, errs }) => `<form class="stack" novalidate>
+    <h2>Reset your password</h2>
+    <p class="muted">Enter the email you registered with. We will send you a link to choose a new password.</p>
+    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errs.email, autocomplete: 'email' })}
+    <button class="btn gold" type="submit" data-wait="Sending…">Send reset link</button>
+    <button type="button" class="link" data-go="login">Back to log in</button>
+  </form>`,
+
+  'reset-sent': ({ values }) => `<div class="stack">
+    <h2>Check your email</h2>
+    <div class="card hl" role="status">If <b>${esc(values.email)}</b> has an account, a reset link is on its way. The link works once.</div>
+    <p class="small muted">This is a demo, so no email is really sent. Use the button below in place of the link.</p>
+    <button type="button" class="btn gold" data-go="reset-new">Open the reset link</button>
+    <button type="button" class="link" data-go="login">Back to log in</button>
+  </div>`,
+
+  'reset-new': ({ values, errs }) => (errs.link ? `<div class="stack">
+    <h2>This link does not work</h2>
+    <div class="card auth-note"><span class="ferr" role="alert">${esc(errs.link)}</span></div>
+    <button type="button" class="btn gold" data-go="reset-request">Ask for a new link</button>
+    <button type="button" class="link" data-go="login">Back to log in</button>
+  </div>` : `<form class="stack" novalidate>
+    <h2>Choose a new password</h2>
+    <p class="muted">For <b>${esc(values.email)}</b>.</p>
+    ${field({ name: 'password', label: 'New password', type: 'password', error: errs.password, hint: 'At least 8 characters.', autocomplete: 'new-password' })}
+    ${field({ name: 'repeat', label: 'Repeat the new password', type: 'password', error: errs.repeat, autocomplete: 'new-password' })}
+    <button class="btn gold" type="submit" data-wait="Saving…">Save new password</button>
+    <button type="button" class="link" data-go="login">Back to log in</button>
+  </form>`),
+
+  'reset-done': () => `<div class="stack">
+    <h2>Password changed</h2>
+    <div class="card hl" role="status">Your new password is saved. Log in with it now.</div>
+    <button type="button" class="btn gold" data-go="login">Go to log in</button>
+  </div>`,
+};
+
+/**
+ * @param {object} options
+ * @param {(result: { role: string }) => void} options.onDone  called after a log-in or a new account
+ * @param {object} [options.studio]  the title scene, so the character can cheer
+ */
+export function openAuthScreen({ onDone, studio }) {
+  const root = el(`<div class="auth">
+    <div class="auth-intro"><div class="title-art">Crystal<br><em>Realms</em></div>
+      <p class="lede">Explore the College, meet the villagers, and bring every knowledge crystal back to full light.</p></div>
+    <div class="panel auth-panel"></div>
+  </div>`);
+  ui().appendChild(root);
+  const panel = root.querySelector('.auth-panel');
+  let view = 'login';
+  const values = {};
+
+  function show(nextView, extra = {}) {
+    view = nextView;
+    panel.innerHTML = VIEWS[view]({ values, errs: {}, ...extra });
+    (panel.querySelector('.input.err') || panel.querySelector('.input'))?.focus();
+  }
+
+  // Each view's form hands its fields to the matching mock function in state.js.
+  const SUBMIT = {
+    login() {
+      const result = St.login(values);
+      if (result.errs) return show('login', { errs: result.errs, offerReset: result.offerReset });
+      finish(result.role);
+    },
+    register() {
+      const result = St.register(values);
+      if (result.errs) return show('register', { errs: result.errs });
+      finish('player');
+    },
+    'reset-request'() {
+      const result = St.requestPasswordReset(values.email);
+      show(result.errs ? 'reset-request' : 'reset-sent', { errs: result.errs || {} });
+    },
+    'reset-new'() {
+      const result = St.resetPassword(values.password, values.repeat);
+      values.password = ''; values.repeat = '';
+      show(result.errs ? 'reset-new' : 'reset-done', { errs: result.errs || {} });
+    },
+  };
+
+  function finish(role) {
+    studio?.cheer();
+    setTimeout(() => onDone({ role }), 500);
+  }
+
+  function readFields() {
+    for (const input of panel.querySelectorAll('input[name]')) {
+      values[input.name] = input.type === 'password' ? input.value : input.value.trim();
+    }
+  }
+
+  function go(nextView) {
+    readFields();
+    values.password = ''; values.repeat = '';
+    if (nextView === 'reset-new' && !St.resetLinkWorks()) {
+      return show('reset-new', { errs: { link: 'This reset link is not valid. No account uses that email, or the link was already used.' } });
+    }
+    show(nextView);
+  }
+
+  panel.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-go]');
+    if (link) return go(link.dataset.go);
+    const demo = event.target.closest('[data-demo]');
+    if (demo) {
+      const { email, password } = DEMO_ACCOUNTS[+demo.dataset.demo];
+      Object.assign(values, { email, password });
+      show('login');
+    }
+  });
+  panel.addEventListener('submit', (event) => {
+    event.preventDefault();
+    readFields();
+    const button = panel.querySelector('button[type=submit]');
+    button.disabled = true; button.textContent = button.dataset.wait;
+    setTimeout(SUBMIT[view], WAIT);
+  });
+  show('login');
+}

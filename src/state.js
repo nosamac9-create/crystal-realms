@@ -74,6 +74,7 @@ export function login({ email, password }) {
   const a = S.accounts.find((x) => x.email === email.toLowerCase());
   if (!a) return { errs: { email: 'No account uses this email. Check it or create an account.' } };
   if (a.password !== password) return { errs: { password: 'That password is not right.' }, offerReset: true };
+  if (a.disabled) return { errs: { email: 'This account has been disabled. Ask an Admin for help.' } };
   if (a.role === 'player' && a.email !== S.session?.email) switchTo(a.email, a.email === 'sam@uj.edu.sa' ? () => { const f = fresh(); return Object.fromEntries(PROGRESS_KEYS.map((k) => [k, f[k]])); } : null);
   S.session = { email: a.email, role: a.role, name: a.name };
   S.playStart = Date.now(); S.breakShown = false;
@@ -81,6 +82,73 @@ export function login({ email, password }) {
 }
 export function logout() { if (S.session?.role === 'player') { S.saves ??= {}; S.saves[S.session.email] = Object.fromEntries(PROGRESS_KEYS.map((k) => [k, S[k]])); S.lastPlayer = S.session.email; } S.session = null; save(); }
 export const account = () => S.accounts.find((a) => a.email === S.session?.email);
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const validEmail = (email) => EMAIL_SHAPE.test(email || '');
+const findAccount = (email) => S.accounts.find((a) => a.email === (email || '').trim().toLowerCase());
+
+// Checks a new password and its repeat. Returns the problems found, by field.
+function passwordProblems(password, repeat) {
+  const errs = {};
+  if ((password || '').length < 8) errs.password = 'Use at least 8 characters.';
+  if (repeat !== password) errs.repeat = 'The two passwords are not the same.';
+  return errs;
+}
+
+/* ---------------- forgotten password (FR1.4), mocked: no email is really sent ---------------- */
+/** Step 1: ask for a reset link. The answer is the same whether the email has an account or not. */
+export function requestPasswordReset(email) {
+  if (!validEmail(email)) return { errs: { email: 'Enter a valid email address, like name@uj.edu.sa.' } };
+  S.resetRequest = { email: email.trim().toLowerCase(), used: false };
+  save(); return { ok: true };
+}
+/** True when the last reset link was asked for a real account and has not been used yet. */
+export const resetLinkWorks = () => !!S.resetRequest && !S.resetRequest.used && !!findAccount(S.resetRequest.email);
+/** Step 2: the person opened the link and chose a new password. */
+export function resetPassword(password, repeat) {
+  if (!resetLinkWorks()) return { errs: { link: 'This reset link is not valid any more. Ask for a new one.' } };
+  const errs = passwordProblems(password, repeat);
+  if (Object.keys(errs).length) return { errs };
+  findAccount(S.resetRequest.email).password = password;
+  S.resetRequest.used = true;
+  save(); return { ok: true, email: S.resetRequest.email };
+}
+
+/* ---------------- staff accounts (FR15.10, FR1.5): only an Admin can make them ---------------- */
+export const staffAccounts = () => S.accounts.filter((a) => a.role !== 'player');
+export function createStaffAccount({ name, email, role, password }) {
+  const errs = {};
+  if (!name?.trim()) errs.name = 'Enter the person\'s name.';
+  if (!validEmail(email)) errs.email = 'Enter a valid email address, like name@uj.edu.sa.';
+  else if (findAccount(email)) errs.email = 'An account already uses this email.';
+  if (!['admin', 'instructor'].includes(role)) errs.role = 'Choose Admin or Instructor.';
+  if ((password || '').length < 8) errs.password = 'Use at least 8 characters.';
+  if (Object.keys(errs).length) return { errs };
+  S.accounts.push({ email: email.trim().toLowerCase(), password, name: name.trim(), role });
+  save(); return { ok: true };
+}
+const activeAdmins = () => S.accounts.filter((a) => a.role === 'admin' && !a.disabled).length;
+/** The last Admin who can still log in cannot be disabled. */
+export const canDisable = (a) => !(a.role === 'admin' && !a.disabled && activeAdmins() === 1);
+export function setAccountDisabled(email, disabled) {
+  const a = findAccount(email);
+  if (!a || (disabled && !canDisable(a))) return { errs: { email: 'At least one Admin must stay active.' } };
+  a.disabled = disabled;
+  save(); return { ok: true };
+}
+/** A staff member changes their own name. */
+export function renameOwnAccount(name) {
+  if (!name?.trim()) return { errs: { name: 'Enter your name.' } };
+  account().name = name.trim(); S.session.name = name.trim();
+  save(); return { ok: true };
+}
+export function changeOwnPassword({ current, password, repeat }) {
+  const errs = passwordProblems(password, repeat);
+  if (account().password !== current) errs.current = 'That is not your current password.';
+  if (Object.keys(errs).length) return { errs };
+  account().password = password;
+  save(); return { ok: true };
+}
 
 /* ---------------- learner model helpers ---------------- */
 export function conceptState(id) {

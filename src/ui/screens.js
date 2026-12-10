@@ -7,69 +7,12 @@ import { realmCard, emblem, pillarRow, scopeRealm } from './realm-ui.js';
 import { applyRealmTheme } from '../data/realms.js';
 import { fillGuideSlots, guideRealmKey } from './guide-plate.js';
 
-/* ---------------- Start screen: log in / create account / reset password (FR1.1–1.4, UC-01) ---------------- */
-export function auth({ onDone, studio }) {
-  const root = el(`<div class="auth">
-    <div class="intro" style="align-self:start;padding-top:2vh">
-      <div class="title-art">Crystal<br><em>Realms</em></div>
-      <p style="margin-top:18px;max-width:30ch;font-size:20px;font-weight:500;color:#f3ead8;text-shadow:0 1px 3px rgba(0,0,0,.75)">Explore the College, meet the villagers, and bring every knowledge crystal back to full light.</p>
-    </div>
-    <div class="panel" style="align-self:center" id="authPanel"></div>
-  </div>`);
-  ui().appendChild(root);
-  const P = root.querySelector('#authPanel');
-  let tab = 'login';
-  const render = (errs = {}, vals = {}, note = '') => {
-    if (tab === 'reset') {
-      P.innerHTML = `<div class="stack"><h2>Reset your password</h2><p class="muted">Enter the email you registered with. We'll send you a link to choose a new password.</p>
-        <div class="field"><label for="re">Email</label><input id="re" class="input ${errs.email ? 'err' : ''}" type="email" value="${esc(vals.email || '')}" autocomplete="email">${errs.email ? `<span class="ferr">${errs.email}</span>` : ''}</div>
-        ${note ? `<div class="card hl">${note}</div>` : ''}
-        <button class="btn gold" data-a="send">Send reset link</button><button class="link" data-a="back">Back to log in</button></div>`;
-      return;
-    }
-    P.innerHTML = `<div class="tabs" role="tablist"><button role="tab" aria-selected="${tab === 'login'}" data-t="login">Log in</button><button role="tab" aria-selected="${tab === 'register'}" data-t="register">Create account</button></div>
-      <form class="stack" novalidate>
-        ${tab === 'register' ? `<div class="field"><label for="nm">Name</label><input id="nm" class="input ${errs.name ? 'err' : ''}" value="${esc(vals.name || '')}" autocomplete="name">${errs.name ? `<span class="ferr">${errs.name}</span>` : ''}</div>` : ''}
-        <div class="field"><label for="em">Email</label><input id="em" class="input ${errs.email ? 'err' : ''}" type="email" value="${esc(vals.email ?? (tab === 'login' ? 'sam@uj.edu.sa' : ''))}" autocomplete="email">${errs.email ? `<span class="ferr">${errs.email}</span>` : ''}</div>
-        <div class="field"><label for="pw">Password</label><input id="pw" class="input ${errs.password ? 'err' : ''}" type="password" value="${esc(vals.password ?? (tab === 'login' ? 'crystal1' : ''))}" autocomplete="${tab === 'login' ? 'current-password' : 'new-password'}">${errs.password ? `<span class="ferr">${errs.password}</span>` : ''}${tab === 'register' ? '<span class="small muted">At least 8 characters.</span>' : ''}</div>
-        ${note}
-        <button class="btn ${tab === 'login' ? '' : 'gold'}" type="submit">${tab === 'login' ? 'Log in' : 'Create account'}</button>
-        ${tab === 'login' ? '<button type="button" class="link" data-a="reset">Forgot your password?</button>' : ''}
-        <p class="small muted">One log-in for player-learners, instructors and admins — your role decides where you go. Demo: <b>sam@uj.edu.sa</b> / crystal1 · <b>admin@uj.edu.sa</b> / admin123 · <b>instructor@uj.edu.sa</b> / teach123</p>
-      </form>`;
-  };
-  render();
-  P.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-t]')?.dataset.t; if (t) { tab = t; render(); return; }
-    const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'reset') { tab = 'reset'; render({}, { email: P.querySelector('#em')?.value }); }
-    if (a === 'back') { tab = 'login'; render(); }
-    if (a === 'send') {
-      const email = P.querySelector('#re').value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return render({ email: 'Enter a valid email address.' }, { email });
-      render({}, { email }, `<b>Check your inbox.</b> If ${esc(email)} has an account, a reset link is on its way. The link works once.`);
-    }
-  });
-  P.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const vals = { name: P.querySelector('#nm')?.value, email: P.querySelector('#em').value.trim(), password: P.querySelector('#pw').value };
-    const r = tab === 'login' ? St.login(vals) : St.register(vals);
-    if (r.errs) {
-      const dup = r.errs.email?.includes('already registered');
-      const note = r.offerReset ? '<div class="card hl">Forgot it? <button type="button" class="link" data-a="reset">Reset your password</button></div>' : dup ? '<div class="card hl">Already have an account? <button type="button" class="link" data-t="login">Log in instead</button></div>' : '';
-      return render(r.errs, vals, note);
-    }
-    studio?.cheer();
-    setTimeout(() => onDone({ role: tab === 'login' ? r.role : 'player' }), 500);
-  });
-}
-
 /* ---------------- Character, language and major (FR2.1, FR3.2) ---------------- */
 export function setup({ studio, onDone }) {
   const S = St.state();
   const v = { body: S.profile.body || 'm', name: S.profile.displayName || '', lang: S.profile.lang || 'en', major: S.profile.major || 'se' };
-  const root = el(`<div class="setup"><div></div><div class="panel stack" style="max-height:92vh;overflow:auto">
-    <div><span class="ribbon">Step 1 of 1</span><h2 style="margin-top:8px">Create your explorer</h2><p class="muted">You can change these later in Settings.</p></div>
+  const root = el(`<div class="setup"><div></div><div class="panel stack setup-panel">
+    <div><h2>Create your explorer</h2><p class="muted">You choose these once, on your first visit. You can change them later from your profile and Settings.</p></div>
     <div class="field"><label>Character</label><div class="pick"><button data-b="m" aria-pressed="${v.body === 'm'}">Male</button><button data-b="f" aria-pressed="${v.body === 'f'}">Female</button></div><span class="small muted">Drag the character to turn them around.</span></div>
     <div class="field"><label for="dn">Display name</label><input id="dn" class="input" value="${esc(v.name)}" maxlength="20"><span class="ferr" id="dnErr"></span></div>
     <div class="field"><label>Hints and explanations in</label><div class="seg" role="group"><button data-l="en" aria-pressed="${v.lang === 'en'}">English</button><button data-l="ar" aria-pressed="${v.lang === 'ar'}">العربية</button></div><span class="small muted">Missions stay in English, the language of your exams. Technical terms stay in English in Arabic hints.</span></div>
@@ -110,27 +53,29 @@ export function setup({ studio, onDone }) {
 }
 
 /* ---------------- The College map: pick a realm, fly into it (FR3.1, 3.2) ---------------- */
-export function mapUI({ map, onRealm, onHome }) {
+export function mapUI({ map, onRealm, onHome, onSettings }) {
   const S = St.state();
   const root = el(`<div class="map-ui">
     <div class="map-title"><div class="title-art">The College</div><p style="color:#f3ead8;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.75)">Six realms, one academy. Tap a realm to fly in.</p></div>
-    <div class="map-tools">${S.courses && Object.keys(S.courses).length ? '<button class="btn sm paper" id="back">Back to my district</button>' : ''}<button class="btn sm paper" id="all">See all realms</button></div>
+    <div class="map-tools">${S.courses && Object.keys(S.courses).length ? '<button class="btn sm paper" id="back">Back to my district</button>' : ''}<button class="btn sm paper" id="all">See all realms</button><button class="btn sm paper" id="settings">${icons.gear().replace('<svg', '<svg width="18" height="18"')} Settings</button></div>
   </div>`);
   ui().appendChild(root);
   root.querySelector('#back')?.addEventListener('click', onHome);
   root.querySelector('#all').addEventListener('click', () => map.overview());
+  root.querySelector('#settings').addEventListener('click', onSettings);
   // clicking a realm island flies the camera in, then hands over to its own map
   map.onPick = (id) => setTimeout(() => onRealm(id), 620);
 }
 
 /* ---------------- One realm's map: areas, states, and the way in (FR3.2, 3.6, 3.7) ---------------- */
 let hoverCard = null;
-export function realmMapUI({ map, realm, major, areas, onCourse, onBack }) {
+export function realmMapUI({ map, realm, major, areas, onCourse, onBack, onSettings }) {
   const S = St.state();
   const mine = major.id === S.profile.major;
   const root = el(`<div class="map-ui realm-map-ui">
     <div class="map-tools">
       <button class="btn sm paper" id="back">${icons.map().replace('<svg', '<svg width="18" height="18"')} College map</button>
+      <button class="btn sm paper" id="settings">${icons.gear().replace('<svg', '<svg width="18" height="18"')} Settings</button>
     </div>
     <div class="realm-side">
     <div class="realm-banner panel">
@@ -160,6 +105,7 @@ export function realmMapUI({ map, realm, major, areas, onCourse, onBack }) {
   ui().appendChild(root);
   scopeRealm(root, realm);
   root.querySelector('#back').addEventListener('click', onBack);
+  root.querySelector('#settings').addEventListener('click', onSettings);
   root.querySelectorAll('[data-c]').forEach((b) => {
     b.addEventListener('click', () => onCourse(b.dataset.c));
     // hovering the list lights the area on the map, and the other way round

@@ -17,6 +17,17 @@ import { GFX, softShadow } from '../engine/quality.js';
 
 /* A sunlit forest glade behind the start screen and the character setup:
    the explorer stands on an old stone dais at the edge of the college woods. */
+// The low sun in the glade is strong enough to turn the Tutor Guide's ivory robe
+// pure white, so the guide's own colours are toned down in this scene only.
+function shadeForLowSun(guide) {
+  guide.traverse((part) => {
+    // the glowing gems keep their light
+    if (!part.isMesh || part.material.emissive?.getHex() > 0) return;
+    part.material = part.material.clone();
+    part.material.color.multiplyScalar(0.42);
+  });
+}
+
 export async function createStudio({ mode = 'title', body = 'm', major = 'se', engine } = {}) {
   const X = GLADE;
   // every realm's uniform in both cuts, so switching realm in setup is instant
@@ -88,6 +99,7 @@ export async function createStudio({ mode = 'title', body = 'm', major = 'se', e
   let shownBody = body, shownMajor = major;
   let hero = buildHuman({ design: fitFor(body, major) }); hero.position.y = 0.31; scene.add(hero);
   const tutor = makeGuide('tutor'); tutor.position.set(3.2, H(3.2, -2.6), -2.6); tutor.rotation.y = -0.5; scene.add(tutor);
+  shadeForLowSun(tutor);
   // on campus the companion is the player's own realm's animal
   let hint = companionForMajor(major); hint.scale.setScalar(1.4); scene.add(hint);
   await texturesReady();
