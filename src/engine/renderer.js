@@ -110,9 +110,10 @@ export class Engine {
       this.stage.resize?.(w, h);
     }
   }
-  setStage(stage, { bloom = 0.26, bloomRadius = 0.9, bloomThreshold = 0.80 } = {}) {
+  // keepPrevious leaves the old stage alive, for stepping indoors and coming back out to it
+  setStage(stage, { bloom = 0.26, bloomRadius = 0.9, bloomThreshold = 0.80, keepPrevious = false } = {}) {
     this.renderer.toneMappingExposure = stage.exposure ?? 1.0;
-    if (this.stage && this.stage !== stage) this.stage.dispose?.();
+    if (this.stage && this.stage !== stage && !keepPrevious) this.stage.dispose?.();
     this.stage = stage;
     const { scene, camera } = stage;
     // BOTH ping-pong targets must carry the same sample count: EffectComposer draws the

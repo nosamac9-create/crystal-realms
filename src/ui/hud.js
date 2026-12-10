@@ -4,7 +4,7 @@ import { courseById, MISSION_NAMES, conceptById } from '../data/content.js';
 import { realmById } from '../data/realms.js';
 import { emblem, scopeRealm } from './realm-ui.js';
 import * as Panels from './panels.js';
-import { G, realmMap, house, logout } from '../app.js';
+import { G, realmMap, house, logout, enterLibrary } from '../app.js';
 
 // In-district HUD: player medallion + XP, compass with quest bearings, quest tracker, menu buttons, interaction prompt.
 export class Hud {
@@ -31,7 +31,7 @@ export class Hud {
       <div class="place"><span class="small muted">${esc(courseById(courseId).code)} · ${esc(courseById(courseId).name)}</span><b>${esc(ch.name)} district</b></div>
       <div class="tracker" aria-label="Recommended missions"></div>
       <div class="prompt" style="display:none"></div>
-      <div class="keyhelp">${G.input.isTouch ? 'Drag to look · Joystick to move' : 'WASD move · Shift run · Space jump · Drag to look · E interact'}</div>
+      <div class="keyhelp">${G.input.isTouch ? 'Drag to look · Joystick to move' : 'WASD move · Shift run<span class="outdoors-only"> · Space jump</span> · Drag to look · E interact'}</div>
     </div>`);
     ui().appendChild(this.root);
     // when the district belongs to another realm, accent just the location plate
@@ -44,7 +44,7 @@ export class Hud {
       const map = {
         hub: () => Panels.hub(courseId, G.quests),
         knowledge: () => Panels.knowledge(courseId),
-        library: () => Panels.library(courseId),
+        library: () => enterLibrary(),
         planner: () => Panels.planner(courseId),
         friends: () => Panels.friends(),
         leader: () => Panels.leaderboards(courseId),
@@ -76,6 +76,13 @@ export class Hud {
     this.promptEl.onclick = () => n.action();
   }
   hide(h) { this.root.style.display = h ? 'none' : ''; }
+  // Show another place name while the player is indoors; call with nothing to put the district back.
+  setPlace(name, detail) {
+    const plate = this.root.querySelector('.place');
+    this.outsidePlace ??= plate.innerHTML;
+    plate.innerHTML = name ? `<span class="small muted">${esc(detail)}</span><b>${esc(name)}</b>` : this.outsidePlace;
+    this.root.classList.toggle('indoors', !!name);
+  }
   tick = () => {
     if (!this.root.isConnected) return;
     const st = this.stage;

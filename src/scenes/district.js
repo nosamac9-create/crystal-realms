@@ -19,6 +19,7 @@ import { loadKits, kitHouse, scatter, clusterPoints, THEMES } from '../engine/ki
 import { GFX, softShadow } from '../engine/quality.js';
 import { buildRealm, buildRealmLandmarks, hasRealmWorld, hasRealmLandmarks, hasRealmArch, realmBuilding, realmMood } from './realm-world.js';
 import { realmByBiome } from '../data/realms.js';
+import { loadLibraryProps } from '../art/library-props.js';
 
 /* A walkable district: one chapter of a course, dressed in its country's landscape. */
 export async function createDistrict({ engine, input, biome, chapter, crystals, quests, profile, bossOpen, labelsEl, hooks }) {
@@ -133,6 +134,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   // Buildings along the path. Realms with their own architecture (see realm-world.js)
   // replace the medieval kit entirely; the rest still assemble kit houses per theme.
   await kitsP;
+  const libraryProp = await loadLibraryProps(realm);
   const realmArch = hasRealmArch(realm.key) ? realm.key : null;
   const houseSpots = [[-13, 18, 0.5], [14, 14, -0.6], [-16, -14, 0.9], [16, -18, -0.9], [-24, 4, 1.4], [24, 2, -1.4]];
   const libSpot = [-15, -1, Math.PI / 2];
@@ -148,9 +150,16 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
     const grp = h.group;
     const yy = Math.min(H(x - 2, z - 2), H(x + 2, z + 2), H(x, z), H(x - 2, z + 2), H(x + 2, z - 2)) - 0.05;
     grp.position.set(x, yy, z); grp.rotation.y = ry;
-    if (isLib && !realmArch) addSign(grp, 'Library', h.hd);
-    scene.add(grp); builtHouses.push({ grp, x, z, isLib });
+    scene.add(grp); grp.updateMatrixWorld(true); builtHouses.push({ grp, x, z, isLib, doorZ: h.hd + PORCH });
     physics.addBox(x, yy, z, h.hw, 2, h.hd, ry);
+    if (isLib) {
+      // the ground can be higher at the door than under the building, so the doorway is lifted to meet it
+      const front = grp.localToWorld(new THREE.Vector3(0, 0, h.hd + PORCH + 0.6));
+      const lift = Math.min(1.6, Math.max(0, H(front.x, front.z) - yy - 0.1));
+      addLibraryEntrance(grp, libraryProp, h.hd + PORCH, lift);
+      const porch = grp.localToWorld(new THREE.Vector3(0, 0, h.hd + PORCH / 2));
+      physics.addBox(porch.x, yy, porch.z, 2.1, 2, PORCH / 2 + 0.1, ry);
+    }
     block(x, z, Math.max(h.hw, h.hd) * 1.6);
   });
   const library = builtHouses.find((b) => b.isLib);
@@ -370,7 +379,10 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   interact.push({ pos: tutorPos, r: 3, label: 'Tutor Guide', verb: 'Ask', action: () => { hint.userData.cheer?.(1.5); hooks.onTutor(); } });
   interact.push({ pos: gatePos, r: 4.5, label: bossOpen ? 'Boss gate — open' : 'Boss gate — sealed', verb: bossOpen ? 'Enter' : 'Inspect', action: () => hooks.onBoss() });
   interact.push({ pos: wayPos, r: 3, label: 'Waystone — world map', verb: 'Travel', action: () => hooks.onMap() });
-  if (library) { const lp = new THREE.Vector3(library.x + 4.2, 0, library.z); lp.y = H(lp.x, lp.z); interact.push({ pos: lp, r: 3.4, label: 'Course library', verb: 'Enter', action: () => hooks.onLibrary() }); }
+  // the library door: press E in front of it, or just walk into it
+  const libraryDoor = library.grp.localToWorld(new THREE.Vector3(0, 0, library.doorZ + 1.4)); libraryDoor.y = H(libraryDoor.x, libraryDoor.z);
+  let doorArmed = true;
+  interact.push({ pos: libraryDoor, r: 2.6, label: 'Course library', verb: 'Enter', action: () => hooks.onLibrary() });
 
   /* ---------- labels (HTML) ---------- */
   labelsEl.innerHTML = '';
@@ -379,7 +391,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   crystalObjs.forEach((c) => addTag(c.obj, `<b>${c.name}</b><span class="pct">${c.locked ? 'Locked' : c.m + '%'}</span>${c.dim ? '<i>dimming</i>' : ''}`, c.dim ? 'dim' : c.locked ? 'locked' : '', 3.1));
   addTag(gate, bossOpen ? '<b>Boss gate</b><i>Open</i>' : '<b>Boss gate</b><i>Restore every crystal to open</i>', 'gate', 8.6);
   addTag(way, '<b>Waystone</b><i>World map</i>', '', 4.4);
-  if (library) addTag(library.grp, '<b>Course library</b>', 'lib', 7.5);
+  addTag(library.grp, '<b>Course library</b>', 'lib', 7.5);
 
   /* ---------- camera rig ---------- */
   let yaw = 0, pitch = 0.26, dist = 6.8, vy = 0, grounded = true;
@@ -389,10 +401,18 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   let near = null;
   let cutscene = null;
 
-  input.onTap = (e) => {
-    // tap on a villager / crystal on touch devices: interact if close
-    if (near) near.action();
-  };
+  // tap on a villager / crystal on touch devices: interact if close
+  const tapToUse = () => { if (near) near.action(); };
+  input.onTap = tapToUse;
+
+  // Coming back from the library: stand a few steps outside its door, facing away from it.
+  function stepOutOfLibrary() {
+    const outside = library.grp.localToWorld(new THREE.Vector3(0, 0, library.doorZ + 3.4));
+    outside.y = H(outside.x, outside.z);
+    player.position.copy(outside); ctl.teleport(outside);
+    player.rotation.y = library.grp.rotation.y;
+    doorArmed = false;
+  }
 
   const stage = {
     scene, camera, physics, exposure: X.exposure, grade: X.grade,
@@ -465,6 +485,10 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       hooks.onNear(near);
       if (input.keys.has('e') && near && !stage._eLatch) { stage._eLatch = true; near.action(); }
       if (!input.keys.has('e')) stage._eLatch = false;
+      // walking right up to the library door takes the player inside
+      const atDoor = library.grp.worldToLocal(tmp.copy(player.position));
+      if (atDoor.z > library.doorZ + 2.6 || Math.abs(atDoor.x) > 2.6) doorArmed = true;
+      else if (doorArmed && !cutscene && Math.abs(atDoor.x) < 0.9 && atDoor.z < library.doorZ + 0.75) { doorArmed = false; hooks.onLibrary(); }
 
       // labels
       const w = innerWidth, h = innerHeight;
@@ -489,6 +513,12 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       return out;
     },
     player, playerAnim: pAnim, villagers, crystals: crystalObjs, gate, tutor, realmKey,
+    // Off while the player is inside the library, on again when they step back out.
+    setActive(on) {
+      labelsEl.style.display = on ? '' : 'none';
+      input.onTap = on ? tapToUse : null;
+      if (on) stepOutOfLibrary();
+    },
     // A guide comes to the player while a dialogue is open. Returns the function that sends them away.
     summonGuide(kind) {
       const view = visits.arrive(kind, player, camera);
@@ -564,7 +594,22 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
 
 function faceTo(obj, p) { obj.rotation.y = Math.atan2(p.x - obj.position.x, p.z - obj.position.z); }
 
-function addSign(grp, text, hd = 2.2) {
+// The library's front: a stone porch with the door we modelled, two steps and a sign over it.
+// The porch stands out from the wall so it looks the same on every realm's building.
+const PORCH = 1.2;
+function addLibraryEntrance(building, prop, doorZ, lift) {
+  const entrance = new THREE.Group();
+  entrance.position.set(0, lift, doorZ);
+  for (const name of ['LibraryPorch', 'LibraryDoor']) entrance.add(prop(name));
+  const steps = prop('LibrarySteps'); steps.position.set(0, -0.2, 0.3); entrance.add(steps);
+  addSign(entrance, 'Library', -0.08, 4.5);
+  // a warm light over the doorway, so it can be found in the darker realms
+  const doorLight = new THREE.PointLight('#ffc98a', 7, 9, 1.6);
+  doorLight.position.set(0, 3.2, 1.5);
+  entrance.add(doorLight);
+  building.add(entrance);
+}
+function addSign(grp, text, hd = 2.2, height = 3.2) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5a3e2a'); gr.addColorStop(1, '#3e2a1c'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 256);
   for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(20,10,4,${0.08 + Math.random() * 0.1})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const y = Math.random() * 256; g.moveTo(0, y); g.bezierCurveTo(300, y + 8, 700, y - 8, 1024, y + 4); g.stroke(); }
@@ -572,7 +617,7 @@ function addSign(grp, text, hd = 2.2) {
   g.fillStyle = '#e8cf8a'; g.font = '600 120px "Cormorant Garamond", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 134);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = GFX.aniso;
   const m = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 0.08), [MAT.timber('#4a3424'), MAT.timber('#4a3424'), MAT.timber('#4a3424'), MAT.timber('#4a3424'), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), MAT.timber('#4a3424')]);
-  m.position.set(0, 3.2, hd + 0.12); m.castShadow = true; grp.add(m);
+  m.position.set(0, height, hd + 0.12); m.castShadow = true; grp.add(m);
 }
 function lectern() {
   const g = new THREE.Group(); const wood = MAT.planks('#7a5a3e');

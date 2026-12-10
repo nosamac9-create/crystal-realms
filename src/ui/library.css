@@ -1,0 +1,10 @@
+/* Walking through a door: a quick dip to black. */
+.door-fade { position: fixed; inset: 0; z-index: 45; display: none; opacity: 0; background: #0b0907; pointer-events: none; }
+
+/* The HUD while the player is inside a building: no compass and no jumping in a room. */
+.indoors .compass { visibility: hidden; }
+.indoors .outdoors-only { display: none; }
+
+/* One concept on a chapter bookshelf: name, mastery bar, practise button. */
+.shelf-concept { display: grid; grid-template-columns: minmax(0, 150px) 1fr auto; gap: 10px; align-items: center; }
+@media (max-width: 720px) { .shelf-concept { grid-template-columns: 1fr auto; } .shelf-concept .mbar { grid-column: 1 / -1; grid-row: 2; } }

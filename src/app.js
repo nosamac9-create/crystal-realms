@@ -7,6 +7,7 @@ import { createRealmMap } from './scenes/realm-map.js';
 import { createStudio } from './scenes/studio.js';
 import { createHouse } from './scenes/house.js';
 import { createEscapeRoom } from './scenes/escape.js';
+import { createLibrary } from './scenes/library.js';
 import { MAJORS, COURSES, CHAPTERS, courseById, majorById, coursesOf } from './data/content.js';
 import { realmById, applyRealmTheme } from './data/realms.js';
 import { emblem } from './ui/realm-ui.js';
@@ -17,6 +18,8 @@ import { Hud } from './ui/hud.js';
 import * as Screens from './ui/screens.js';
 import * as Panels from './ui/panels.js';
 import * as Missions from './ui/missions.js';
+import { chapterShelf, studyDesk } from './ui/library-panels.js';
+import { playerDesign } from './art/human.js';
 import { openPortal } from './portal/portal.js';
 
 /* Game controller: owns the engine and switches between modes (title, setup, map, district, house, escape room, portal). */
@@ -29,7 +32,7 @@ export async function boot() {
   G.engine = new Engine(document.getElementById('game'));
   G.input = new Input(document.getElementById('game'));
   setPortraitRenderer(G.engine.renderer);
-  window.G = G; window.GX = { district, worldMap, realmMap, house, escapeRoom, portal, setup, title, openCourse, startMission, Panels, bossGate, closeAll };
+  window.G = G; window.GX = { district, worldMap, realmMap, house, escapeRoom, portal, setup, title, openCourse, startMission, Panels, bossGate, closeAll, enterLibrary, leaveLibrary };
   // touch controls appear only on touch screens
   if (G.input.isTouch) {
     G.joy = mountJoystick(G.input, document.body); G.joy.style.display = 'none';
@@ -100,7 +103,11 @@ async function fade(fn, label = '', dest = null) {
   await gsap.to(cover, { opacity: 0, duration: 0.45 });
   cover.style.display = 'none';
 }
-function clearUI() { ui().innerHTML = ''; document.getElementById('labels').innerHTML = ''; G.hud = null; setTouch(false); }
+function clearUI() {
+  ui().innerHTML = ''; document.getElementById('labels').innerHTML = ''; G.hud = null; setTouch(false);
+  // the district that was waiting outside the library is not needed any more
+  if (G.outside) { G.outside.dispose(); G.outside = null; }
+}
 function setTouch(on) { if (G.joy) G.joy.style.display = on ? '' : 'none'; if (G.touchAct) G.touchAct.style.display = on ? '' : 'none'; }
 
 /* ---------------- modes ---------------- */
@@ -204,7 +211,7 @@ export function district(courseId, chId) {
         onTutor: () => Panels.tutor(courseId),
         onBoss: () => bossGate(courseId, ch.id),
         onMap: () => realmMap(course.home),
-        onLibrary: () => Panels.library(courseId, { onPersonal: (m) => startMission({ ...m, personal: true, course: courseId, ch: ch.id }) }),
+        onLibrary: () => enterLibrary(),
       },
     });
     G.engine.setStage(stage); G.stage = stage;
@@ -221,6 +228,8 @@ export function startMission(q) {
     // the quest lives in another district: travel there first
     return district(G.course, q.ch).then(() => setTimeout(() => startMission({ ...q, ch: G.ch }), 400));
   }
+  // missions are played outside, so step out of the library first
+  if (G.mode === 'library') return leaveLibrary().then(() => startMission(q));
   G.input.enabled = false; G.hud?.hide(true);
   Missions.run({ ...q, course: G.course, ch: G.ch }, { stage: G.stage, onClose: afterMission });
 }
@@ -241,6 +250,67 @@ function bossGate(courseId, chId) {
   const ch = CHAPTERS[courseId].find((c) => c.id === chId);
   const open = St.allRestored(courseId, chId) || S.courses[courseId].bossPassed.includes(chId);
   Panels.bossDialog(courseId, ch, open, { onEnter: () => startMission({ type: 'boss', concept: ch.concepts[0].id, ch: chId, kind: 'main', reason: 'Mixes every concept of this district.' }) });
+}
+
+/* ---------------- course library: walk in, walk out ---------------- */
+let doorFade, passingDoor = false;
+// A quick dip to black for walking through a door. No loading card.
+async function throughDoor(change) {
+  doorFade ??= document.body.appendChild(el('<div class="door-fade"></div>'));
+  passingDoor = true; G.input.enabled = false;
+  doorFade.style.display = 'block';
+  await gsap.to(doorFade, { opacity: 1, duration: 0.25 });
+  try { await change(); } catch (e) { console.error(e); toast('The door is stuck. Please try again.'); }
+  await gsap.to(doorFade, { opacity: 0, duration: 0.35 });
+  doorFade.style.display = 'none';
+  passingDoor = false; G.input.enabled = true;
+}
+
+// One entry per chapter bookshelf: its name, how far the player is, and what is waiting there.
+function libraryChapters(courseId) {
+  return CHAPTERS[courseId].map((chapter, i) => {
+    const locked = !St.isUnlocked(courseId, chapter.id);
+    const mastery = Math.round(chapter.concepts.reduce((sum, c) => sum + St.conceptState(c.id).m, 0) / chapter.concepts.length);
+    const waiting = G.quests.filter((q) => q.ch === chapter.id).length;
+    const note = locked ? 'Locked' : `${mastery}% mastery` + (waiting ? ` · ${waiting} mission${waiting > 1 ? 's' : ''}` : '');
+    return { id: chapter.id, name: chapter.name, number: i + 1, locked, mastery, note };
+  });
+}
+
+/** Walk from the district into its course library. The district waits outside, so walking back out is quick. */
+export function enterLibrary() {
+  if (G.mode !== 'district' || passingDoor) return;
+  const course = courseById(G.course), S = St.state();
+  return throughDoor(async () => {
+    closeAll();
+    const library = await createLibrary({
+      engine: G.engine, input: G.input, realm: realmById(course.home), chapters: libraryChapters(G.course),
+      look: playerDesign(S.profile.body, S.profile.major), wearing: S.house.equipped, labelsEl: document.getElementById('labels'),
+      hooks: {
+        busy: () => anyModal(),
+        onNear: (n) => { G.near = n; G.hud?.prompt(n); },
+        onShelf: (chapterId) => chapterShelf(G.course, chapterId),
+        onDesk: () => studyDesk(G.course),
+        onTutor: () => Panels.tutor(G.course),
+        onLeave: () => leaveLibrary(),
+      },
+    });
+    G.outside = G.stage; G.outside.setActive(false);
+    G.engine.setStage(library, { keepPrevious: true }); G.stage = library; G.mode = 'library';
+    G.hud?.setPlace('Course library', `${course.code} · ${course.name}`);
+  });
+}
+
+/** Walk back out to the district. */
+export function leaveLibrary() {
+  if (G.mode !== 'library' || passingDoor) return Promise.resolve();
+  return throughDoor(() => {
+    closeAll();
+    const district = G.outside; G.outside = null;
+    G.engine.setStage(district); G.stage = district; G.mode = 'district';
+    district.setActive(true);
+    G.hud?.setPlace();
+  });
 }
 
 export function house() {

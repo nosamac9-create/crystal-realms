@@ -2,7 +2,7 @@
 
 This is every asset file the game ships, with what it is, where it came from, its licence and how it was made.
 
-- Files in `public/assets/`: 173
+- Files in `public/assets/`: 174
 - Files in `src/assets/`: 36
 - Font files added by the build: 20
 
@@ -307,6 +307,16 @@ These files have a known source and licence. What is missing is one detail of ho
 | `public/assets/realms/honeyvale-hive.gltf.json` | Honeyvale: great hive (`tools/blender/honeyvale_hive.py`) |
 | `public/assets/realms/voltreach-relay.gltf.json` | Voltreach: relay tower (`tools/blender/voltreach_relay.py`) |
 
+### Library furniture (1 file)
+
+- Source: Ours
+- Licence: Ours
+- How it was made: Built in Blender by a Python script that places simple shapes (`tools/blender/library_interior.py`), exported as one GLB with 17 named objects and wrapped as `.gltf.json` by `tools/build_realm_assets.py`. No textures in the file: `src/art/library-props.js` gives each part a material in the game, using textures already listed here. The assembled room is saved in `design/blender/library-interior.blend`.
+
+| File | What it is |
+|---|---|
+| `public/assets/realms/library-props.gltf.json` | Bookshelf, ladder, reading table, bench, chair, table lamp, lectern, study desk, chandelier, banner, book stack, globe, dais, tall window, and the library door, porch and steps |
+
 ### Our own textures (17 files)
 
 - Source: Ours
@@ -482,6 +492,7 @@ The build also contains code libraries (three.js, Rapier, GSAP). They are code, 
 - Every file under `public/assets/` and `src/assets/` was matched to a group. The list has no leftovers.
 - Each group was matched to the script that writes those files, by reading the scripts in `tools/`.
 - All six landmarks rebuild from the scripts in `tools/blender/`. Five gave models with the same vertex counts as the shipped files. The Cognara script was rewritten from the saved Blender steps and gives the same size and shape for every part; the shipped file is now the one it builds.
+- The library furniture rebuilds from `tools/blender/library_interior.py`. The shipped file is the one it builds.
 - `cloud.png` and `waternormals.jpg` were compared with the upstream repositories and are the same files.
 - Every other third-party texture was downloaded again from upstream, resized to our size and compared pixel by pixel. All of them match their upstream file closely (correlation 0.94 to 1.0). This is how `wood.jpg` was traced to `woodAlbedo.png` and the bark to `bark_willow_02`, which were recorded wrongly before.
 - The owl model page was read before download: licence CC-BY 3.0, creator Google Data Arts Team, animated, no mention of AI generation. The file has no textures and no outside links.

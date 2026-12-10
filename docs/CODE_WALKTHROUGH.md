@@ -9,7 +9,7 @@ Keep this file up to date when files are added, moved or renamed.
 The game has three layers.
 
 1. **State** remembers everything about the player: account, character, mastery of each concept, XP and unlocked districts. It is saved in the browser with `localStorage`. There is no server.
-2. **Scenes** are the 3D places: the title glade, the College map, a realm map, a district, the house and the escape room. Only one scene is shown at a time.
+2. **Scenes** are the 3D places: the title glade, the College map, a realm map, a district, the course library, the house and the escape room. Only one scene is shown at a time.
 3. **UI** is the HTML drawn on top of the 3D view: login form, HUD, panels and the mission window.
 
 One file, `src/app.js`, sits in the middle. It decides which scene and which UI are on screen and switches between them.
@@ -78,6 +78,7 @@ These files know nothing about courses or missions. They only draw and move thin
 | `shimmer.js` | The crystal shimmer a guide arrives and leaves in. |
 | `crystal.js` | Knowledge crystals, the boss gate and quest markers. |
 | `buildings.js` | Shared materials and a few buildings made in code. |
+| `library-props.js` | Loads the library furniture we modelled in Blender and gives each part its material, with cloth, glass and lamp shades in the realm's colours. |
 | `props.js` | Small objects made in code, used by the biomes. |
 
 ### `src/scenes/` (the places)
@@ -93,9 +94,12 @@ Each scene file has one `create...` function that builds the place and returns i
 | `district.js` | A district you walk around: land, village, villagers, crystals and the boss gate. |
 | `realm-world.js` | What makes each realm's districts look different, and loads the six landmark models. |
 | `biomes.js` | The light, fog, ground and plants for each realm. |
+| `library.js` | Inside the course library: the player walks around, the camera follows, and E opens a bookshelf, the study desk, the lectern or the door. |
+| `library-room.js` | Builds the library room: walls, floor, windows and where every bookshelf, table and lamp stands. |
+| `room-walk.js` | Walking inside a room without the physics engine: stay inside the walls, get pushed out of furniture, find the nearest thing to use. |
 | `house.js` | The player's house. |
 | `escape.js` | The escape room for co-op and versus play. |
-| `guide-visit.js` | Brings a guide to the player in a 3D scene: where they stand, the shimmer, and the camera view of the two. Used by the district and the escape room. |
+| `guide-visit.js` | Brings a guide to the player in a 3D scene: where they stand, the shimmer, and the camera view of the two. Used by the district, the library and the escape room. |
 
 ### `src/ui/` (what is drawn on top)
 
@@ -104,7 +108,8 @@ Each scene file has one `create...` function that builds the place and returns i
 | `dom.js` | Small helpers: make an element, open a window, show a short message, draw icons. |
 | `screens.js` | Full screens: login and register, character setup, the College map, the realm map and the course introduction. |
 | `hud.js` | The bar you see while walking in a district: level, quests and buttons. |
-| `panels.js` | The windows: mission hub, knowledge map, library, exam planner, friends, leaderboards, settings, house and escape room. |
+| `panels.js` | The windows: mission hub, knowledge map, exam planner, friends, leaderboards, settings, house and escape room. |
+| `library-panels.js` | The two windows inside the library: a chapter bookshelf (that chapter's material, missions and concepts) and the study desk (the player's own notes, personal missions and the exam planner). |
 | `missions.js` | The mission window: shows questions, calls the guides for hints and explanations, then shows the results. Also the placement test. |
 | `realm-ui.js` | Draws realm emblems, badges and realm cards. |
 | `guide-plate.js` | A guide's portrait in a crystal frame with their name and role under it, and the small portrait used on notes inside panels. |
@@ -113,6 +118,7 @@ Each scene file has one `create...` function that builds the place and returns i
 | `guide-diagrams.js` | Three small SVG diagrams (stack, queue, growth curves) the Tutor Guide can show. |
 | `ui.css`, `ui-real.css`, `realms.css` | The styles. `ui-real.css` is the main theme and `realms.css` adds each realm's colours. |
 | `guides.css` | The styles for the guides: name plates, dialogue box and notes. |
+| `library.css` | The fade for walking through a door and the rows on a chapter bookshelf. |
 
 ### `src/portal/`
 
@@ -175,7 +181,24 @@ The realm emblems, small marks and pillar icons as SVG files.
    - near the Tutor Guide: he offers to explain the player's weakest concepts, in the guide dialogue box,
    - near the boss gate: offer the boss challenge.
 
-### 7. Playing a mission
+### 7. The course library
+
+Every district has a library building with a stone porch and a door.
+
+1. Walking into the door, pressing E in front of it or pressing the library button on the HUD calls `enterLibrary()` in `app.js`.
+2. The screen dips to black for a moment (`throughDoor()`). Behind it, `createLibrary()` builds the room and the engine switches to it. The district is not thrown away: it is kept in `G.outside` and only paused.
+3. Inside, the player walks with the same keys. `room-walk.js` keeps them inside the walls and out of the furniture.
+4. Pressing E near something calls a hook in `app.js`:
+   - a chapter bookshelf opens `chapterShelf()`: that chapter's course material, its waiting missions and its concepts,
+   - the study desk opens `studyDesk()`: the player's uploaded notes, personal missions and the exam planner,
+   - the lectern calls the Tutor Guide (`Panels.tutor()`), the same dialogue as outside,
+   - the door calls `leaveLibrary()`. Walking into the door does the same.
+5. `leaveLibrary()` fades again, puts the district back and stands the player just outside the door.
+6. Missions are always played outside. Starting one from a bookshelf leaves the library first.
+
+The library uses the same data and logic as the old library window (`COURSE_SHELF`, uploads, `recommend()`). Only the place changed.
+
+### 8. Playing a mission
 
 1. The player accepts a quest. `startMission()` in `app.js` stops movement, hides the HUD and calls `Missions.run()`.
 2. `Missions.run()` picks the questions for that concept and shows them one at a time.
@@ -188,7 +211,7 @@ The realm emblems, small marks and pillar icons as SVG files.
 5. After the last question, `finishMission()` in `state.js` turns the answers into mastery changes and XP, and saves.
 6. The results screen shows what changed.
 
-### 8. Back in the world
+### 9. Back in the world
 
 1. `afterMission()` in `app.js` turns movement back on.
 2. It updates the crystals so their light matches the new mastery.
@@ -214,4 +237,4 @@ The report describes several AI agents. In this prototype they are simple rules 
 - Everything is saved in the browser. Adding `?reset` to the address clears it.
 - The guides' portraits are not image files. `portrait.js` renders them from the 3D characters when the game runs. `?lineup=guides` shows both guides, and `?lineup=guides-realms` shows the Hint Guide in all six realms.
 - The guide dialogue follows the system's reduced-motion setting: no typewriter and no shimmer.
-- In the browser console, `GX.title()`, `GX.setup()`, `GX.worldMap()` and `GX.district('ds201','c1')` jump straight to a mode. This is handy for demos.
+- In the browser console, `GX.title()`, `GX.setup()`, `GX.worldMap()` and `GX.district('ds201','c1')` jump straight to a mode. `GX.enterLibrary()` and `GX.leaveLibrary()` go through the library door from a district. This is handy for demos.

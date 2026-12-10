@@ -50,6 +50,12 @@ export function createGuideVisits({ scene, realmKey, tutor, ground = () => 0 }) 
   function viewOf(player, guide, camera) {
     const middle = player.position.clone().lerp(guide.position, 0.5);
     const back = new THREE.Vector3().subVectors(camera.position, middle).setY(0).normalize();
+    // looking along the line between them, one hides the other, so step round to the side
+    const between = new THREE.Vector3().subVectors(guide.position, player.position).setY(0).normalize();
+    const side = new THREE.Vector3().crossVectors(between, UP);
+    if (Math.abs(back.dot(side)) < 0.75) {
+      back.copy(side).multiplyScalar(back.dot(side) < 0 ? -1 : 1).addScaledVector(between, -0.45).normalize();
+    }
     const from = middle.clone().addScaledVector(back, 5.0);
     from.y = Math.max(middle.y + 1.6, ground(from.x, from.z) + 0.8);
     // aim low, so the two of them stand in the top half of the screen

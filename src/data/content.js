@@ -199,9 +199,9 @@ export const MISSION_NAMES = { duel: 'Crystal Duel', sequence: 'Sequence Builder
 // Course library: shelf material added by Admin and validated by Instructor (FR11.8–11.9)
 export const COURSE_SHELF = {
   ds201: [
-    { title: 'Chapter 2 slides — Stacks & Queues', pages: 34, by: 'Admin · approved by Dr. Omar Basri' },
-    { title: 'Worked examples — circular queues', pages: 8, by: 'Admin · approved by Dr. Omar Basri' },
-    { title: 'Big-O cheat sheet', pages: 2, by: 'Admin · approved by Dr. Reem Alghamdi' },
+    { ch: 'c2', title: 'Chapter 2 slides — Stacks & Queues', pages: 34, by: 'Admin · approved by Dr. Omar Basri' },
+    { ch: 'c2', title: 'Worked examples — circular queues', pages: 8, by: 'Admin · approved by Dr. Omar Basri' },
+    { ch: 'c1', title: 'Big-O cheat sheet', pages: 2, by: 'Admin · approved by Dr. Reem Alghamdi' },
   ],
 };
 

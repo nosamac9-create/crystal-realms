@@ -12,6 +12,7 @@ import './ui/ui.css';
 import './ui/ui-real.css';
 import './ui/realms.css';
 import './ui/guides.css';
+import './ui/library.css';
 import gsap from 'gsap';
 import { boot } from './app.js';
 // scene builds can stall a frame; keep tweens on real time so fades never hang

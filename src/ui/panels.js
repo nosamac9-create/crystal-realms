@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { el, modal, toast, icons, esc, mbar, ui } from './dom.js';
 import * as St from '../state.js';
-import { CHAPTERS, MISSION_NAMES, COURSE_SHELF, PLAYERS, BADGES, DECOR, CHAR_ITEMS, QUICK_MESSAGES, QUEST_LINES, HELP, conceptById, courseById, majorById, MAJORS } from '../data/content.js';
+import { CHAPTERS, MISSION_NAMES, PLAYERS, BADGES, DECOR, CHAR_ITEMS, QUICK_MESSAGES, QUEST_LINES, HELP, conceptById, courseById, majorById, MAJORS } from '../data/content.js';
 import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -32,7 +32,7 @@ export function hub(courseId, quests) {
         </div>
         <div class="stack" style="gap:6px"><button class="btn ${q.kind === 'main' ? 'gold' : ''}" data-play="${i}">Play</button><button class="btn xs paper" data-skip="${i}">Not now</button></div>
       </div>`).join('')}</div>
-    ${courseById(courseId).id === 'ds201' && St.state().uploads.length ? `<p class="small muted" style="margin-top:12px">Personal missions from your own notes are on your private shelf in the course library.</p>` : ''}`, { cls: '' });
+    ${courseById(courseId).id === 'ds201' && St.state().uploads.length ? `<p class="small muted" style="margin-top:12px">Personal missions from your own notes are on the study desk in the course library.</p>` : ''}`, { cls: '' });
   md.el.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { md.close(); startMission(quests[+b.dataset.play]); }));
   md.el.querySelectorAll('[data-skip]').forEach((b) => (b.onclick = () => { St.skipMission(quests[+b.dataset.skip]); b.closest('.card').style.opacity = 0.5; b.disabled = true; toast('Skipped. Concepts you skip often will come back in a different form.'); }));
 }
@@ -168,44 +168,6 @@ export function knowledge(courseId, { first = false, onClose } = {}) {
   loop();
 }
 
-/* ---------------- Course library: course shelf + private shelf (FR11.5–11.9, UC-11) ---------------- */
-export function library(courseId, { onPersonal } = {}) {
-  const S = St.state();
-  const shelf = COURSE_SHELF[courseId] || [];
-  const render = (msg = '') => {
-    const mine = S.uploads.filter((u) => u.course === courseId);
-    md.set(`<div class="head">${ic('book', 34)}<h2>Course library</h2><span class="chip">${esc(courseById(courseId).name)}</span></div>
-      <div class="grid2">
-        <div class="stack"><h3>Course shelf</h3><p class="small muted">Extra material added by the Admin and validated by an instructor.</p>
-          ${shelf.length ? shelf.map((b, i) => `<div class="card spread"><div><b>${esc(b.title)}</b><br><span class="small muted">${b.pages} pages · ${esc(b.by)}</span></div><button class="btn xs" data-open="${i}">Read</button></div>`).join('') : '<p class="muted">Nothing on this shelf yet.</p>'}
-        </div>
-        <div class="stack"><h3>My private shelf</h3><p class="small muted">Only you can see these. Personal missions are made from your notes and don't count toward XP or leaderboards.</p>
-          ${mine.map((u) => `<div class="card stack" style="gap:8px"><div class="spread"><b>${esc(u.name)}</b><span class="chip">${u.pages} pages</span></div>${u.missions.map((m, k) => `<div class="spread"><span class="small"><span class="chip teal">Personal</span> ${esc(m.title)}</span><button class="btn xs gold" data-pm="${u.id}:${k}">Play</button></div>`).join('')}</div>`).join('')}
-          <label class="card stack" style="border-style:dashed;cursor:pointer;text-align:center;justify-items:center">${ic('upload', 34)}<b>Upload notes or slides (PDF)</b><span class="small muted">PDF only, up to 20 MB</span><input type="file" accept="application/pdf,.pdf" hidden></label>
-          ${msg}
-        </div>
-      </div>`);
-    md.el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => reader(shelf[+b.dataset.open])));
-    md.el.querySelectorAll('[data-pm]').forEach((b) => (b.onclick = () => { const [uid, k] = b.dataset.pm.split(':'); const u = S.uploads.find((x) => x.id === uid); md.close(); onPersonal ? onPersonal({ ...u.missions[k], kind: 'side' }) : startMission({ ...u.missions[k], kind: 'side', personal: true }); }));
-    md.el.querySelector('input[type=file]').onchange = (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      if (!/\.pdf$/i.test(f.name) || (f.type && f.type !== 'application/pdf')) return render('<div class="card" style="border-color:var(--bad)"><b>That file is not a PDF.</b> Upload a PDF file up to 20 MB.</div>');
-      if (f.size > 20 * 1024 * 1024) return render('<div class="card" style="border-color:var(--bad)"><b>That file is too large.</b> The limit is 20 MB.</div>');
-      render('<div class="card hl"><b>Reading your notes…</b> The Mission Generation Agent is making personal missions.</div>');
-      setTimeout(() => {
-        if (f.size < 600) return render('<div class="card" style="border-color:var(--bad)"><b>No readable text found.</b> This PDF can\'t be used — try a text-based PDF instead of a scan.</div>');
-        S.uploads.push({ id: 'u' + Date.now(), name: f.name, pages: Math.max(1, Math.round(f.size / 40000)), course: courseId, missions: [{ type: 'duel', concept: 'push', title: `Personal: Crystal Duel from ${f.name}` }, { type: 'sequence', concept: 'pop', title: `Personal: Sequence Builder from ${f.name}` }] });
-        St.save(); render('<div class="card" style="border-color:var(--ok)"><b>Done!</b> Two personal missions are ready on your private shelf.</div>');
-      }, 1400);
-    };
-  };
-  const md = modal('', { cls: 'wide' }); render();
-}
-function reader(b) {
-  const md = modal(`<div class="head">${ic('book', 30)}<h2>${esc(b.title)}</h2></div><div class="card" style="background:#fff;min-height:320px;display:grid;gap:10px;align-content:start"><b>Page 1 of ${b.pages}</b><div style="height:12px;width:60%;background:#2f5f9a;border-radius:4px"></div>${'<div style="height:9px;background:#e6dcc8;border-radius:4px"></div>'.repeat(10)}</div><div class="row" style="margin-top:12px;justify-content:space-between"><span class="small muted">${esc(b.by)}</span><button class="btn sm" data-x>Close</button></div>`, { cls: 'narrow' });
-  md.el.querySelector('[data-x]').onclick = () => md.close();
-}
-
 /* ---------------- Exam planner (FR11.1–11.4, UC-10) ---------------- */
 export function planner(courseId) {
   const S = St.state(), cs = S.courses[courseId];
@@ -308,7 +270,7 @@ export function settings({ onLogout }) {
     <div class="card spread"><div><b>Hints and explanations</b><br><span class="small muted">Switch at any time. Missions stay in English.</span></div><div class="seg"><button data-l="en" aria-pressed="${S.profile.lang === 'en'}">English</button><button data-l="ar" aria-pressed="${S.profile.lang === 'ar'}">العربية</button></div></div>
     <div class="card spread"><div><b>Voice chat with non-friends</b><br><span class="small muted">Off by default. Voice is never recorded.</span></div><div class="seg"><button data-v="0" aria-pressed="${!S.profile.voiceNonFriends}">Off</button><button data-v="1" aria-pressed="${!!S.profile.voiceNonFriends}">Allow</button></div></div>
     <div class="card"><b>Play on any device</b><br><span class="small muted">Your progress is saved after every mission. Log in on a laptop or tablet to carry on where you stopped.</span></div>
-    <details class="card"><summary><b>Credits</b></summary><p class="small muted" style="margin:8px 0 0">3D characters, animations, village and nature kits by Quaternius (CC0). The companion wolf, stag, dragon, bee and spider are also by Quaternius (CC0), via Poly Pizza, re-shaded here as realm spirits. Cognara's owl is "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified and re-shaded the same way. Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Realm landmarks modelled by us in Blender and the academy uniform recoloured from the CC0 outfit maps. The Tutor Guide and Hint Guide are built from the same Quaternius parts, with their robe, staff, capelet and lantern modelled by us in code — no AI-generated models or textures. Character designs, realms, worlds and game by Group 13, University of Jeddah.</p></details>
+    <details class="card"><summary><b>Credits</b></summary><p class="small muted" style="margin:8px 0 0">3D characters, animations, village and nature kits by Quaternius (CC0). The companion wolf, stag, dragon, bee and spider are also by Quaternius (CC0), via Poly Pizza, re-shaded here as realm spirits. Cognara's owl is "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified and re-shaded the same way. Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Realm landmarks and the library furniture modelled by us in Blender, and the academy uniform recoloured from the CC0 outfit maps. The Tutor Guide and Hint Guide are built from the same Quaternius parts, with their robe, staff, capelet and lantern modelled by us in code — no AI-generated models or textures. Character designs, realms, worlds and game by Group 13, University of Jeddah.</p></details>
     <div class="row" style="justify-content:space-between"><button class="btn paper" data-p>Edit profile</button><button class="btn coral" data-o>Log out</button></div></div>`, { cls: 'narrow' });
   md.el.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => { S.profile.lang = b.dataset.l; St.save(); md.el.querySelectorAll('[data-l]').forEach((x) => x.setAttribute('aria-pressed', x === b)); toast(S.profile.lang === 'ar' ? 'ستظهر التلميحات والشروحات بالعربية.' : 'Hints and explanations are now in English.'); }));
   md.el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { S.profile.voiceNonFriends = b.dataset.v === '1'; St.save(); md.el.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));

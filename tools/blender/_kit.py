@@ -59,7 +59,8 @@ class Build:
         hw, hd, hh = w / 2, d / 2, h / 2
         pts = [(-hw, -hd, -hh), (hw, -hd, -hh), (hw, hd, -hh), (-hw, hd, -hh),
                (-hw, -hd, hh), (hw, -hd, hh), (hw, hd, hh), (-hw, hd, hh)]
-        faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+        # wound so every face points outwards
+        faces = [(3, 2, 1, 0), (4, 5, 6, 7), (1, 5, 4, 0), (2, 6, 5, 1), (3, 7, 6, 2), (0, 4, 7, 3)]
         self._emit(pts, faces, mat, (x, y, z), rot, (1, 1, 1))
 
     def tube(self, r1, r2, h, seg=8, x=0.0, y=0.0, z=0.0, rot=(0, 0, 0), mat='Stone',
@@ -120,13 +121,9 @@ class Build:
                      rot=(0, 0, a), mat=mat)
 
     # -- output ------------------------------------------------------
-    def save(self, name, colours=None):
+    def make_object(self, name, colours=None):
+        """Turn the primitives into one Blender object in the open scene."""
         colours = colours or {}
-        for o in list(bpy.data.objects):
-            bpy.data.objects.remove(o, do_unlink=True)
-        for m in list(bpy.data.meshes):
-            bpy.data.meshes.remove(m)
-
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.verts, [], self.faces)
         me.validate(verbose=False)
@@ -144,15 +141,31 @@ class Build:
 
         obj = bpy.data.objects.new(name, me)
         bpy.context.scene.collection.objects.link(obj)
+        print(f'{name}: {len(self.verts)} verts, {len(self.faces)} faces, slots {self.mats}')
+        return obj
 
-        os.makedirs(OUT, exist_ok=True)
-        path = os.path.join(OUT, name + '.glb')
-        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB',
-                                  export_apply=True, export_materials='EXPORT',
-                                  export_yup=True)
-        print(f'{name}: {len(self.verts)} verts, {len(self.faces)} faces, '
-              f'slots {self.mats} -> {path}')
-        return path
+    def save(self, name, colours=None):
+        clear_scene()
+        self.make_object(name, colours)
+        return export_glb(name)
+
+
+def clear_scene():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for m in list(bpy.data.meshes):
+        bpy.data.meshes.remove(m)
+
+
+def export_glb(name):
+    """Write everything in the scene to <OUT>/<name>.glb."""
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, name + '.glb')
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB',
+                              export_apply=True, export_materials='EXPORT',
+                              export_yup=True)
+    print(f'{name} -> {path}')
+    return path
 
 
 def run(script):
