@@ -65,7 +65,7 @@ The game looks for the backend at `http://localhost:8000`. To change that, copy 
 - **Players** create their own account on the title screen.
 - **The first Admin** is created by `seed.py` from `FIRST_ADMIN_EMAIL` and `FIRST_ADMIN_PASSWORD` in `backend/.env`.
 - **Other Admins and Instructors** are created by an Admin in the portal, under Staff accounts.
-- **Forgot password** sends a link by email. If `SMTP_HOST` is empty in `backend/.env`, the link is printed in the backend terminal instead.
+- **Forgot password** sends a link by email. With Gmail, `SMTP_PASSWORD` must be an app password (Google Account > Security > 2-Step Verification > App passwords), not the normal Gmail password. If `SMTP_HOST` is empty in `backend/.env`, the link is printed in the backend terminal instead.
 
 ## What is saved where
 
