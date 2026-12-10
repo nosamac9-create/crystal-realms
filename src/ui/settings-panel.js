@@ -29,7 +29,7 @@ function settingsHtml(profile) {
 }
 
 // marks the pressed button of a two-button switch
-function press(buttons, chosen) {
+function markPressed(buttons, chosen) {
   buttons.forEach((button) => button.setAttribute('aria-pressed', button === chosen));
 }
 
@@ -40,13 +40,13 @@ export function showSettings({ onLogout }) {
   languageButtons.forEach((button) => (button.onclick = async () => {
     const answer = await playerService.switchLanguage(button.dataset.language);
     St.usePlayer(answer.player);
-    press(languageButtons, button);
+    markPressed(languageButtons, button);
     toast(LANGUAGE_SWITCHED[button.dataset.language]);
   }));
   voiceButtons.forEach((button) => (button.onclick = async () => {
     const answer = await playerService.setVoiceChatWithNonFriends(button.dataset.voice === 'allow');
     St.usePlayer(answer.player);
-    press(voiceButtons, button);
+    markPressed(voiceButtons, button);
   }));
   dialog.el.querySelector('[data-log-out]').onclick = () => { dialog.close(); onLogout(); };
   dialog.el.querySelector('[data-edit-profile]').onclick = () => { dialog.close(); editProfile(); };

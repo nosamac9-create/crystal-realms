@@ -47,11 +47,11 @@ function summaryCard(name, realm, level) {
  * @param {() => void} options.onClose  called after Save or Cancel
  */
 export function openProfileEditor({ stage, onClose }) {
-  const S = St.state(), profile = S.profile;
+  const gameState = St.state(), profile = gameState.profile;
   const major = majorById(profile.major), realm = realmById(profile.major);
-  const xp = St.levelProgress();
-  const saved = profileDesign(profile);
-  const draft = { displayName: profile.displayName, lang: profile.lang || 'en', body: saved.sex, skin: saved.skin, hair: saved.hair, hairColor: saved.hairColor };
+  const levelProgress = St.levelProgress();
+  const savedLook = profileDesign(profile);
+  const draft = { displayName: profile.displayName, lang: profile.lang || 'en', body: savedLook.sex, skin: savedLook.skin, hair: savedLook.hair, hairColor: savedLook.hairColor };
 
   const root = el(`<form class="profile-editor" novalidate aria-label="Edit profile">
     <aside class="profile-card panel" aria-live="polite"></aside>
@@ -62,7 +62,7 @@ export function openProfileEditor({ stage, onClose }) {
       <dl class="profile-facts">
         <dt>Email</dt><dd>${esc(profile.email || 'Not signed in')}</dd>
         <dt>Major and realm</dt><dd>${esc(major.name)} · ${esc(realm.name)}</dd>
-        <dt>Level and XP</dt><dd>Level ${S.level} · ${xp.cur} / ${xp.need} XP</dd>
+        <dt>Level and XP</dt><dd>Level ${gameState.level} · ${levelProgress.cur} / ${levelProgress.need} XP</dd>
       </dl>
     </section>
     <section class="profile-side panel right">
@@ -82,7 +82,7 @@ export function openProfileEditor({ stage, onClose }) {
   const card = root.querySelector('.profile-card');
   const nameInput = root.querySelector('#profile-name');
   const error = root.querySelector('.ferr');
-  const showCard = () => { card.innerHTML = summaryCard(draft.displayName.trim(), realm, S.level); };
+  const showCard = () => { card.innerHTML = summaryCard(draft.displayName.trim(), realm, gameState.level); };
   const showLook = () => stage.setLook(profileDesign({ ...draft, major: profile.major }));
 
   // Each body type has its own hair styles, so the hair row is drawn again.
@@ -117,7 +117,7 @@ export function openProfileEditor({ stage, onClose }) {
     close();
   }
   function cancel() {
-    stage.setLook(saved);
+    stage.setLook(savedLook);
     close();
   }
   function onKey(event) {

@@ -4,7 +4,7 @@ import { el, icons, esc } from '../ui/dom.js';
    fields with their error lines, a busy button and a confirm dialog. */
 
 // a button shows its waiting label for this long, as it will when a server answers
-const WAIT = 450;
+const WAITING_LABEL_MS = 450;
 
 export const icon = (name, size = 18) => icons[name]().replace('<svg', `<svg width="${size}" height="${size}"`);
 
@@ -59,7 +59,7 @@ export function whileBusy(button, work) {
     await work();
     button.disabled = false;
     button.textContent = label;
-  }, WAIT);
+  }, WAITING_LABEL_MS);
 }
 
 /** Ask before something is deleted. Resolves to true when the person confirms. */

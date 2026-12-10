@@ -12,7 +12,7 @@ const DEMO_ACCOUNTS = [
   { label: 'Instructor', email: 'instructor@uj.edu.sa', password: 'teach123' },
 ];
 // the button shows a waiting label for this long, as it will when a server answers
-const WAIT = 450;
+const WAITING_LABEL_MS = 450;
 
 function field({ name, label, type = 'text', value = '', error = '', hint = '', autocomplete = 'off' }) {
   const note = error ? `<span class="ferr" id="auth-${name}-note" role="alert">${esc(error)}</span>`
@@ -27,29 +27,29 @@ const tabs = (active) => `<div class="tabs" role="tablist">
   <button type="button" role="tab" aria-selected="${active === 'register'}" data-go="register">Create account</button></div>`;
 
 const VIEWS = {
-  login: ({ values, errs, offerReset }) => `${tabs('login')}<form class="stack" novalidate>
-    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errs.email, autocomplete: 'email' })}
-    ${field({ name: 'password', label: 'Password', type: 'password', value: values.password, error: errs.password, autocomplete: 'current-password' })}
+  login: ({ values, errors, offerReset }) => `${tabs('login')}<form class="stack" novalidate>
+    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
+    ${field({ name: 'password', label: 'Password', type: 'password', value: values.password, error: errors.password, autocomplete: 'current-password' })}
     ${offerReset ? '<div class="card hl auth-note">Forgot it? <button type="button" class="link" data-go="reset-request">Reset your password</button></div>' : ''}
     <button class="btn gold" type="submit" data-wait="Logging in…">Log in</button>
     <button type="button" class="link" data-go="reset-request">Forgot your password?</button>
     <div class="demo-accounts"><span class="small muted">Demo accounts</span>
-      ${DEMO_ACCOUNTS.map((a, i) => `<button type="button" class="btn xs paper" data-demo="${i}">${a.label}</button>`).join('')}</div>
+      ${DEMO_ACCOUNTS.map((account, index) => `<button type="button" class="btn xs paper" data-demo="${index}">${account.label}</button>`).join('')}</div>
   </form>`,
 
-  register: ({ values, errs }) => `${tabs('register')}<form class="stack" novalidate>
-    ${field({ name: 'name', label: 'Name', value: values.name, error: errs.name, autocomplete: 'name' })}
-    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errs.email, autocomplete: 'email' })}
-    ${field({ name: 'password', label: 'Password', type: 'password', value: values.password, error: errs.password, hint: 'At least 8 characters.', autocomplete: 'new-password' })}
-    ${errs.email?.includes('already registered') ? '<div class="card hl auth-note">Already have an account? <button type="button" class="link" data-go="login">Log in instead</button></div>' : ''}
+  register: ({ values, errors }) => `${tabs('register')}<form class="stack" novalidate>
+    ${field({ name: 'name', label: 'Name', value: values.name, error: errors.name, autocomplete: 'name' })}
+    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
+    ${field({ name: 'password', label: 'Password', type: 'password', value: values.password, error: errors.password, hint: 'At least 8 characters.', autocomplete: 'new-password' })}
+    ${errors.email?.includes('already registered') ? '<div class="card hl auth-note">Already have an account? <button type="button" class="link" data-go="login">Log in instead</button></div>' : ''}
     <button class="btn gold" type="submit" data-wait="Creating your account…">Create account</button>
     <p class="small muted">This makes a player-learner account. Admin and Instructor accounts are created by an Admin.</p>
   </form>`,
 
-  'reset-request': ({ values, errs }) => `<form class="stack" novalidate>
+  'reset-request': ({ values, errors }) => `<form class="stack" novalidate>
     <h2>Reset your password</h2>
     <p class="muted">Enter the email you registered with. We will send you a link to choose a new password.</p>
-    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errs.email, autocomplete: 'email' })}
+    ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
     <button class="btn gold" type="submit" data-wait="Sending…">Send reset link</button>
     <button type="button" class="link" data-go="login">Back to log in</button>
   </form>`,
@@ -62,16 +62,16 @@ const VIEWS = {
     <button type="button" class="link" data-go="login">Back to log in</button>
   </div>`,
 
-  'reset-new': ({ values, errs }) => (errs.link ? `<div class="stack">
+  'reset-new': ({ values, errors }) => (errors.link ? `<div class="stack">
     <h2>This link does not work</h2>
-    <div class="card auth-note"><span class="ferr" role="alert">${esc(errs.link)}</span></div>
+    <div class="card auth-note"><span class="ferr" role="alert">${esc(errors.link)}</span></div>
     <button type="button" class="btn gold" data-go="reset-request">Ask for a new link</button>
     <button type="button" class="link" data-go="login">Back to log in</button>
   </div>` : `<form class="stack" novalidate>
     <h2>Choose a new password</h2>
     <p class="muted">For <b>${esc(values.email)}</b>.</p>
-    ${field({ name: 'password', label: 'New password', type: 'password', error: errs.password, hint: 'At least 8 characters.', autocomplete: 'new-password' })}
-    ${field({ name: 'repeat', label: 'Repeat the new password', type: 'password', error: errs.repeat, autocomplete: 'new-password' })}
+    ${field({ name: 'password', label: 'New password', type: 'password', error: errors.password, hint: 'At least 8 characters.', autocomplete: 'new-password' })}
+    ${field({ name: 'repeat', label: 'Repeat the new password', type: 'password', error: errors.repeat, autocomplete: 'new-password' })}
     <button class="btn gold" type="submit" data-wait="Saving…">Save new password</button>
     <button type="button" class="link" data-go="login">Back to log in</button>
   </form>`),
@@ -101,7 +101,7 @@ export function openAuthScreen({ onDone, studio }) {
 
   function show(nextView, extra = {}) {
     view = nextView;
-    panel.innerHTML = VIEWS[view]({ values, errs: {}, ...extra });
+    panel.innerHTML = VIEWS[view]({ values, errors: {}, ...extra });
     (panel.querySelector('.input.err') || panel.querySelector('.input'))?.focus();
   }
 
@@ -109,22 +109,22 @@ export function openAuthScreen({ onDone, studio }) {
   const SUBMIT = {
     async login() {
       const answer = await authService.login(values);
-      if (answer.errors) return show('login', { errs: answer.errors, offerReset: answer.offerPasswordReset });
+      if (answer.errors) return show('login', { errors: answer.errors, offerReset: answer.offerPasswordReset });
       finish({ role: answer.user.role });
     },
     async register() {
       const answer = await authService.register(values);
-      if (answer.errors) return show('register', { errs: answer.errors });
+      if (answer.errors) return show('register', { errors: answer.errors });
       finish({ role: 'player', accountCreated: true });
     },
     async 'reset-request'() {
       const answer = await authService.requestPasswordReset(values.email);
-      show(answer.errors ? 'reset-request' : 'reset-sent', { errs: answer.errors || {} });
+      show(answer.errors ? 'reset-request' : 'reset-sent', { errors: answer.errors || {} });
     },
     async 'reset-new'() {
       const answer = await authService.resetPassword({ password: values.password, repeat: values.repeat });
       values.password = ''; values.repeat = '';
-      show(answer.errors ? 'reset-new' : 'reset-done', { errs: answer.errors || {} });
+      show(answer.errors ? 'reset-new' : 'reset-done', { errors: answer.errors || {} });
     },
   };
 
@@ -139,12 +139,12 @@ export function openAuthScreen({ onDone, studio }) {
     }
   }
 
-  async function go(nextView) {
+  async function openView(nextView) {
     readFields();
     values.password = ''; values.repeat = '';
     if (nextView === 'reset-new') {
       const link = await authService.checkResetLink();
-      if (link.errors) return show('reset-new', { errs: link.errors });
+      if (link.errors) return show('reset-new', { errors: link.errors });
       values.email = link.email;
     }
     show(nextView);
@@ -152,7 +152,7 @@ export function openAuthScreen({ onDone, studio }) {
 
   panel.addEventListener('click', (event) => {
     const link = event.target.closest('[data-go]');
-    if (link) return go(link.dataset.go);
+    if (link) return openView(link.dataset.go);
     const demo = event.target.closest('[data-demo]');
     if (demo) {
       const { email, password } = DEMO_ACCOUNTS[+demo.dataset.demo];
@@ -165,7 +165,7 @@ export function openAuthScreen({ onDone, studio }) {
     readFields();
     const button = panel.querySelector('button[type=submit]');
     button.disabled = true; button.textContent = button.dataset.wait;
-    setTimeout(SUBMIT[view], WAIT);
+    setTimeout(SUBMIT[view], WAITING_LABEL_MS);
   });
   show('login');
 }

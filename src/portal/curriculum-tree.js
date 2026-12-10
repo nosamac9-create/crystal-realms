@@ -7,9 +7,6 @@ export const KIND_NAME = { major: 'Major', course: 'Course', chapter: 'Chapter',
 const CHILD_KIND = { root: 'major', major: 'course', course: 'chapter', chapter: 'concept' };
 export const childKind = (kind) => CHILD_KIND[kind];
 
-/** The form fields each kind has, by their courseService names. */
-export const FIELDS = { major: ['name'], course: ['code', 'title'], chapter: ['title'], concept: ['name'] };
-
 function conceptNode(concept) {
   return { kind: 'concept', id: concept.conceptId, ...concept };
 }

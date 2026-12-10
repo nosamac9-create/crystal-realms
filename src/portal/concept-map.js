@@ -8,24 +8,27 @@ import { formField, showErrors, readForm, emptyState, icon } from './portal-ui.j
 const MAP_WIDTH = 760, ROW_HEIGHT = 70, BOX_WIDTH = 144, BOX_HEIGHT = 40;
 
 // A concept sits one column to the right of its deepest prerequisite.
-function columnsOf(concepts) {
-  const column = {};
-  const find = (concept) => (column[concept.id] ??= 1 + Math.max(-1, ...concepts.filter((other) => concept.prerequisites.includes(other.id)).map(find)));
+function findColumns(concepts) {
+  const columnOf = {};
+  const find = (concept) => (columnOf[concept.id] ??= 1 + Math.max(-1, ...concepts.filter((other) => concept.prerequisites.includes(other.id)).map(find)));
   concepts.forEach(find);
-  return column;
+  return columnOf;
 }
 
 // where each concept's box is drawn, and how tall the drawing must be
 function layout(concepts) {
-  const column = columnsOf(concepts), lists = [];
-  concepts.forEach((concept) => (lists[column[concept.id]] ??= []).push(concept));
-  const height = Math.max(140, Math.max(...lists.map((list) => list.length)) * ROW_HEIGHT + 30);
-  const step = lists.length > 1 ? (MAP_WIDTH - 180) / (lists.length - 1) : 0;
-  const at = {};
-  lists.forEach((list, col) => list.forEach((concept, row) => {
-    at[concept.id] = { x: lists.length > 1 ? 90 + col * step : MAP_WIDTH / 2, y: (height - list.length * ROW_HEIGHT) / 2 + ROW_HEIGHT / 2 + row * ROW_HEIGHT };
+  const columnOf = findColumns(concepts), columns = [];
+  concepts.forEach((concept) => (columns[columnOf[concept.id]] ??= []).push(concept));
+  const height = Math.max(140, Math.max(...columns.map((list) => list.length)) * ROW_HEIGHT + 30);
+  const gap = columns.length > 1 ? (MAP_WIDTH - 180) / (columns.length - 1) : 0;
+  const position = {};
+  columns.forEach((list, columnIndex) => list.forEach((concept, rowIndex) => {
+    position[concept.id] = {
+      x: columns.length > 1 ? 90 + columnIndex * gap : MAP_WIDTH / 2,
+      y: (height - list.length * ROW_HEIGHT) / 2 + ROW_HEIGHT / 2 + rowIndex * ROW_HEIGHT,
+    };
   }));
-  return { at, height };
+  return { position, height };
 }
 
 function arrow(from, to) {
@@ -36,11 +39,11 @@ const box = (concept, { x, y }) => `<g><rect x="${x - BOX_WIDTH / 2}" y="${y - B
   <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#2a2016">${esc(concept.name)}</text></g>`;
 
 function mapSvg(concepts) {
-  const { at, height } = layout(concepts);
-  const arrows = concepts.flatMap((concept) => concept.prerequisites.filter((id) => at[id]).map((id) => arrow(at[id], at[concept.id])));
+  const { position, height } = layout(concepts);
+  const arrows = concepts.flatMap((concept) => concept.prerequisites.filter((id) => position[id]).map((id) => arrow(position[id], position[concept.id])));
   return `<svg viewBox="0 0 ${MAP_WIDTH} ${height}" width="100%" role="img" aria-label="Concept map">
     <defs><marker id="map-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#6b5a44"/></marker></defs>
-    ${arrows.join('')}${concepts.map((concept) => box(concept, at[concept.id])).join('')}</svg>`;
+    ${arrows.join('')}${concepts.map((concept) => box(concept, position[concept.id])).join('')}</svg>`;
 }
 
 const hasApprovedMaterial = (chapter, materials) => materials
@@ -65,7 +68,7 @@ function bankHtml(concepts) {
   const metric = (value, text) => `<div class="metric"><b>${value}</b><span>${text}</span></div>`;
   return `<div class="pg4">${metric(count * 36, 'Items in the bank')}${metric(count * 41, 'Generated')}${metric(count * 5, 'Failed checks, regenerated')}${metric('94%', 'Team sample rated correct (target 90%)')}</div>
     <div class="p-table"><table class="pt"><thead><tr><th>Concept</th><th>Mission types</th><th>Difficulty levels</th><th>Checks</th></tr></thead><tbody>
-      ${concepts.map((concept, i) => `<tr><td>${esc(concept.name)}</td><td>6</td><td>3</td><td>${i % 4 === 3 ? '<span class="st warn">Bank running low: variants queued</span>' : '<span class="st ok">Source-checked · code verified</span>'}</td></tr>`).join('')}
+      ${concepts.map((concept, index) => `<tr><td>${esc(concept.name)}</td><td>6</td><td>3</td><td>${index % 4 === 3 ? '<span class="st warn">Bank running low: variants queued</span>' : '<span class="st ok">Source-checked · code verified</span>'}</td></tr>`).join('')}
     </tbody></table></div>
     <p class="note">Each item stores its source passage. A second model compares items with the source, code answers are run, and failures are discarded and generated again.</p>`;
 }
