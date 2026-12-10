@@ -8,3 +8,6 @@ logs/
 .vite/
 __pycache__/
 *.blend1
+!.env.example
+.venv/
+.pytest_cache/
