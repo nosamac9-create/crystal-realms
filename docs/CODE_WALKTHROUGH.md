@@ -34,7 +34,7 @@ One file, `src/app.js`, sits in the middle. It decides which scene and which UI 
 |---|---|
 | `main.js` | The first file that runs. It loads the fonts and styles, then calls `boot()`. It also handles the `?reset` and `?lineup` address options. |
 | `app.js` | The game controller. It creates the 3D engine and has one function per mode: `title`, `setup`, `worldMap`, `realmMap`, `district`, `house`, `escapeRoom`, `portal`. It also starts missions and updates the world after one ends. |
-| `state.js` | The player's data and the simulated agents. Login and register, mastery of each concept, which mission to recommend next, and how a finished mission changes mastery and XP. |
+| `state.js` | The player's data and the simulated agents. The mock accounts (register, log in, log out, reset a forgotten password, staff accounts made by an Admin), mastery of each concept, which mission to recommend next, and how a finished mission changes mastery and XP. |
 
 ### `src/data/` (the content)
 
@@ -107,7 +107,8 @@ Each scene file has one `create...` function that builds the place and returns i
 | File | What it does |
 |---|---|
 | `dom.js` | Small helpers: make an element, open a window, show a short message, draw icons. |
-| `screens.js` | Full screens: login and register, character setup, the College map, the realm map and the course introduction. |
+| `auth-screen.js` | The account panel on the title screen: log in, create an account, and the three steps of resetting a forgotten password. Each form has labels and shows its errors under the fields. |
+| `screens.js` | Full screens: the first-visit character setup, the College map, the realm map and the course introduction. Both maps have a Settings button. |
 | `hud.js` | The bar you see while walking in a district: level, quests and buttons. |
 | `panels.js` | The windows: mission hub, knowledge map, exam planner, friends, leaderboards, settings, house and escape room. |
 | `profile-editor.js` | The profile editor shown in the house: a panel on each side of the character (name, hint language and account info on the left, body, skin and hair on the right), the summary card under the crystal, and Save and Cancel. |
@@ -123,10 +124,27 @@ Each scene file has one `create...` function that builds the place and returns i
 | `guides.css` | The styles for the guides: name plates, dialogue box and notes. |
 | `library.css` | The fade for walking through a door and the rows on a chapter bookshelf. |
 | `profile-editor.css` | The layout of the profile editor: two side panels on a wide screen, one scrolling sheet under the character on a small one. |
+| `auth-screen.css` | The layout of the title screen: the game's name beside the account panel, and one column on a phone. |
 
 ### `src/portal/`
 
-`portal.js` and `portal.css` are the Admin and Instructor pages. They look like a normal website and use mock data.
+The Admin and Instructor pages. They look like a normal website and use mock data that is kept in the saved state.
+
+| File | What it does |
+|---|---|
+| `portal.js` | The frame: the side menu with its number badges, the page area, the "saved" message above a page and Sign out. Each page is a function that draws itself. |
+| `portal-store.js` | The portal's data and the functions that change it: the curriculum tree (major, course, chapter, concept), the material files with their review status, and the notices sent to Admins. These functions become API calls when the backend arrives. |
+| `portal-ui.js` | Pieces every page uses: page header, status chip, a form field with its error line, the busy button and the confirm dialog. |
+| `curriculum-page.js` | Admin: the curriculum tree on the left and the chosen entry on the right, where it can be renamed, deleted or given a new child. |
+| `concept-map.js` | Admin: a chapter's concept map (boxes and prerequisite arrows), the form that links two concepts, and the item bank. |
+| `material-upload.js` | The upload form (course, chapter, use, PDF file) and the checks a file must pass: it must be a PDF, not empty, not too large, and start like a real PDF. |
+| `material-page.js` | Admin: upload material for review, see every file's status, read the reason for a rejection and answer it with a corrected file. |
+| `review-page.js` | Instructor: the list of material waiting for review, a preview, and Approve or Reject with a required comment. |
+| `add-material-page.js` | Instructor: add their own material, which is saved as approved. |
+| `staff-page.js` | Admin: create Admin and Instructor accounts and switch an account off or on. |
+| `staff-profile-page.js` | Admin and Instructor: change their own name and password. |
+| `reports-page.js`, `monitoring-page.js` | Admin: reported items and players, and the system health numbers. |
+| `portal.css` | The portal's styles. Every rule starts with `.portal`, so nothing leaks into the game. |
 
 ### `src/dev/`
 
@@ -147,8 +165,8 @@ The realm emblems, small marks and pillar icons as SVG files.
 
 ### 2. Login
 
-1. `title()` builds the glade scene with `createStudio()` and shows the login form with `Screens.auth()`.
-2. The player types an email and password. `Screens.auth()` calls `login()` in `state.js`.
+1. `title()` builds the glade scene with `createStudio()` and shows the account panel with `openAuthScreen()` from `ui/auth-screen.js`.
+2. The player types an email and password. The panel calls `login()` in `state.js`. A wrong password shows an error and offers the password reset.
 3. `login()` checks the mock account list, saves the session and loads that player's own progress.
 4. `routeAfterLogin()` in `app.js` decides where to go:
    - an admin or instructor goes to the portal,

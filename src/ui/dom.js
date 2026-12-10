@@ -46,6 +46,7 @@ export const icons = {
   crystal: (c) => S(`<path d="M16 3 23 12 16 29 9 12Z" ${c ? `fill="${c}" fill-opacity=".35"` : ''}/><path d="M9 12h14M16 3l-3 9 3 17 3-17Z"/>`),
   book: () => S('<path d="M5 7c4-2 8-2 11 1 3-3 7-3 11-1v19c-4-2-8-2-11 1-3-3-7-3-11-1Z"/><path d="M16 8v19"/>'),
   calendar: () => S('<rect x="5" y="7" width="22" height="20" rx="2"/><path d="M5 13h22M11 4v6M21 4v6"/><path d="M11 19h2M15 19h2M19 19h2M11 23h2M15 23h2"/>'),
+  person: () => S('<circle cx="16" cy="11" r="5"/><path d="M6 27c1-6 5-9 10-9s9 3 10 9"/>'),
   friends: () => S('<circle cx="12" cy="11" r="4"/><circle cx="22" cy="12" r="3"/><path d="M4 26c1-5 4-8 8-8s7 3 8 8"/><path d="M20 18.5c3.5 0 6 2.2 7 6.5"/>'),
   trophy: () => S('<path d="M10 5h12v6a6 6 0 0 1-12 0Z"/><path d="M10 7H6a4 4 0 0 0 4.5 5M22 7h4a4 4 0 0 1-4.5 5M16 17v5M12 27h8M13 22h6v5"/>'),
   house: () => S('<path d="M4 15 16 5l12 10"/><path d="M7 13v14h18V13"/><path d="M13 27v-7h6v7"/>'),
