@@ -6,12 +6,13 @@ Keep this file up to date when files are added, moved or renamed.
 
 ## The big idea
 
-The game has four layers.
+The project has five layers. The first is the server, the other four are the game in the browser.
 
-1. **Services** (`src/services/`) are the only code that reads or saves data: accounts, the player's choices and progress, the curriculum and the course material. Every service function is `async` and answers with the same data the real server will send. Today they keep the data in the browser (`localStorage`). There is no server yet.
-2. **State** (`src/state.js`) is the game's copy of the logged-in player while they play: character, mastery of each concept, XP and unlocked districts. It loads and saves through the services.
-3. **Scenes** are the 3D places: the title glade, the College map, a realm map, a district, the course library, the house and the escape room. Only one scene is shown at a time.
-4. **UI** is the HTML drawn on top of the 3D view (login form, HUD, panels, the mission window), plus the Admin and Instructor portal.
+1. **Backend** (`backend/`) is a FastAPI server. It keeps accounts, the curriculum and the course material in our PostgreSQL database (Supabase) and the PDF files in S3 file storage.
+2. **Services** (`src/services/`) are the only game code that reads or saves data. Every service function is `async` and calls the backend through one small file, `api-client.js`. With `VITE_USE_MOCK=true` the same functions use mock data kept in the browser instead, as a backup for demos.
+3. **State** (`src/state.js`) is the game's copy of the logged-in player while they play: character, mastery of each concept, XP and unlocked districts. It loads and saves through the services.
+4. **Scenes** are the 3D places: the title glade, the College map, a realm map, a district, the course library, the house and the escape room. Only one scene is shown at a time.
+5. **UI** is the HTML drawn on top of the 3D view (login form, HUD, panels, the mission window), plus the Admin and Instructor portal.
 
 One file, `src/app.js`, sits in the middle. It decides which scene and which UI are on screen and switches between them.
 
@@ -23,6 +24,9 @@ One file, `src/app.js`, sits in the middle. It decides which scene and which UI 
 |---|---|
 | `index.html` | The page. It has a canvas for 3D, a layer for labels and a layer for the UI. |
 | `src/` | All the game code. |
+| `backend/` | The FastAPI server and its tests. |
+| `database/` | `schema.sql`, the database tables. The team writes it and runs it in Supabase. The backend never creates or changes a table. |
+| `.env.example` | The two game settings (`VITE_API_URL`, `VITE_USE_MOCK`). `backend/.env.example` lists the server's settings. |
 | `public/assets/` | Models and textures the game loads while it runs. |
 | `tools/` | Python scripts that build the assets. They are not part of the game. |
 | `design/` | Blender files and reference boards. Not part of the game. |
@@ -37,27 +41,34 @@ One file, `src/app.js`, sits in the middle. It decides which scene and which UI 
 | `app.js` | The game controller. It creates the 3D engine and has one function per mode: `title`, `setup`, `worldMap`, `realmMap`, `district`, `house`, `escapeRoom`, `portal`. After a log-in, `routeAfterLogin()` loads the player and the curriculum and picks the first screen. It also starts missions and updates the world after one ends. |
 | `state.js` | The logged-in player's game data and the simulated agents: mastery of each concept, which mission to recommend next, and how a finished mission changes mastery and XP. `loadPlayer()` fills it from the services after a log-in, `save()` sends the progress back, and `usePlayer()` takes in a player that a service has just answered with. |
 
-### `src/services/` (the data, ready for the backend)
+### `src/services/` (the data)
 
 Each file is one area of the class diagram. Screens import a service as a whole, for example `import * as authService from '../services/auth-service.js'`, and call `await authService.login(values)`.
 
 | File | What it does |
 |---|---|
-| `auth-service.js` | User: `register`, `login`, `logout`, `currentUser`, the three password reset steps (`requestPasswordReset`, `checkResetLink`, `resetPassword`), `updateProfile` and `changePassword`. |
+| `api-client.js` | The one place that talks to the backend. It reads the server address from `VITE_API_URL`, keeps the login token in the browser and adds it to every request. `api.get`, `api.post`, `api.put`, `api.delete` and `api.upload` answer with the server's JSON. If the server cannot be reached it shows a message and answers `{ errors }`. It also exports `USE_MOCK`. |
+| `auth-service.js` | User: `register`, `login`, `logout`, `currentUser`, the three password reset steps (`requestPasswordReset`, `checkResetLink`, `resetPassword`), `updateProfile` and `changePassword`. `takeResetToken()` reads the token from a reset link in the address. |
 | `player-service.js` | PlayerLearner: `getPlayer`, `chooseCharacter` (the first-login setup), `switchLanguage`, the voice chat setting, and the last character shown on the title screen. |
-| `progress-service.js` | The player's game progress (mastery, XP, level, districts, house, friends): `loadProgress` and `saveProgress`. |
-| `account-service.js` | Admin: `listStaffAccounts`, `createAccount` for Admin and Instructor accounts, `setAccountActive` to switch one off or on, and the account log. |
+| `progress-service.js` | The player's game progress (mastery, XP, level, districts, house, friends): `loadProgress` and `saveProgress`. Progress is not in the database this sprint, so it is kept in the browser. |
+| `account-service.js` | Admin: `listStaffAccounts`, `createAccount` for Admin and Instructor accounts, and `setAccountActive` to switch one off or on. |
 | `course-service.js` | Major, Course, Chapter and Concept: `getCurriculum` (everything at once), list, add, edit and delete for each level, `addPrerequisite` and `confirmConceptMap`. The game world and the portal both read this one curriculum. |
-| `material-service.js` | CourseMaterial: `uploadMaterial` (waits for review), `addMaterial` (the Instructor's own, approved at once), `uploadCorrectedFile`, `listForReview`, `approveMaterial`, `rejectMaterial(comment)` and the Admin's notices. It also checks that a file is a readable PDF. |
-| `report-service.js`, `monitoring-service.js` | Reports from players and the Admin's AI usage limit. Not Sprint 1 requirements, but here so no screen reads data itself. |
-| `validation.js` | The field checks the server makes: email, password, and the helpers that build `{ errors }`. |
-| `records.js` | How a User and a PlayerLearner look when a service hands them back. The password is never in it. |
-| `mock-database.js` | The pretend database: tables kept in `localStorage`, `saveTables()` and `resetDatabase()` for `?reset`. Only the services use it. |
+| `material-service.js` | CourseMaterial: `uploadMaterial` (waits for review), `addMaterial` (the Instructor's own, approved at once), `uploadCorrectedFile`, `listForReview`, `openMaterial` (a short-lived link to the PDF), `approveMaterial`, `rejectMaterial(comment)` and the Admin's notices. |
+| `browser-store.js` | Small helpers for the few things that stay in the browser: game progress, the voice chat switch and the last character. `clearStored()` wipes them for `?reset`. |
+| `report-service.js`, `monitoring-service.js` | Reports from players and the Admin's AI usage limit. Not Sprint 1 requirements, so they still use the mock data. |
+
+The answers use the class diagram's names: `userId`, `displayName`, `characterType`, `language`, `majorId`, `courseId`, `chapterId`, `conceptId`, `materialId`, `fileUrl`, `status`, `comment`. The ids of majors, courses, chapters and concepts are their short codes (`se`, `ds201`, `c1`), the same ones the game world uses. A refused request answers `{ errors: { field: message } }`, and the screen writes each message under its field.
+
+**The mock switch.** Every service function starts with `if (USE_MOCK) return mock.sameFunction(...)`. The mock versions are in `src/services/mock/` and answer with the same shapes, so no screen knows which one it is talking to.
+
+### `src/services/mock/` (the backup for demos)
+
+| File | What it does |
+|---|---|
+| `auth-service.js`, `player-service.js`, `progress-service.js`, `account-service.js`, `course-service.js`, `material-service.js` | The same functions as the real services, working on data kept in the browser. |
+| `mock-database.js` | The pretend database: tables kept in `localStorage`, `saveTables()` and `resetDatabase()` for `?reset`. |
 | `mock-seed.js`, `mock-seed-curriculum.js` | The sample data the pretend database starts with: the demo accounts, Sam's progress, the material files, the reports and the sample curriculum. |
-
-The answers use the class diagram's names: `userId`, `displayName`, `characterType`, `language`, `majorId`, `courseId`, `chapterId`, `conceptId`, `materialId`, `fileUrl`, `status`, `comment`. A refused request answers `{ errors: { field: message } }`, and the screen writes each message under its field.
-
-**How the backend plugs in.** Only the inside of each service function changes. For example, `login` will become a `fetch` to the server's log-in address that returns the same `{ user }` or `{ errors }`. No screen, page or game file changes, because none of them touch the data directly. When every service calls the server, `mock-database.js` and the two seed files are deleted.
+| `validation.js`, `records.js` | The field checks and the User and PlayerLearner shapes for the mock services. The real checks are made by the backend. |
 
 ### `src/data/` (the content)
 
@@ -158,19 +169,52 @@ The Admin and Instructor pages. They look like a normal website. Every page load
 
 | File | What it does |
 |---|---|
-| `portal.js` | The frame: the side menu with its number badges, the page area, the "saved" message above a page and Sign out. Each page is an `async` function that gets `{ user, refresh }`, loads its data and draws itself. |
+| `portal.js` | The frame: the side menu with its number badges, the page area, the "saved" message above a page and Sign out. Each page is an `async` function that gets `{ user, refresh }`, loads its data and draws itself. If the Admin switches page while one is still loading, only the newest one is shown. |
 | `curriculum-tree.js` | Turns the four lists from `courseService.getCurriculum()` into one tree (major, course, chapter, concept) and finds nodes in it. |
 | `portal-ui.js` | Pieces every page uses: page header, status chip, a form field with its error line, the busy button and the confirm dialog. |
 | `curriculum-page.js` | Admin: the curriculum tree on the left and the chosen entry on the right, where it can be renamed, deleted or given a new child. Each action calls the matching `courseService` function. |
 | `concept-map.js` | Admin: a chapter's concept map (boxes and prerequisite arrows), the form that links two concepts, and the item bank. |
-| `material-upload.js` | The upload form (course, chapter, use, PDF file) that the two material pages share. `materialService` checks the file and the form shows its answer. |
+| `material-upload.js` | The upload form (course, chapter, use, PDF file) that the two material pages share. The backend checks the file and the form shows its answer. |
 | `material-page.js` | Admin: upload material for review, see every file's status, read the reason for a rejection and answer it with a corrected file. |
-| `review-page.js` | Instructor: the list of material waiting for review, a preview, and Approve or Reject with a required comment. |
+| `review-page.js` | Instructor: the list of material waiting for review, "Open the PDF" (a short-lived link from the backend, opened in a new tab), and Approve or Reject with a required comment. |
 | `add-material-page.js` | Instructor: add their own material, which is saved as approved. |
 | `staff-page.js` | Admin: create Admin and Instructor accounts and switch an account off or on. |
 | `staff-profile-page.js` | Admin and Instructor: change their own name and password. |
 | `reports-page.js`, `monitoring-page.js` | Admin: reported items and players, and the system health numbers. |
 | `portal.css` | The portal's styles. Every rule starts with `.portal`, so nothing leaks into the game. |
+
+### `backend/` (the server)
+
+A FastAPI server. Run it from the `backend/` folder with `uv run uvicorn app.main:app --reload`. Its settings come from `backend/.env`.
+
+| File | What it does |
+|---|---|
+| `app/main.py` | Creates the app, allows requests from the game's address (CORS) and adds the routers. |
+| `app/config.py` | Reads the settings from `backend/.env`. |
+| `app/database.py` | The database connection and `get_db`, which gives each request its own session. |
+| `app/models.py` | The SQLAlchemy models. They map exactly to the tables in `database/schema.sql`. |
+| `app/schemas.py` | What each request body must look like. |
+| `app/records.py` | How a User, PlayerLearner, Course, CourseMaterial and so on look in an answer. The password is never in it. |
+| `app/validation.py` | The field checks: email, password, language and character type. |
+| `app/errors.py` | `Refused`, the error every route raises. It becomes `{ errors: { field: message } }`. |
+| `app/security.py` | Hashes and checks passwords with bcrypt, and makes and reads the login tokens (JWT). |
+| `app/auth.py` | Finds the logged-in user from the token and checks the role: `current_player`, `current_admin`, `current_instructor`, `current_staff`. |
+| `app/password_reset.py` | Makes a reset link that works once and for 30 minutes. Only a hash of the token is stored. |
+| `app/mailer.py` | Sends the reset email by SMTP. If SMTP is not set, it prints the link in the server log. |
+| `app/storage.py` | The only file that talks to file storage (boto3, S3): save a PDF, make a short-lived link, delete a file. |
+| `app/pdf_check.py` | Checks an upload is a real PDF under 50 MB. |
+| `app/curriculum.py` | Helpers for the curriculum routes: find a major, course, chapter or concept by its code and make new codes. |
+| `app/materials.py` | Helpers for the material routes: save an upload, list material, notify the Admins, delete files. |
+| `app/routers/accounts.py` | User: register, log in, log out, forgot and reset password, get and update the profile (FR1.1 to FR1.5). |
+| `app/routers/player.py` | PlayerLearner: the first-login setup and the language switch (FR2.1, FR2.2). |
+| `app/routers/admin.py` | Admin: staff accounts (FR15.10), upload material and corrected files (FR15.2) and the notices from the Instructors. |
+| `app/routers/admin_courses.py` | Admin: add, edit and delete majors, courses, chapters and concepts, prerequisites and the concept map (FR15.1). |
+| `app/routers/instructor.py` | Instructor: list material waiting for review, get a link to the PDF, approve, reject with a comment, and add their own material (FR15.4 to FR15.7). |
+| `app/routers/course_content.py` | For every logged-in user: the whole curriculum in one answer. For staff: the list of material. |
+| `seed.py`, `seed_curriculum.py` | Add the starting data: the first Admin from `.env` and the sample courses, chapters and concepts. Data only, safe to run twice. |
+| `tests/` | The pytest tests. `conftest.py` gives them a temporary SQLite database and a pretend file storage, so they never touch the real ones. |
+
+Every staff route checks the role first. The backend never creates, drops or alters a table: if it needs a new column, `database/schema.sql` is changed by the team and run in Supabase, then the model is updated to match.
 
 ### `src/dev/`
 
@@ -186,14 +230,15 @@ The realm emblems, small marks and pillar icons as SVG files.
 
 1. `index.html` loads `src/main.js`.
 2. `main.js` waits for the fonts, then calls `boot()` in `app.js`.
-3. `boot()` creates the 3D engine and the input handler, then asks `authService.currentUser()` who is logged in.
+3. `boot()` creates the 3D engine and the input handler, then asks `authService.currentUser()` who is logged in. The service sends the saved login token to the backend, which answers with the user.
 4. If nobody is logged in, it shows the last player's character (`St.loadTitleCharacter()`) and calls `title()`.
 
 ### 2. Login
 
 1. `title()` builds the glade scene with `createStudio()` and shows the account panel with `openAuthScreen()` from `ui/auth-screen.js`.
-2. The player types an email and password. The panel calls `authService.login()`. A wrong password shows an error and offers the password reset. Creating an account calls `authService.register()`, which logs the new player in straight away.
-3. `routeAfterLogin()` in `app.js` decides where to go:
+2. The player types an email and password. The panel calls `authService.login()`, which posts them to `/accounts/login`. The backend checks the password hash and answers with the user and a login token, and `api-client.js` keeps the token for the next requests. A wrong password shows an error and offers the password reset. Creating an account calls `authService.register()`, which logs the new player in straight away.
+3. A forgotten password: `authService.requestPasswordReset()` makes the backend email a link to the game with `?reset-token=...` in the address. When the page opens with that link, `boot()` takes the token with `authService.takeResetToken()` and the account panel opens on "Choose a new password".
+4. `routeAfterLogin()` in `app.js` decides where to go:
    - an admin or instructor goes to the portal,
    - for a player it first runs `St.loadPlayer()` (the player and their progress, from `playerService` and `progressService`) and `loadContent()` (the curriculum, from `courseService`),
    - a new player then goes to `setup()`, with an "Account created" message,
@@ -289,7 +334,8 @@ The report describes several AI agents. In this prototype they are simple rules 
 
 - Realm colours are never written into a component. They come from the `--realm-*` CSS variables set by `src/data/realms.js`.
 - 3D models are stored as `.gltf.json` so the game works on hosts with strict security rules.
-- Everything is saved in the browser by `src/services/mock-database.js`. Adding `?reset` to the address puts the sample data back.
+- Accounts, the curriculum and course material are saved in the database by the backend. Game progress is still saved in the browser. Adding `?reset` to the address clears what the browser saved, and in mock mode puts the sample data back.
+- If the backend is not running, the game shows a message that the server cannot be reached. Start it, or use mock mode (`VITE_USE_MOCK=true` in `.env.local`).
 - Logging out from the HUD, either map or the portal goes through `logout()` in `app.js`, which calls `authService.logout()` and returns to the title screen.
 - The guides' portraits are not image files. `portrait.js` renders them from the 3D characters when the game runs. `?lineup=guides` shows both guides, and `?lineup=guides-realms` shows the Hint Guide in all six realms.
 - The guide dialogue follows the system's reduced-motion setting: no typewriter and no shimmer.

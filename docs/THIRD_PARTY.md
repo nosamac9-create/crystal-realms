@@ -59,6 +59,16 @@ The ground layers above previously came from BabylonJS Assets (photo-scanned, CC
 | Rapier (`@dimforge/rapier3d-compat`) | 0.21 | Apache-2.0 | Character physics and collisions | No |
 | GSAP | 3.15 | GSAP Standard "no charge" licence | UI and camera tweens | No |
 | Vite | 8.3 | MIT | Dev server and bundling | No |
+| FastAPI (with Pydantic) | 0.166 (2.14) | MIT | Backend: the API routes and request checks | No |
+| Uvicorn | 0.56 | BSD-3-Clause | Backend: runs the FastAPI server | No |
+| SQLAlchemy | 2.1 | MIT | Backend: reads and writes the database tables | No |
+| psycopg | 3.3 | LGPL-3.0 | Backend: PostgreSQL driver | No |
+| bcrypt | 5.1 | Apache-2.0 | Backend: password hashing | No |
+| PyJWT | 2.15 | MIT | Backend: login tokens | No |
+| boto3 | 1.44 | Apache-2.0 | Backend: S3 file storage for the PDFs | No |
+| python-multipart | 0.0.34 | Apache-2.0 | Backend: reading uploaded files | No |
+| python-dotenv | 1.2 | BSD-3-Clause | Backend: reading settings from `backend/.env` | No |
+| pytest, httpx2 (test tools, not deployed) | 9.2, 2.18 | MIT, BSD-3-Clause | Backend tests | No |
 | Fontsource: Cormorant Garamond, Alegreya Sans, IBM Plex Sans Arabic | 5.x | SIL Open Font License 1.1 | Typography (Latin + Arabic) | No |
 
 The procedural-tree library ez-tree is **no longer used** in this edition (replaced by the stylized kit trees); its demo grass/rock assets remain, under MIT.
