@@ -67,7 +67,7 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 - Character designs: the pre-uniform Wayfarers kept for the dev lineup, and the part mixes,
   palettes, skin tones and hair colours throughout — `src/art/human.js`.
-- **The two guides** (`src/art/guides.js`): Master Hakim the Tutor Guide and Noor the Hint
+- **The two guides** (`src/art/guides.js`): the Tutor Guide and the Hint
   Guide. Their bodies, heads, hair and animations are the CC0 Quaternius parts listed
   above, recoloured. Everything they wear on top is modelled by script by G13: the Tutor's
   long robe skirt, bell sleeves, six-colour stole, mantle and crystal staff

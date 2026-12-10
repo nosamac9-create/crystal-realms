@@ -36,17 +36,16 @@ The full file-by-file list is in `docs/ASSET_AUDIT.md`.
 | `blender/axiom-landmark.blend` | Axiom library |
 | `blender/honeyvale-landmark.blend` | Honeyvale hive |
 | `blender/voltreach-landmark.blend` | Voltreach relay tower |
-| `blender/crystal-realms-showcase.blend` | All six landmarks, the six companions and two students in uniform, with lights and three cameras |
+| `blender/crystal-realms-showcase.blend` | All six landmarks, the six companions, two students in uniform and the two guides (Tutor Guide and Hint Guide), with lights and three cameras |
 
 Each file has a preview picture next to it with the same name and `.png`.
 
 Things to know when you open them:
 
 - All six landmark files were made by running the landmark's script from `tools/blender/` in Blender. The rebuilt models match the ones the game ships.
-- In the showcase file the Cognara companion is still the older owl that was drawn in code. The game now uses the Flying Owl model.
 - Landmarks use plain flat colours here. The game gives them their realm shading and glow when it loads them. In the showcase file only, the glowing parts were given a simple glow so they read on screen.
-- The students and companions in the showcase are copies taken from the running game in a standing pose. They are plain meshes with no skeleton, so they cannot be animated in Blender. The game files were only read, not changed.
-- The showcase has three cameras: `Camera_Hero` (everything), `Camera_Characters` (students and companions) and `Camera_Landmarks` (the six buildings from above).
+- The students, guides and companions in the showcase are copies taken from the running game in a standing pose. They are plain meshes with no skeleton, so they cannot be animated in Blender. The game files were only read, not changed.
+- The showcase has three cameras: `Camera_Hero` (everything), `Camera_Characters` (students, guides and companions) and `Camera_Landmarks` (the six buildings from above).
 - No AI generator was used for any of these files.
 
 ## Reference boards

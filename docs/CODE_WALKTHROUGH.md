@@ -70,7 +70,7 @@ These files know nothing about courses or missions. They only draw and move thin
 | `cloth.js` | Makes capes hang and swing. |
 | `companion.js` | The six realm animals that follow the player. |
 | `npc.js` | Villagers and the confusion monsters. |
-| `guides.js` | The two guides: Master Hakim (Tutor Guide) and Noor (Hint Guide). Picks their parts and makes them gesture while they talk. |
+| `guides.js` | The two guides: the Tutor Guide and the Hint Guide. Holds their names, picks their parts and makes them gesture while they talk. |
 | `tutor-outfit.js` | The Tutor Guide's robe, sleeves, six-colour stole and crystal staff. |
 | `prefect-outfit.js` | The Hint Guide's capelet, badge and lantern, in the realm's colours. |
 | `outfit-parts.js` | Pieces both guide outfits share: the shoulder capelet and the helpers that keep a skirt, lantern or staff upright. |
@@ -181,8 +181,8 @@ The realm emblems, small marks and pillar icons as SVG files.
 2. `Missions.run()` picks the questions for that concept and shows them one at a time.
 3. For each answer, `diagnose()` in `state.js` works out what kind of mistake it was, if any.
 4. The player can ask for help. Both buttons call `openGuideDialogue()` in `guide-dialogue.js`:
-   - **Hint** brings Noor, the Hint Guide. She gives one hint level at a time (three levels). The hints already given stay listed in the help column.
-   - **Full explanation** brings Master Hakim, the Tutor Guide. He explains step by step, one page per step, and shows the mission's code first if it has any.
+   - **Hint** brings the Hint Guide. She gives one hint level at a time (three levels). The hints already given stay listed in the help column.
+   - **Full explanation** brings the Tutor Guide. He explains step by step, one page per step, and shows the mission's code first if it has any.
    - In a 3D scene the dialogue also calls the scene's `summonGuide()`, so the guide appears next to the player (`guide-visit.js`) and leaves when the box is closed.
    - The words come from `content.js`; `guide-pages.js` only splits them into pages. Hint levels and their effect on the score are counted in `missions.js` exactly as before.
 5. After the last question, `finishMission()` in `state.js` turns the answers into mastery changes and XP, and saves.

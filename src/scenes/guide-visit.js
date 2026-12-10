@@ -50,10 +50,10 @@ export function createGuideVisits({ scene, realmKey, tutor, ground = () => 0 }) 
   function viewOf(player, guide, camera) {
     const middle = player.position.clone().lerp(guide.position, 0.5);
     const back = new THREE.Vector3().subVectors(camera.position, middle).setY(0).normalize();
-    const from = middle.clone().addScaledVector(back, 4.6);
+    const from = middle.clone().addScaledVector(back, 5.0);
     from.y = Math.max(middle.y + 1.6, ground(from.x, from.z) + 0.8);
     // aim low, so the two of them stand in the top half of the screen
-    return { from, lookAt: middle.clone().add(new THREE.Vector3(0, 0.35, 0)) };
+    return { from, lookAt: middle.clone().add(new THREE.Vector3(0, 0.12, 0)) };
   }
 
   function appear(guide, kind, spot) {

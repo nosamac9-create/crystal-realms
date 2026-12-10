@@ -3,16 +3,17 @@ import { realmByKey } from '../data/realms.js';
 import { IVORY } from './tutor-outfit.js';
 
 /* The two guides.
-   Tutor Guide: Master Hakim, a senior academy master. He teaches every
-   realm, so his robe carries all six realm colours and never changes.
-   Hint Guide: Noor, a young prefect with a crystal lantern. Her outfit
+   Tutor Guide: a senior academy master. He teaches every realm, so his
+   robe carries all six realm colours and never changes.
+   Hint Guide: a young prefect with a crystal lantern. Her outfit
    and lantern take the colours of the realm the player is in.
    Bodies, heads, hair and animation are CC0 Quaternius parts; the
    outfits are our own geometry. */
 
+// What the game calls each guide. Change a name here and it changes everywhere.
 export const GUIDES = {
-  tutor: { name: 'Master Hakim', role: 'Tutor Guide' },
-  hint: { name: 'Noor', role: 'Hint Guide' },
+  tutor: { name: 'Tutor Guide', role: 'Academy master' },
+  hint: { name: 'Hint Guide', role: 'Senior prefect' },
 };
 
 const TUTOR = {

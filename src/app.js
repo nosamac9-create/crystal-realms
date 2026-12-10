@@ -57,11 +57,11 @@ function routeAfterLogin(role) {
 let cover;
 const TIPS = [
   'Crystals dim when a concept hasn\'t been practised for a while — revisit them to keep them bright.',
-  'Hints cost nothing but a little XP. Ask Noor, the Hint Guide, when you are stuck for more than a minute.',
+  'Hints cost nothing but a little XP. Ask the Hint Guide when you are stuck for more than a minute.',
   'Main quests unlock the Boss Gate. Side quests strengthen the concepts the Tutor flags as weak.',
   'Your placement result can be corrected: ace the next mission and the College adjusts your level.',
   'Co-op rooms share one timer. Versus rooms race the same puzzle — speed and accuracy both count.',
-  'Master Hakim explains; Noor nudges. Ask for a full explanation when a concept itself is unclear.',
+  'The Tutor Guide explains; the Hint Guide nudges. Ask for a full explanation when a concept itself is unclear.',
   'Every course you finish lights a beacon on the world map for your whole major.',
 ];
 const STEPS = { district: ['Shaping the land', 'Raising the village', 'Planting the woods', 'Waking the villagers', 'Lighting the crystals'], map: ['Gathering the clouds', 'Raising the six countries', 'Charting the courses'], default: ['Preparing the scene', 'Placing the props', 'Almost there'] };

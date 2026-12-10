@@ -34,8 +34,10 @@ function boxHtml(guide, direction) {
       <div class="guide-box panel">
         <div class="guide-head"><span class="guide-label"></span><span class="guide-pips" aria-hidden="true"></span>
           <button class="guide-close" data-close aria-label="Close">×</button></div>
-        <div class="guide-show"></div>
-        <div class="guide-lines" aria-hidden="true" ${direction}></div>
+        <div class="guide-body">
+          <div class="guide-show"></div>
+          <div class="guide-lines" aria-hidden="true" ${direction}></div>
+        </div>
         <p class="guide-read" aria-live="polite" ${direction}></p>
         <div class="guide-choices"></div>
         <div class="guide-foot"><span class="guide-keys">Space or Enter: next · Esc: close</span>
@@ -99,9 +101,11 @@ export function openGuideDialogue({ kind, pages, stage, rtl = false, onClose }) 
 
   function showPage() {
     lineIndex = 0;
-    part('.guide-label').textContent = page().label || GUIDES[kind].role;
+    part('.guide-label').textContent = page().label || GUIDES[kind].name;
     part('.guide-pips').innerHTML = pipsHtml(pages.length, pageIndex);
     part('.guide-show').innerHTML = codeHtml(page().code) + (page().diagram || '');
+    // code or a diagram sits beside the text, so the box stays low and the guide stays in view
+    part('.guide-body').classList.toggle('with-show', !!(page().code || page().diagram));
     part('.guide-lines').innerHTML = '';
     showChoices();
     typeLine();
