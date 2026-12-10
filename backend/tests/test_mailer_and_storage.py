@@ -1,6 +1,7 @@
 import logging
 
-from app import config, mailer, storage
+from app import config, mailer
+from app.storage import file_link as real_file_link
 
 
 def test_reset_link_goes_to_the_log_without_smtp(monkeypatch, caplog):
@@ -17,6 +18,6 @@ def test_file_link_is_short_lived(monkeypatch):
     monkeypatch.setattr(config, "S3_ACCESS_KEY_ID", "test-key-id")
     monkeypatch.setattr(config, "S3_SECRET_ACCESS_KEY", "test-secret")
     monkeypatch.setattr(config, "S3_BUCKET", "course-materials")
-    link = storage.file_link("ds201/notes.pdf")
+    link = real_file_link("ds201/notes.pdf")
     assert link.startswith("https://storage.example.com/s3/course-materials/ds201/notes.pdf")
     assert "X-Amz-Expires=300" in link

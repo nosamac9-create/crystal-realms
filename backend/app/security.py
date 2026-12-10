@@ -9,6 +9,9 @@ from app import config
 
 TOKEN_HOURS = 24
 
+if not config.JWT_SECRET:
+    raise RuntimeError("JWT_SECRET is missing. Copy backend/.env.example to backend/.env and fill it in.")
+
 
 def hash_password(password):
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
