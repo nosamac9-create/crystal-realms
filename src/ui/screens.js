@@ -5,6 +5,7 @@ import { BIOMES } from '../scenes/biomes.js';
 import { REALMS, realmById } from '../data/realms.js';
 import { realmCard, emblem, pillarRow, scopeRealm } from './realm-ui.js';
 import { applyRealmTheme } from '../data/realms.js';
+import { fillGuideSlots, guideRealmKey } from './guide-plate.js';
 
 /* ---------------- Start screen: log in / create account / reset password (FR1.1–1.4, UC-01) ---------------- */
 export function auth({ onDone, studio }) {
@@ -194,11 +195,12 @@ export function viewOnlyCourse(courseId) {
 export function courseIntro(courseId, { onPlacement, onBasics }) {
   const c = courseById(courseId), chs = CHAPTERS[courseId];
   const m = modal(`<div class="head"><span class="ribbon plum">New city</span><h2>${c.name}</h2></div>
-    <div class="speech"><div class="portrait">${icons.owl().replace('<svg', '<svg width="78" height="78"')}</div><div><div class="who">Tutor Guide</div><div class="bubble">Welcome to ${c.name}! This city has ${chs.length} districts: ${chs.map((x) => `<b>${esc(x.name)}</b>`).join(', ')}. Each concept is a crystal — its light shows how well you know it.<br><br>Shall we find your starting level with a short placement mission? It adapts as you answer, so you skip what you already know.</div></div></div>
+    <div class="guide-speech"><i data-guide-plate="tutor"></i><div class="guide-bubble">Welcome to ${c.name}! This city has ${chs.length} districts: ${chs.map((x) => `<b>${esc(x.name)}</b>`).join(', ')}. Each concept is a crystal — its light shows how well you know it.<br><br>Shall we find your starting level with a short placement mission? It adapts as you answer, so you skip what you already know.</div></div>
     <div class="grid2" style="margin-top:18px">
       <div class="card hl stack"><h3>Take the placement</h3><p class="small muted">About 5 minutes. Questions get harder after a right answer and easier after a wrong one.</p><button class="btn gold" data-p>Start placement</button></div>
       <div class="card stack"><h3>I'm new to this course</h3><p class="small muted">Skip the placement and start at the first district.</p><button class="btn paper" data-b>Start from the basics</button></div>
     </div>`);
+  fillGuideSlots(m.el, guideRealmKey());
   m.el.querySelector('[data-p]').addEventListener('click', () => { m.close(); onPlacement(); });
   m.el.querySelector('[data-b]').addEventListener('click', () => { m.close(); onBasics(); });
 }

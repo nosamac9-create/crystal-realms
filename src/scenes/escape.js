@@ -9,6 +9,10 @@ import { texturesReady } from '../engine/nature.js';
 import { makeParticles } from '../engine/particles.js';
 import { ESCAPE_ROOM } from '../data/content.js';
 import { disposeScene } from '../engine/renderer.js';
+import { preloadGuides } from '../art/guides.js';
+import { warmGuidePortraits } from '../art/portrait.js';
+import { createGuideVisits } from './guide-visit.js';
+import { realmById } from '../data/realms.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
 let flameTex;
@@ -24,7 +28,8 @@ function flameTexture() {
 export async function createEscapeRoom({ body, major = 'se', mate, mode, engine }) {
   // the partner is a fellow student, so the same uniform and the same realm
   const myAv = playerDesign(body, major), mateAv = mateDesign(body === 'm' ? 'f' : 'm', major, 1);
-  await preloadHumans([myAv, mateAv]);
+  const realmKey = realmById(major).key;
+  await Promise.all([preloadHumans([myAv, mateAv]), preloadGuides(realmKey)]);
   const renderer = engine?.renderer || window.G?.engine?.renderer;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#1a1410'); scene.fog = new THREE.FogExp2('#1e1812', 0.028);
   const pm = new THREE.PMREMGenerator(renderer); const envRT = pm.fromScene(new RoomEnvironment(), 0.04); scene.environment = envRT.texture; scene.environmentIntensity = 0.18; pm.dispose();
@@ -73,13 +78,20 @@ export async function createEscapeRoom({ body, major = 'se', mate, mode, engine 
   const me = buildHuman({ design: myAv }); me.position.set(-1.5, 0, 2.5); me.rotation.y = Math.PI; scene.add(me);
   const mt = buildHuman({ design: mateAv, scarf: '#b08a3a' }); mt.position.set(1.5, 0, 2.5); mt.rotation.y = Math.PI; scene.add(mt);
   const tag = document.createElement('div'); tag.className = 'tag3d'; tag.innerHTML = `<b>${mate.name}</b><i>${mode === 'coop' ? 'teammate' : 'opponent'}</i>`; document.getElementById('labels').appendChild(tag);
+  const visits = createGuideVisits({ scene, realmKey });
+  warmGuidePortraits(realmKey);
   await texturesReady();
 
-  let mateIdx = 0, camZ = 9;
+  let mateIdx = 0, camZ = 9, guideView = null;
   const walkTo = (ch, z, x) => { gsap.to(ch.position, { z, x, duration: 3.2, ease: 'power1.inOut', onStart: () => (ch.userData.walking = true), onComplete: () => (ch.userData.walking = false) }); };
   const v = new THREE.Vector3();
   return {
-    scene, camera, room: ESCAPE_ROOM, exposure: 1.1, grade: { sat: 1.08, contrast: 1.1, vignette: 0.55 },
+    scene, camera, room: ESCAPE_ROOM, exposure: 1.1, grade: { sat: 1.08, contrast: 1.1, vignette: 0.55 }, realmKey,
+    // A guide comes to the player while a dialogue is open. Returns the function that sends them away.
+    summonGuide(kind) {
+      guideView = visits.arrive(kind, me, camera);
+      return () => { visits.leave(); guideView = null; };
+    },
     openDoor(i) {
       const d = doors[i]; if (!d || d.open) return; d.open = true;
       d.lockC.userData.setMastery(100, false);
@@ -96,7 +108,10 @@ export async function createEscapeRoom({ body, major = 'se', mate, mode, engine 
       dust.userData.tick(t, new THREE.Vector3(0, 3, me.position.z - 10));
       exitGlow.material.opacity = 0.7 + Math.sin(t * 2) * 0.15;
       camZ += (me.position.z + 7.5 - camZ) * Math.min(1, dt * 2);
-      camera.position.set(0, 4.4, camZ + 1.0); camera.lookAt(0, 1.6, me.position.z - 7);
+      if (guideView) { camera.position.lerp(guideView.from, 0.08); camera.lookAt(guideView.lookAt); }
+      else { camera.position.set(0, 4.4, camZ + 1.0); camera.lookAt(0, 1.6, me.position.z - 7); }
+      for (const guide of Object.values(visits.guides)) guide.userData.tick(t, dt);
+      visits.update(dt);
       v.copy(mt.position); v.y += 2.1; v.project(camera); tag.style.transform = `translate(-50%,-100%) translate(${(v.x * 0.5 + 0.5) * innerWidth}px,${(-v.y * 0.5 + 0.5) * innerHeight}px)`;
     },
     dispose() { tag.remove(); envRT.dispose(); disposeScene(scene); },

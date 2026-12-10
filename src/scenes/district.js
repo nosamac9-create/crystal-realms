@@ -10,6 +10,8 @@ import { realHouse, realKeep, realWalls, lanterns, realMesa, MAT } from '../art/
 import { preloadHumans, buildHuman, playerDesign, VILLAGER_POOL } from '../art/human.js';
 import { makeVillager, makeMonster, villagerIds } from '../art/npc.js';
 import { makeGuide, preloadGuides } from '../art/guides.js';
+import { createGuideVisits } from './guide-visit.js';
+import { warmGuidePortraits } from '../art/portrait.js';
 import { companionForBiome, preloadCompanions } from '../art/companion.js';
 import { makeCrystal, makeBossGate, makeQuestMarker } from '../art/crystal.js';
 import { disposeScene } from '../engine/renderer.js';
@@ -340,6 +342,9 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
   const lect = lectern(); lect.position.copy(tutorPos).add(new THREE.Vector3(0, 0, 0.9)); lect.rotation.y = Math.PI; scene.add(lect);
   tutor.position.copy(tutorPos); tutor.userData.baseY = tutorPos.y; tutor.rotation.y = Math.atan2(spawn.x - tutorPos.x, spawn.z - tutorPos.z); lect.rotation.y = tutor.rotation.y; lect.position.copy(tutorPos).add(new THREE.Vector3(Math.sin(tutor.rotation.y) * 0.75, 0, Math.cos(tutor.rotation.y) * 0.75)); scene.add(tutor);
   physics.addCylinder(tutorPos.x, tutorPos.y, tutorPos.z, 0.5, 1);
+  const realmKey = realmByBiome(biome).key;
+  const visits = createGuideVisits({ scene, realmKey, tutor, ground: H });
+  warmGuidePortraits(realmKey);
 
   // quest villagers (main + two side) and ambient villagers
   const qSpots = [[-6, 14], [8, 8], [-8, -12]];
@@ -452,6 +457,7 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
         p.y = H(p.x, p.z); a.v.userData.anim.update(dt, { speed: sp });
       });
       rune.rotation.y = t; rune.position.y = 3.6 + Math.sin(t * 2) * 0.1;
+      visits.update(dt);
 
       // nearest interactable
       near = null; let best = 1e9;
@@ -482,7 +488,14 @@ export async function createDistrict({ engine, input, biome, chapter, crystals, 
       out.push({ kind: 'gate', ang: (Math.atan2(gatePos.x - pp.x, -(gatePos.z - pp.z)) * 180) / Math.PI });
       return out;
     },
-    player, playerAnim: pAnim, villagers, crystals: crystalObjs, gate, tutor,
+    player, playerAnim: pAnim, villagers, crystals: crystalObjs, gate, tutor, realmKey,
+    // A guide comes to the player while a dialogue is open. Returns the function that sends them away.
+    summonGuide(kind) {
+      const view = visits.arrive(kind, player, camera);
+      const before = cutscene;
+      cutscene = () => { camera.position.lerp(view.from, 0.08); camera.lookAt(view.lookAt); };
+      return () => { visits.leave(); cutscene = before; };
+    },
     celebrate() { pAnim.play('cheer', 1.8); hint.userData.cheer?.(2.2); },
     // Crystal duel / boss: spawn a monster in front of the player and frame it
     spawnMonster({ boss = false } = {}) {

@@ -2,24 +2,106 @@
    Every colour comes from the --realm-* variables, so the box takes the
    theme of the realm the player is in. */
 
-.guide-plate { margin: 0; display: grid; justify-items: center; width: 172px; flex: none; }
+/* --plate scales the whole plate; small screens set it below 1 */
+.guide-plate { margin: 0; display: grid; justify-items: center; width: calc(172px * var(--plate, 1)); flex: none; }
 .guide-frame { filter: drop-shadow(0 0 3px var(--realm-glow)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); }
 /* a tall cut crystal */
 .guide-gem {
-  width: 156px; height: 178px; display: grid; place-items: end center; overflow: hidden;
+  width: calc(156px * var(--plate, 1)); height: calc(178px * var(--plate, 1)); display: grid; place-items: end center; overflow: hidden;
   clip-path: polygon(50% 0, 100% 15%, 100% 80%, 50% 100%, 0 80%, 0 15%);
   background:
     linear-gradient(120deg, var(--realm-glow-35) 0 1.5px, transparent 1.5px) 0 0 / 60px 60px no-repeat,
     radial-gradient(90% 70% at 50% 28%, var(--realm-primary-45), transparent 70%),
     linear-gradient(180deg, var(--realm-deep), var(--realm-ink));
 }
-.guide-portrait { width: 178px; height: 178px; display: block; }
+.guide-portrait { width: calc(178px * var(--plate, 1)); height: calc(178px * var(--plate, 1)); display: block; }
 .guide-plate figcaption {
-  position: relative; margin-top: -22px; min-width: 140px; padding: 5px 16px 9px; text-align: center;
+  position: relative; margin-top: calc(-22px * var(--plate, 1)); min-width: calc(140px * var(--plate, 1)); padding: 5px 16px 9px; text-align: center;
   clip-path: var(--gem-sm);
   background: linear-gradient(180deg, var(--realm-deep), var(--realm-ink));
   box-shadow: inset 0 0 0 1.5px var(--realm-primary-45);
 }
-.guide-plate b { display: block; font-family: var(--display); font-weight: 700; font-size: 19px; line-height: 1.15; color: var(--realm-cream); }
-.guide-plate span { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--realm-glow); }
+.guide-plate b { display: block; font-family: var(--display); font-weight: 700; font-size: calc(19px * var(--plate, 1)); line-height: 1.15; color: var(--realm-cream); white-space: nowrap; }
+.guide-plate span { display: block; font-size: max(10px, calc(11.5px * var(--plate, 1))); white-space: nowrap; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--realm-glow); }
 .guide-stripe { position: absolute; left: 14px; right: 14px; bottom: 3px; height: 3px; background: var(--guide-stripe, var(--realm-glow)); }
+
+/* ---------- the dialogue box ---------- */
+.guide-talk {
+  position: fixed; inset: 0; z-index: 30; pointer-events: auto;
+  display: grid; align-items: end; justify-items: center; padding: 0 16px 18px;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.6), transparent 48%);
+}
+.guide-talk [hidden] { display: none !important; }
+.guide-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; width: min(920px, 100%); animation: guide-rise 0.28s ease-out both; }
+.guide-row .guide-plate { position: relative; z-index: 1; margin-inline-end: -20px; animation: guide-slide 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.guide-box { display: grid; gap: 10px; align-content: start; min-height: 176px; max-height: min(66vh, 540px); overflow: auto; padding: 14px 26px 14px 38px; }
+.guide-head { display: flex; align-items: center; gap: 12px; }
+.guide-label { font-size: 12.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--realm-glow); }
+.guide-pips { display: flex; gap: 6px; margin-inline-start: auto; }
+.guide-pips i { width: 9px; height: 9px; transform: rotate(45deg); background: var(--realm-primary-45); }
+.guide-pips i.on { background: var(--realm-glow); box-shadow: 0 0 6px var(--realm-glow); }
+.guide-close { width: 34px; height: 34px; flex: none; border: 0; clip-path: var(--gem-sm); background: var(--realm-primary-24); color: var(--realm-cream); font-size: 21px; line-height: 1; cursor: pointer; }
+.guide-close:hover { background: var(--realm-primary-45); }
+.guide-lines { display: grid; gap: 6px; align-content: start; min-height: 56px; cursor: pointer; }
+.guide-lines p { margin: 0; font-size: 19px; line-height: 1.45; color: var(--realm-cream); }
+.guide-lines[dir='rtl'] p { font-family: var(--ar); }
+/* read out by screen readers in one piece, instead of the letters as they are typed */
+.guide-read { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.guide-show { display: grid; gap: 8px; }
+.guide-show:empty { display: none; }
+.guide-show pre.code { max-height: 190px; padding: 10px 14px; font-size: 14.5px; border-color: var(--realm-primary-45); }
+.guide-diagram { width: min(300px, 100%); height: auto; justify-self: center; }
+.guide-diagram .cell { fill: var(--realm-primary-24); stroke: var(--realm-glow); stroke-width: 1.5; }
+.guide-diagram text { fill: var(--realm-cream); font: 700 15px var(--body); }
+.guide-diagram .note { fill: var(--realm-glow); font-size: 12.5px; }
+.guide-diagram .axis { fill: none; stroke: var(--realm-soft); stroke-width: 1.5; }
+.guide-diagram .curve { fill: none; stroke: var(--realm-glow); stroke-width: 2.2; stroke-linecap: round; }
+.guide-choices { display: grid; gap: 8px; }
+.guide-choice {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 8px 16px;
+  border: 0; clip-path: var(--gem-sm); background: var(--realm-primary-12); box-shadow: inset 0 0 0 1.5px var(--realm-primary-45);
+  color: var(--realm-cream); font: inherit; font-size: 16.5px; text-align: start; cursor: pointer;
+}
+.guide-choice:hover { background: var(--realm-primary-24); }
+.guide-choice span { color: var(--realm-glow); font-weight: 700; font-size: 14px; }
+.guide-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.guide-keys { margin-inline-end: auto; font-size: 12.5px; color: var(--realm-soft); }
+/* the cut corners clip a normal focus outline, so focus is drawn inside the shape */
+.guide-talk button:focus-visible { outline: none; box-shadow: inset 0 0 0 2.5px var(--realm-cream); }
+@keyframes guide-slide { from { transform: translateX(-70px); opacity: 0; } }
+@keyframes guide-rise { from { transform: translateY(18px); opacity: 0; } }
+
+/* while a guide talks, the mission panel steps aside so the guide can be seen */
+body.guide-talking .mission .mrow, body.guide-talking .prompt, body.guide-talking .keyhelp,
+body.guide-talking #door, body.guide-talking #chat { visibility: hidden; }
+
+/* ---------- a guide speaking inside a window ---------- */
+.guide-speech { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; --plate: 0.78; }
+.guide-speech .guide-plate { animation: guide-slide 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.guide-bubble { padding: 16px 20px; clip-path: var(--gem-md); background: var(--realm-primary-12); box-shadow: inset 0 0 0 1.5px var(--realm-primary-45); font-size: 17.5px; line-height: 1.5; }
+
+/* ---------- a note a guide leaves in a panel ---------- */
+.guide-note { display: grid; gap: 8px; padding: 12px 14px; clip-path: var(--gem-sm); background: var(--realm-primary-12); box-shadow: inset 0 0 0 1.5px var(--realm-primary-45); }
+.guide-note.hint { box-shadow: inset 0 0 0 1.5px var(--realm-accent-50); }
+.guide-note-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.guide-note-head b { font-family: var(--display); font-weight: 700; font-size: 18px; color: var(--realm-cream); }
+.guide-note-head .chip { margin-inline-start: auto; }
+.guide-note p { margin: 0; }
+.guide-note .hint-level { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid var(--realm-primary-24); }
+.guide-note .hint-level.locked { color: var(--realm-soft); font-size: 13.5px; }
+.guide-face {
+  width: 44px; height: 50px; flex: none; overflow: hidden;
+  clip-path: polygon(50% 0, 100% 15%, 100% 80%, 50% 100%, 0 80%, 0 15%);
+  background: linear-gradient(180deg, var(--realm-primary), var(--realm-deep));
+}
+/* the picture is larger than the gem, so the gem shows just the face */
+.guide-face .guide-portrait { width: 80px; height: 80px; margin: -5px 0 0 -18px; }
+
+@media (max-width: 720px) {
+  .guide-row { grid-template-columns: minmax(0, 1fr); --plate: 0.62; }
+  .guide-row .guide-plate { justify-self: start; margin: 0 0 -14px 12px; }
+  .guide-box { padding: 20px 18px 12px; max-height: 58vh; }
+  .guide-lines p { font-size: 17.5px; }
+  .guide-keys { display: none; }
+  .guide-speech { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+}

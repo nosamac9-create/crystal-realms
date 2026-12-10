@@ -10,6 +10,7 @@ import { createEscapeRoom } from './scenes/escape.js';
 import { MAJORS, COURSES, CHAPTERS, courseById, majorById, coursesOf } from './data/content.js';
 import { realmById, applyRealmTheme } from './data/realms.js';
 import { emblem } from './ui/realm-ui.js';
+import { setPortraitRenderer } from './art/portrait.js';
 import * as St from './state.js';
 import { el, ui, toast, closeAll, anyModal } from './ui/dom.js';
 import { Hud } from './ui/hud.js';
@@ -27,6 +28,7 @@ export const G = {
 export async function boot() {
   G.engine = new Engine(document.getElementById('game'));
   G.input = new Input(document.getElementById('game'));
+  setPortraitRenderer(G.engine.renderer);
   window.G = G; window.GX = { district, worldMap, realmMap, house, escapeRoom, portal, setup, title, openCourse, startMission, Panels, bossGate, closeAll };
   // touch controls appear only on touch screens
   if (G.input.isTouch) {
@@ -55,11 +57,11 @@ function routeAfterLogin(role) {
 let cover;
 const TIPS = [
   'Crystals dim when a concept hasn\'t been practised for a while — revisit them to keep them bright.',
-  'Hints cost nothing but a little XP. Use the wisp when you are stuck for more than a minute.',
+  'Hints cost nothing but a little XP. Ask Noor, the Hint Guide, when you are stuck for more than a minute.',
   'Main quests unlock the Boss Gate. Side quests strengthen the concepts the Tutor flags as weak.',
   'Your placement result can be corrected: ace the next mission and the College adjusts your level.',
   'Co-op rooms share one timer. Versus rooms race the same puzzle — speed and accuracy both count.',
-  'The Tutor Guide explains; the Hint wisp nudges. Ask the Tutor when a concept itself is unclear.',
+  'Master Hakim explains; Noor nudges. Ask for a full explanation when a concept itself is unclear.',
   'Every course you finish lights a beacon on the world map for your whole major.',
 ];
 const STEPS = { district: ['Shaping the land', 'Raising the village', 'Planting the woods', 'Waking the villagers', 'Lighting the crystals'], map: ['Gathering the clouds', 'Raising the six countries', 'Charting the courses'], default: ['Preparing the scene', 'Placing the props', 'Almost there'] };

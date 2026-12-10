@@ -23,3 +23,6 @@ export function softShadow(light, { size = GFX.shadowMap, radius = 3, samples = 
   light.shadow.normalBias = normalBias;
   return light;
 }
+
+/** True when the player's system asks for less motion. */
+export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

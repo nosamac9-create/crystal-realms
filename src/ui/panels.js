@@ -7,10 +7,16 @@ import { makeCrystal } from '../art/crystal.js';
 import { MAT } from '../art/buildings.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { G, startMission, escapeRoom } from '../app.js';
+import { openGuideDialogue } from './guide-dialogue.js';
+import { explanationPages } from './guide-pages.js';
+import { guideNote, fillGuideSlots } from './guide-plate.js';
 
 const ic = (n, s = 22) => icons[n]().replace('<svg', `<svg width="${s}" height="${s}"`);
 const L = () => St.state().profile.lang;
-const tr = (o) => (L() === 'ar' ? o.ar : o.en);
+const language = () => (L() === 'ar' ? 'ar' : 'en');
+const tr = (o) => o[language()];
+// a guide talks in the dialogue box, and comes to the player if the scene is 3D
+const guideSays = (kind, pages, onClose) => openGuideDialogue({ kind, pages, stage: G.stage, rtl: language() === 'ar', onClose });
 const dirAttr = () => (L() === 'ar' ? 'dir="rtl" lang="ar"' : '');
 
 /* ---------------- Mission hub: one main + two side missions with reasons (FR5.1–5.2, UC-03) ---------------- */
@@ -55,12 +61,21 @@ export function crystalInfo(courseId, c) {
   md.el.querySelector('[data-r]')?.addEventListener('click', () => { md.close(); startMission({ kind: 'side', concept: c.id, ch: G.ch, type: 'duel', diff: 1, restore: s.dim, reason: 'Chosen from the crystal.' }); });
 }
 
+const TUTOR_GREETING = {
+  en: 'Hello, explorer! I explain things in full whenever you need. Which concept should we go through?',
+  ar: 'أهلًا! أنا هنا لأشرح لك أي مفهوم بالتفصيل. اختر مفهومًا:',
+};
+const NOTHING_WEAK = {
+  en: 'Hello, explorer! Your crystals here are holding their light, so there is nothing to go through today.',
+  ar: 'أهلًا! بلوراتك هنا ما زالت مضيئة، فلا يوجد ما نراجعه اليوم.',
+};
+
+// Talking to the Tutor Guide at his lectern: he offers the three weakest concepts.
 export function tutor(courseId) {
   const weak = (CHAPTERS[courseId] || []).flatMap((c) => c.concepts).map((c) => ({ c, s: St.conceptState(c.id) })).filter((x) => x.s.seen && x.s.m < 60).sort((a, b) => a.s.m - b.s.m).slice(0, 3);
-  const md = modal(`<div class="speech"><div class="portrait" style="background:rgba(143,184,216,.1)">${ic('owl', 78)}</div><div><div class="who">Tutor Guide</div><div class="bubble" ${dirAttr()}>${L() === 'ar' ? 'أهلًا! أنا هنا لأشرح لك أي مفهوم بالتفصيل. اختر مفهومًا:' : "Hello, explorer! I explain things in full whenever you need. Which concept should we go through?"}</div></div></div>
-    <div class="stack" style="margin-top:14px">${weak.map((x) => `<button class="card" style="text-align:start;cursor:pointer" data-c="${x.c.id}"><div class="spread"><b>${esc(x.c.name)}</b><span class="chip ${x.s.dim ? 'dim' : ''}">${x.s.m}%</span></div></button>`).join('')}</div>
-    <div class="explain" style="margin-top:12px;display:none" ${dirAttr()}><span class="et">Full explanation</span><p></p></div>`, { cls: 'narrow' });
-  md.el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { const x = md.el.querySelector('.explain'); x.style.display = ''; x.querySelector('p').textContent = tr(HELP.default.full); }));
+  const choices = weak.map((x) => ({ label: x.c.name, note: `${x.s.m}%`, pages: explanationPages(x.c.id, language()) }));
+  const page = choices.length ? { lines: [tr(TUTOR_GREETING)], choices } : { lines: [tr(NOTHING_WEAK)] };
+  guideSays('tutor', [page]);
 }
 
 export function bossDialog(courseId, ch, open, { onEnter }) {
@@ -74,11 +89,19 @@ export function bossDialog(courseId, ch, open, { onEnter }) {
   md.el.querySelector('[data-x]')?.addEventListener('click', () => md.close());
 }
 
+const LEVEL_MOVED = {
+  up: {
+    en: 'Your first missions went better than your starting level suggested, so I moved you up a little — no point spending time on what you already know.',
+    ar: 'أداؤك في أول المهام أعلى من مستوى البداية، لذلك رفعنا مستوى المهام قليلًا حتى لا تضيع وقتك فيما تعرفه.',
+  },
+  down: {
+    en: 'Your first missions were harder than expected, so I moved your starting level down a little to build the basics first.',
+    ar: 'المهام الأولى كانت أصعب من المتوقع، لذلك خفّضنا المستوى قليلًا لنبني الأساس أولًا.',
+  },
+};
+
 export function levelCorrection(dir) {
-  const md = modal(`<div class="speech"><div class="portrait">${ic('owl', 78)}</div><div><div class="who">Tutor Guide</div><div class="bubble" ${dirAttr()}>${dir === 'up'
-    ? (L() === 'ar' ? 'أداؤك في أول المهام أعلى من مستوى البداية، لذلك رفعنا مستوى المهام قليلًا حتى لا تضيع وقتك فيما تعرفه.' : 'Your first missions went better than your starting level suggested, so I moved you up a little — no point spending time on what you already know.')
-    : (L() === 'ar' ? 'المهام الأولى كانت أصعب من المتوقع، لذلك خفّضنا المستوى قليلًا لنبني الأساس أولًا.' : 'Your first missions were harder than expected, so I moved your starting level down a little to build the basics first.')}</div></div></div><div class="row" style="margin-top:14px"><button class="btn" data-x>Got it</button></div>`, { cls: 'narrow' });
-  md.el.querySelector('[data-x]').onclick = () => md.close();
+  guideSays('tutor', [{ label: 'Your starting level', lines: [tr(LEVEL_MOVED[dir === 'up' ? 'up' : 'down'])] }]);
 }
 export function breakReminder() {
   const md = modal(`<div class="head">${ic('spark', 34)}<h2>Time for a short break?</h2></div><p>You've been playing for 40 minutes. A five-minute break helps new crystals stay bright. Your progress is saved.</p><div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn paper" data-x>Keep playing</button><button class="btn gold" data-x>Take a break</button></div>`, { cls: 'narrow' });
@@ -344,7 +367,9 @@ export function houseUI(stage, { onLeave }) {
 export function escapeUI(stage, { mate, mode, friend, onLeave }) {
   const S = St.state();
   const room = stage.room;
-  let door = 0, muted = false, voice = false, mateDoor = 0, over = false;
+  let door = 0, muted = false, voice = false, mateDoor = 0, over = false, guideTalking = false;
+  // the other player waits while a guide is talking
+  const askGuide = (kind, pages) => { guideTalking = true; openGuideDialogue({ kind, pages, stage, rtl: kind === 'tutor' && language() === 'ar', onClose: () => { guideTalking = false; } }); };
   const credit = { you: 0, mate: 0 };
   const voiceAllowed = friend || S.profile.voiceNonFriends;
   const msgs = [{ me: false, t: mode === 'coop' ? `Hi! I can see clue cards you can't. Ask me if you need one.` : 'Good luck — race you to the exit!' }];
@@ -359,7 +384,17 @@ export function escapeUI(stage, { mate, mode, friend, onLeave }) {
     D.innerHTML = `<div class="stack"><div class="spread"><h3>Door ${door + 1} of ${room.doors.length}</h3>${mode === 'versus' ? `<span class="chip">${esc(mate.name)}: door ${Math.min(mateDoor + 1, 3)} of 3</span>` : `<span class="chip teal">You ${credit.you} · ${esc(mate.name)} ${credit.mate}</span>`}</div>
       <p class="q" style="font-size:18px">${esc(d.q.replace(/^Door \d: /, ''))}</p>
       <div class="card hl"><b>Your clue:</b> ${esc(d.clueYou)}${mode === 'coop' ? `<br><span class="small muted">${esc(mate.name)} holds the other clue — ask in chat.</span>` : ''}</div>
-      <form class="row"><input class="input" id="ans" placeholder="Enter the code" style="flex:1" inputmode="numeric" autocomplete="off"><button class="btn gold">Try the lock</button></form>${fb}</div>`;
+      <form class="row"><input class="input" id="ans" placeholder="Enter the code" style="flex:1" inputmode="numeric" autocomplete="off"><button class="btn gold">Try the lock</button></form>
+      <div class="row"><button class="btn xs gold" data-hint>${ic('firefly', 18)} Hint</button><button class="btn xs" data-explain>${ic('owl', 18)} Full explanation</button></div>${fb}</div>`;
+    D.querySelector('[data-hint]').onclick = () => {
+      St.logEvent({ kind: 'hint', concept: d.concept, level: 1, mode });
+      const lines = mode === 'coop' ? [d.clueYou, `${mate.name} holds the other clue. Ask in the chat.`] : [d.clueYou];
+      askGuide('hint', [{ label: `Door ${door + 1} · your clue`, lines }]);
+    };
+    D.querySelector('[data-explain]').onclick = () => {
+      St.logEvent({ kind: 'fullExplanation', concept: d.concept, mode });
+      askGuide('tutor', explanationPages(d.concept, language()));
+    };
     D.querySelector('form').onsubmit = (e) => {
       e.preventDefault(); const v = D.querySelector('#ans').value.trim();
       const ok = v === d.answer;
@@ -394,6 +429,7 @@ export function escapeUI(stage, { mate, mode, friend, onLeave }) {
   // the other player acts too (credited to them)
   const ai = setInterval(() => {
     if (over) return clearInterval(ai);
+    if (guideTalking) return;
     if (mode === 'versus') { mateDoor += Math.random() > 0.55 ? 1 : 0; stage.mateProgress(mateDoor); if (mateDoor >= room.doors.length) finish(false); else renderDoor(); }
     else if (Math.random() > 0.8 && door < room.doors.length) { credit.mate++; stage.openDoor(door); door++; msgs.push({ me: false, t: `I opened door ${door}!` }); renderChat(); if (door >= room.doors.length) finish(true); else renderDoor(`<p style="color:var(--ok);font-weight:800">${esc(mate.name)} opened that door (credited to ${esc(mate.name)}).</p>`); }
   }, 9000);
@@ -402,8 +438,9 @@ export function escapeUI(stage, { mate, mode, friend, onLeave }) {
     stage.celebrate(won);
     D.innerHTML = `<div class="stack"><span class="ribbon ${won ? 'gold' : 'gray'}">${mode === 'coop' ? 'Escaped together' : won ? 'You won' : `${esc(mate.name)} won`}</span><h3>${mode === 'coop' ? `You escaped the ${esc(room.name)}!` : won ? 'First out of the room!' : 'So close!'}</h3>
       <p class="small">Doors opened — you: <b>${credit.you}</b> · ${esc(mate.name)}: <b>${credit.mate}</b>. Each action counts as evidence for the player who made it.</p>
-      <div class="explain" ${dirAttr()}><span class="et">Tutor Guide · explanations</span><p>${esc(tr(HELP.default.explain.notApplied))}</p></div>
+      ${guideNote('tutor', `<p ${dirAttr()}>${esc(tr(HELP.default.explain.notApplied))}</p>`)}
       <button class="btn gold" data-back>Back to the district</button></div>`;
+    fillGuideSlots(D, stage.realmKey);
     D.querySelector('[data-back]').onclick = onLeave;
   };
   root.querySelector('[data-leave]').onclick = () => { over = true; clearInterval(ai); onLeave(); };

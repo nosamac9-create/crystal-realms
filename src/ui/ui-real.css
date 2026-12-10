@@ -179,10 +179,6 @@ pre.code { background: #0f1316; color: #e6e1d6; border: 1px solid var(--line-sof
 .mnode.done { background: rgba(143, 191, 122, 0.16); border-color: rgba(143, 191, 122, 0.6); }
 .offer { animation: glowPulse 1.8s ease-in-out infinite; }
 @keyframes glowPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(214, 178, 110, 0); } 50% { box-shadow: 0 0 0 4px rgba(214, 178, 110, 0.25); } }
-.hintcard { border-radius: 8px; border: 1px solid rgba(214, 178, 110, 0.55); background: rgba(214, 178, 110, 0.08); }
-.hintcard.locked { border-style: dashed; border-color: var(--line-soft); background: rgba(255, 255, 255, 0.02); color: var(--ink2); }
-.explain { border: 1px solid rgba(127, 216, 207, 0.55); background: rgba(127, 216, 207, 0.07); border-radius: 10px; }
-.explain .et { font-family: var(--display); font-weight: 600; font-size: 18px; color: var(--teal2); }
 .res-xp { font-family: var(--display); font-weight: 600; color: var(--gold2); -webkit-text-stroke: 0; text-shadow: 0 0 24px rgba(236, 210, 154, 0.35); }
 .stepline { border-bottom: 1px solid var(--line-soft); }
 

@@ -1,10 +1,14 @@
 import gsap from 'gsap';
 import { el, ui, modal, toast, icons, esc, mbar } from './dom.js';
 import * as St from '../state.js';
-import { ITEMS, HELP, helpFor, ERROR_TYPES, MISSION_NAMES, PLACEMENT, CHAPTERS, conceptById, courseById } from '../data/content.js';
+import { ITEMS, helpFor, ERROR_TYPES, MISSION_NAMES, PLACEMENT, CHAPTERS, conceptById, courseById } from '../data/content.js';
+import { openGuideDialogue } from './guide-dialogue.js';
+import { hintPages, explanationPages, workedExamplePages, HINT_NAMES } from './guide-pages.js';
+import { guideNote, fillGuideSlots, guideRealmKey } from './guide-plate.js';
 
 const L = () => St.state().profile.lang;
-const tr = (o) => (L() === 'ar' ? o.ar : o.en);
+const language = () => (L() === 'ar' ? 'ar' : 'en');
+const tr = (o) => o[language()];
 const dirAttr = () => (L() === 'ar' ? 'dir="rtl" lang="ar"' : '');
 const shuffle = (a, seed = Date.now()) => { const r = [...a]; let s = seed; for (let i = r.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor((s / 233280) * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const ICON = { duel: 'sword', sequence: 'quest', spot: 'spark', predict: 'crystal', match: 'friends', dialogue: 'quest', boss: 'sword' };
@@ -31,6 +35,9 @@ export function run(m, { stage, onClose }) {
   const deferred = [];
   let idx = 0, fight = null, hp = 1, streakFail = 0;
   const S = St.state();
+  const realmKey = guideRealmKey(stage);
+  // the guides come to the player in the 3D scene and talk in the dialogue box
+  const guideSays = (kind, pages, onClose) => openGuideDialogue({ kind, pages, stage, rtl: language() === 'ar', onClose });
   document.body.classList.add('in-mission');
   const startHint = (St.conceptState(m.concept).m < 40 ? 2 : 1); // FR9.3: start level from the learner model
   if (m.type === 'duel' || boss) fight = stage?.spawnMonster?.({ boss });
@@ -70,30 +77,33 @@ export function run(m, { stage, onClose }) {
     const shown = lvls.slice(0, help.level);
     helpEl.innerHTML = `
       <div class="helpbar">
-        <button class="btn xs gold ${offer ? 'offer' : ''}" data-hint>${icons.firefly().replace('<svg', '<svg width="18" height="18"')} ${offer ? 'Need a hint?' : help.level ? (help.level < 3 ? 'Next hint level' : 'All hints used') : 'Ask the Hint Guide'}</button>
+        <button class="btn xs gold ${offer ? 'offer' : ''}" data-hint>${icons.firefly().replace('<svg', '<svg width="18" height="18"')} ${offer ? 'Need a hint?' : help.level ? (help.level < 3 ? 'Next hint level' : 'All hints used') : 'Hint'}</button>
         ${boss ? '' : `<button class="btn xs" data-explain>${icons.owl().replace('<svg', '<svg width="18" height="18"')} Full explanation</button>`}
       </div>${boss ? '<p class="small muted" style="margin-top:6px">Boss challenge: the Tutor Guide explains your answers after the fight.</p>' : ''}
-      ${shown.length ? `<div class="stack" style="gap:8px;margin-top:10px" ${dirAttr()}>${shown.map((h, i) => `<div class="hintcard"><span class="small"><b>${['Small hint', 'Guiding question', 'One solved step'][i]}</b></span><span>${esc(tr(h))}</span></div>`).join('')}${help.level < 3 ? `<div class="hintcard locked"><span class="small">${['', 'Guiding question', 'One solved step'][help.level]} — ask again when you need it</span></div>` : ''}</div>` : ''}`;
+      ${shown.length ? guideNote('hint', shown.map((h, i) => `<div class="hint-level" ${dirAttr()}><b class="small">${HINT_NAMES[i]}</b><span>${esc(tr(h))}</span></div>`).join('') + (help.level < 3 ? `<div class="hint-level locked">${HINT_NAMES[help.level]} — ask again when you need it</div>` : '')) : ''}`;
+    fillGuideSlots(helpEl, realmKey);
     helpEl.querySelector('[data-hint]').onclick = () => {
       if (help.level >= 3) { fullExplain(); return; }
       help.level = help.level === 0 ? (help.offered ? 1 : startHint === 2 && help.attempts > 0 ? 2 : 1) : help.level + 1;
       St.logEvent({ kind: 'hint', concept: items[idx].concept, level: help.level });
       renderHelp();
+      // focus goes back to the help column, not the button, so one Enter too many does not take another hint
+      guideSays('hint', hintPages(items[idx].concept, help.level, language()), () => helpEl.focus());
       if (help.level >= 3) toast('All three hint levels used — the Tutor Guide can explain it in full.', { icon: 'owl' });
     };
     const ex = helpEl.querySelector('[data-explain]'); if (ex) ex.onclick = fullExplain;
   }
   function fullExplain() {
     St.logEvent({ kind: 'fullExplanation', concept: items[idx].concept });
-    const md = modal(`<div class="speech"><div class="portrait">${icons.owl().replace('<svg', '<svg width="78" height="78"')}</div><div><div class="who">Tutor Guide · full explanation</div><div class="bubble" ${dirAttr()}>${esc(tr(helpFor(items[idx].concept).full))}</div></div></div><div class="row" style="margin-top:14px"><button class="btn" data-x>Back to the mission</button></div>`, { cls: 'narrow' });
-    md.el.querySelector('[data-x]').onclick = () => md.close();
+    // code missions show their code on the first page
+    guideSays('tutor', explanationPages(items[idx].concept, language(), items[idx].code));
   }
   function explainNow(item, picked, rt) {
     const et = St.diagnose(item, picked, rt);
     const ex = helpFor(item.concept).explain[et];
     St.logEvent({ kind: 'diagnosis', concept: item.concept, errorType: et, misconception: item.mis?.[picked] || null });
     if (boss) { deferred.push({ item, et }); return ''; }
-    return `<div class="explain" ${dirAttr()}><div class="spread"><span class="et">${icons.owl().replace('<svg', '<svg width="22" height="22"')} Tutor Guide</span><span class="chip">${ERROR_TYPES[et]}</span></div><p>${esc(tr(ex))}</p>${item.mis?.[picked] ? `<p class="small muted">Linked misconception: ${esc(item.mis[picked])}</p>` : ''}</div>`;
+    return guideNote('tutor', `<p ${dirAttr()}>${esc(tr(ex))}</p>${item.mis?.[picked] ? `<p class="small muted">Linked misconception: ${esc(item.mis[picked])}</p>` : ''}`, `<span class="chip">${ERROR_TYPES[et]}</span>`);
   }
   function record(item, correct, picked) {
     help.attempts++;
@@ -114,8 +124,7 @@ export function run(m, { stage, onClose }) {
   function workedExampleOffer() {
     if (streakFail >= 3 && !boss) {
       streakFail = 0;
-      const md = modal(`<div class="speech"><div class="portrait">${icons.owl().replace('<svg', '<svg width="78" height="78"')}</div><div><div class="who">Tutor Guide</div><div class="bubble" ${dirAttr()}>${L() === 'ar' ? 'لنحلّ مثالًا كاملًا معًا. ' : "Three misses in a row — let's walk through a worked example together. "}${esc(tr(helpFor(items[idx].concept).explain.notApplied))}</div></div></div><p class="small muted" style="margin-top:10px">Your next mission will be a little easier.</p><div class="row" style="margin-top:12px"><button class="btn" data-x>Thanks, continue</button></div>`, { cls: 'narrow' });
-      md.el.querySelector('[data-x]').onclick = () => md.close();
+      guideSays('tutor', workedExamplePages(items[idx].concept, language()));
     }
   }
 
@@ -129,8 +138,8 @@ export function run(m, { stage, onClose }) {
     R(it);
   }
   const helpCol = root.querySelector('.mhelp');
-  function frame(inner) { body.innerHTML = `<div class="stack">${inner}<div class="fb stack"></div></div>`; helpCol.innerHTML = '<div class="help"></div><div class="exp"></div>'; helpEl = helpCol.querySelector('.help'); renderHelp(); return body.querySelector('.fb'); }
-  const showExplain = (html) => { const x = helpCol.querySelector('.exp'); if (x) { x.innerHTML = html; if (html) gsap.from(x, { y: 10, opacity: 0, duration: 0.3 }); } };
+  function frame(inner) { body.innerHTML = `<div class="stack">${inner}<div class="fb stack"></div></div>`; helpCol.innerHTML = '<div class="help" tabindex="-1"></div><div class="exp"></div>'; helpEl = helpCol.querySelector('.help'); renderHelp(); return body.querySelector('.fb'); }
+  const showExplain = (html) => { const x = helpCol.querySelector('.exp'); if (x) { x.innerHTML = html; fillGuideSlots(x, realmKey); if (html) gsap.from(x, { y: 10, opacity: 0, duration: 0.3 }); } };
 
   function mcq(it) {
     let head = '';
@@ -223,13 +232,13 @@ export function run(m, { stage, onClose }) {
     const res = St.finishMission(m, log);
     if (fight) { if (res.correct / Math.max(1, res.total) >= 0.5) fight.defeat(); setTimeout(() => fight.end(), 1600); }
     stage?.celebrate?.();
-    setTimeout(() => results(m, res, log, deferred, onClose), fight ? 1500 : 500);
+    setTimeout(() => results(m, res, log, deferred, onClose, realmKey), fight ? 1500 : 500);
   }
   show();
 }
 
 /* ---------------- results screen (FR6.8) ---------------- */
-function results(m, res, log, deferred, onClose) {
+function results(m, res, log, deferred, onClose, realmKey) {
   const boss = m.type === 'boss';
   const passed = !boss || res.correct / Math.max(1, res.total) >= 0.6;
   const rows = Object.keys(res.after).map((cid) => { const b = res.before[cid], a = res.after[cid], d = a - b; return `<div style="display:grid;grid-template-columns:150px 1fr 70px;gap:12px;align-items:center"><b>${esc(conceptById(cid)?.name)}</b>${mbar(a, St.conceptState(cid).dim)}<span class="chip ${d > 0 ? 'ok' : d < 0 ? 'bad' : ''}">${d > 0 ? '+' : ''}${d}%</span></div>`; }).join('');
@@ -245,10 +254,11 @@ function results(m, res, log, deferred, onClose) {
       </div>
       <div class="stack">
         <h3>Your steps</h3><div>${steps}</div>
-        ${deferred.length ? `<h3>Explanations from the Tutor Guide</h3>${deferred.map((d) => `<div class="explain" ${dirAttr()}><div class="spread"><span class="et">${esc(conceptById(d.item.concept)?.name)}</span><span class="chip">${ERROR_TYPES[d.et]}</span></div><p>${esc(tr(helpFor(d.item.concept).explain[d.et]))}</p></div>`).join('')}` : ''}
+        ${deferred.length ? `<h3>Explanations from the Tutor Guide</h3>${deferred.map((d) => guideNote('tutor', `<p ${dirAttr()}>${esc(tr(helpFor(d.item.concept).explain[d.et]))}</p>`, `<span class="chip">${esc(conceptById(d.item.concept)?.name)} · ${ERROR_TYPES[d.et]}</span>`)).join('')}` : ''}
       </div>
     </div>
     <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn paper" data-k>Knowledge map</button><button class="btn gold" data-x>Back to the district</button></div>`, { cls: 'wide', onClose: () => onClose?.(res) });
+  fillGuideSlots(md.el, realmKey);
   const xc = md.el.querySelector('#xpc'); const o = { v: 0 }; gsap.to(o, { v: res.xp, duration: 1.4, ease: 'power2.out', onUpdate: () => (xc.textContent = '+' + Math.round(o.v)) });
   gsap.from(md.el.querySelectorAll('.mbar .fi'), { width: 0, duration: 1.2, delay: 0.3, stagger: 0.1 });
   md.el.querySelector('[data-x]').onclick = () => md.close();

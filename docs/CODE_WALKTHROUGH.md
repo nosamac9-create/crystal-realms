@@ -75,6 +75,7 @@ These files know nothing about courses or missions. They only draw and move thin
 | `prefect-outfit.js` | The Hint Guide's capelet, badge and lantern, in the realm's colours. |
 | `outfit-parts.js` | Pieces both guide outfits share: the shoulder capelet and the helpers that keep a skirt, lantern or staff upright. |
 | `portrait.js` | Renders a guide's head and shoulders from the 3D model onto a canvas for the name plate. |
+| `shimmer.js` | The crystal shimmer a guide arrives and leaves in. |
 | `crystal.js` | Knowledge crystals, the boss gate and quest markers. |
 | `buildings.js` | Shared materials and a few buildings made in code. |
 | `props.js` | Small objects made in code, used by the biomes. |
@@ -94,6 +95,7 @@ Each scene file has one `create...` function that builds the place and returns i
 | `biomes.js` | The light, fog, ground and plants for each realm. |
 | `house.js` | The player's house. |
 | `escape.js` | The escape room for co-op and versus play. |
+| `guide-visit.js` | Brings a guide to the player in a 3D scene: where they stand, the shimmer, and the camera view of the two. Used by the district and the escape room. |
 
 ### `src/ui/` (what is drawn on top)
 
@@ -103,11 +105,14 @@ Each scene file has one `create...` function that builds the place and returns i
 | `screens.js` | Full screens: login and register, character setup, the College map, the realm map and the course introduction. |
 | `hud.js` | The bar you see while walking in a district: level, quests and buttons. |
 | `panels.js` | The windows: mission hub, knowledge map, library, exam planner, friends, leaderboards, settings, house and escape room. |
-| `missions.js` | The mission window: shows questions, hints and explanations, then the results. Also the placement test. |
+| `missions.js` | The mission window: shows questions, calls the guides for hints and explanations, then shows the results. Also the placement test. |
 | `realm-ui.js` | Draws realm emblems, badges and realm cards. |
-| `guide-plate.js` | A guide's portrait in a crystal frame with their name and role under it. |
+| `guide-plate.js` | A guide's portrait in a crystal frame with their name and role under it, and the small portrait used on notes inside panels. |
+| `guide-dialogue.js` | The dialogue box the guides talk in: portrait, typewriter text, pages, choices and the keyboard keys. |
+| `guide-pages.js` | Splits the written hints and explanations into pages for the dialogue box. |
+| `guide-diagrams.js` | Three small SVG diagrams (stack, queue, growth curves) the Tutor Guide can show. |
 | `ui.css`, `ui-real.css`, `realms.css` | The styles. `ui-real.css` is the main theme and `realms.css` adds each realm's colours. |
-| `guides.css` | The styles for the guides' name plates. |
+| `guides.css` | The styles for the guides: name plates, dialogue box and notes. |
 
 ### `src/portal/`
 
@@ -167,7 +172,7 @@ The realm emblems, small marks and pillar icons as SVG files.
 4. The player walks with WASD. When they are near something, the scene tells `app.js` through a hook:
    - near a crystal: show its information,
    - near a villager with a quest: show the quest,
-   - near the Tutor Guide: open the tutor window,
+   - near the Tutor Guide: he offers to explain the player's weakest concepts, in the guide dialogue box,
    - near the boss gate: offer the boss challenge.
 
 ### 7. Playing a mission
@@ -175,7 +180,11 @@ The realm emblems, small marks and pillar icons as SVG files.
 1. The player accepts a quest. `startMission()` in `app.js` stops movement, hides the HUD and calls `Missions.run()`.
 2. `Missions.run()` picks the questions for that concept and shows them one at a time.
 3. For each answer, `diagnose()` in `state.js` works out what kind of mistake it was, if any.
-4. The player can ask for a hint (three levels) or a full explanation from the Tutor Guide.
+4. The player can ask for help. Both buttons call `openGuideDialogue()` in `guide-dialogue.js`:
+   - **Hint** brings Noor, the Hint Guide. She gives one hint level at a time (three levels). The hints already given stay listed in the help column.
+   - **Full explanation** brings Master Hakim, the Tutor Guide. He explains step by step, one page per step, and shows the mission's code first if it has any.
+   - In a 3D scene the dialogue also calls the scene's `summonGuide()`, so the guide appears next to the player (`guide-visit.js`) and leaves when the box is closed.
+   - The words come from `content.js`; `guide-pages.js` only splits them into pages. Hint levels and their effect on the score are counted in `missions.js` exactly as before.
 5. After the last question, `finishMission()` in `state.js` turns the answers into mastery changes and XP, and saves.
 6. The results screen shows what changed.
 
@@ -195,7 +204,7 @@ The report describes several AI agents. In this prototype they are simple rules 
 |---|---|---|
 | Adaptation agent | `recommend()` | Picks one main mission and two side missions. It prefers concepts that are fading or weak. |
 | Assessment agent | `diagnose()` and `finishMission()` | Labels each mistake and changes mastery and XP. |
-| Tutor and hint guides | `src/ui/missions.js`, with text from `content.js` | Shows hints and explanations written in advance. |
+| Tutor and hint guides | `src/ui/missions.js` and `src/ui/guide-dialogue.js`, with text from `content.js` | Two characters show hints and explanations written in advance. |
 | Exam planner | `planFor()` | Makes a study plan from the exam date and weak concepts. |
 
 ## Good to know
@@ -203,4 +212,6 @@ The report describes several AI agents. In this prototype they are simple rules 
 - Realm colours are never written into a component. They come from the `--realm-*` CSS variables set by `src/data/realms.js`.
 - 3D models are stored as `.gltf.json` so the game works on hosts with strict security rules.
 - Everything is saved in the browser. Adding `?reset` to the address clears it.
+- The guides' portraits are not image files. `portrait.js` renders them from the 3D characters when the game runs. `?lineup=guides` shows both guides, and `?lineup=guides-realms` shows the Hint Guide in all six realms.
+- The guide dialogue follows the system's reduced-motion setting: no typewriter and no shimmer.
 - In the browser console, `GX.title()`, `GX.setup()`, `GX.worldMap()` and `GX.district('ds201','c1')` jump straight to a mode. This is handy for demos.

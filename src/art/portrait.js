@@ -75,18 +75,25 @@ async function paint(kind, realmKey) {
   return canvas;
 }
 
+/** Draw both portraits ahead of time, so they are ready when a guide first speaks. */
+export function warmGuidePortraits(realmKey) {
+  guidePortrait('tutor');
+  guidePortrait('hint', realmKey);
+}
+
 /**
  * A canvas with the guide's portrait. It is blank for a moment the first
  * time, then fills in when the picture has been drawn.
  * @param {'tutor'|'hint'} kind
  * @param {string} realmKey  the realm the player is in
+ * @param {number} [size]  canvas size in pixels; small portraits need fewer
  */
-export function guidePortrait(kind, realmKey) {
+export function guidePortrait(kind, realmKey, size = SIZE) {
   const key = kind === 'tutor' ? kind : kind + realmKey;
   if (!pictures.has(key)) pictures.set(key, paint(kind, realmKey));
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
+  canvas.width = canvas.height = size;
   canvas.className = 'guide-portrait';
-  pictures.get(key).then((picture) => canvas.getContext('2d').drawImage(picture, 0, 0));
+  pictures.get(key).then((picture) => canvas.getContext('2d').drawImage(picture, 0, 0, size, size));
   return canvas;
 }

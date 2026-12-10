@@ -189,10 +189,6 @@ pre.code { margin: 0; background: #2b2238; color: #f6eedf; border: 3px solid var
 .helpbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .offer { animation: wiggle 1.2s ease-in-out infinite; }
 @keyframes wiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
-.hintcard { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 2.5px solid #e0b94a; background: #fff7d8; }
-.hintcard.locked { border-style: dashed; border-color: #c9ab7e; background: #fbf3e2; color: var(--ink2); }
-.explain { border: 3px solid var(--teal); background: #e6faf7; border-radius: 16px; padding: 14px 16px; display: grid; gap: 8px; }
-.explain .et { font-family: var(--display); font-weight: 600; color: var(--teal2); }
 
 /* results */
 .res-xp { font-family: var(--display); font-weight: 700; font-size: 64px; line-height: 1; color: #e08a10; text-shadow: 0 3px 0 var(--edge); -webkit-text-stroke: 2px var(--edge); }

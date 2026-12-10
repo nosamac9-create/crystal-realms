@@ -169,6 +169,8 @@ HELP.complexity = {
 };
 const FAMILY = { fifo: 'queue', cqueue: 'queue', bigo: 'complexity', arr: 'complexity', bsearch: 'complexity', resize: 'complexity' };
 export const helpFor = (concept) => helpForAny(concept) || HELP[FAMILY[concept]] || HELP.default;
+// Which data-structures topic a concept belongs to (stack, queue or complexity), or null in other courses.
+export const helpFamily = (concept) => (helpForAny(concept) ? null : FAMILY[concept] || 'stack');
 export const ERROR_TYPES = { notRemembered: 'Not remembered', notApplied: 'Not applied', misconception: 'Misconception', slip: 'Careless slip' };
 
 // Placement items by difficulty (1 easy → 3 hard) across chapters (UC-02).
@@ -234,9 +236,9 @@ export const CHAR_ITEMS = [{ id: 'scarf', name: 'Explorer scarf', lvl: 1 }, { id
 export const ESCAPE_ROOM = {
   name: 'The Sunken Archive',
   doors: [
-    { q: 'Door 1: Enter the value printed: push(1), push(2), push(3), pop(), peek()', answer: '2', clueYou: 'The stack starts empty.', clueMate: 'peek() does not remove the top.' },
-    { q: 'Door 2: Circular queue, capacity 4, rear = 3. Enqueue twice. Enter the final rear.', answer: '1', clueYou: 'rear = (rear + 1) % capacity', clueMate: 'Each enqueue moves rear once.' },
-    { q: 'Door 3: Binary search over 64 sorted items — enter the maximum number of comparisons.', answer: '7', clueYou: 'Each look halves the range.', clueMate: 'log2(64) = 6, plus the final check.' },
+    { q: 'Door 1: Enter the value printed: push(1), push(2), push(3), pop(), peek()', answer: '2', concept: 'peek', clueYou: 'The stack starts empty.', clueMate: 'peek() does not remove the top.' },
+    { q: 'Door 2: Circular queue, capacity 4, rear = 3. Enqueue twice. Enter the final rear.', answer: '1', concept: 'cqueue', clueYou: 'rear = (rear + 1) % capacity', clueMate: 'Each enqueue moves rear once.' },
+    { q: 'Door 3: Binary search over 64 sorted items — enter the maximum number of comparisons.', answer: '7', concept: 'bsearch', clueYou: 'Each look halves the range.', clueMate: 'log2(64) = 6, plus the final check.' },
   ],
 };
 

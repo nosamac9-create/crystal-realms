@@ -53,6 +53,8 @@ export function makeGuide(kind, realmKey) {
   guide.userData.kind = kind;
   guide.userData.talking = false;
   guide.userData.tick = (time, dt = 0.016) => {
+    // a guide waiting out of sight does not need animating
+    if (!guide.visible) return;
     untilGesture -= dt;
     if (guide.userData.talking && untilGesture <= 0 && !anim.oneShot) {
       anim.play(TALK[kind][turn++ % TALK[kind].length]);
