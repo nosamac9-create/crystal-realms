@@ -10,7 +10,7 @@ import sys
 # Source packs live OUTSIDE the project and are never committed.
 # Override with CR_SOURCE_PACKS. See docs/THIRD_PARTY.md for pack list + mirrors.
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC_ROOT = os.environ.get('CR_SOURCE_PACKS', os.path.expanduser('~/Desktop/Crystal Project/source-packs'))
+SRC_ROOT = os.environ.get('CR_SOURCE_PACKS', os.path.expanduser('~/Projects/Crystal Project/source-packs'))
 OUT = os.path.join(HERE, 'public/assets/chars'); TEX = OUT + '/tex'
 STAGE = os.environ.get('CR_STAGE', '/tmp/cr-stage'); os.makedirs(STAGE, exist_ok=True)
 GLTFPACK = ['npx', '-y', 'gltfpack']

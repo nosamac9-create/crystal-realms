@@ -11,7 +11,7 @@ import matplotlib.colors as mc
 # never committed). Override with CR_SOURCE_PACKS if you unpack them elsewhere.
 # See docs/THIRD_PARTY.md for the pack list and the mirrors they were cloned from.
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC_ROOT = os.environ.get('CR_SOURCE_PACKS', os.path.expanduser('~/Desktop/Crystal Project/source-packs'))
+SRC_ROOT = os.environ.get('CR_SOURCE_PACKS', os.path.expanduser('~/Projects/Crystal Project/source-packs'))
 OUT = os.path.join(HERE, 'public/assets/kits'); TEX = OUT + '/tex'; os.makedirs(TEX, exist_ok=True)
 VIL = SRC_ROOT + '/village/glTF'
 NAT = SRC_ROOT + '/nature/Stylized_Nature_MegaKitStandard'
