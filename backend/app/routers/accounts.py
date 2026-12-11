@@ -20,6 +20,8 @@ from app.validation import character_problem, clean_email, email_problem, langua
 
 router = APIRouter(prefix="/accounts", tags=["Accounts"])
 
+CONSENT_NEEDED = "Tick the box to agree before you create an account."
+
 
 def find_by_email(db, email):
     return db.scalar(select(User).where(User.email == clean_email(email)))
@@ -36,12 +38,14 @@ def profile_record(db, user):
 
 @router.post("/register")
 def register(body: RegisterBody, db: Session = Depends(get_db)):
-    """FR1.1: a player-learner makes their own account and is logged in straight away."""
+    """FR1.1: a player-learner makes their own account and is logged in straight away.
+    NFR11: they must agree that their game activity is used to adapt their learning."""
     email_used = "This email is already registered. Log in instead." if find_by_email(db, body.email) else ""
     errors = only_problems({
         "name": "" if body.name.strip() else "Enter your name.",
         "email": email_problem(body.email) or email_used,
         "password": password_problem(body.password),
+        "consent": "" if body.consent else CONSENT_NEEDED,
     })
     if errors:
         raise Refused(errors)

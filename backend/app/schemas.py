@@ -15,6 +15,7 @@ class RegisterBody(Body):
     name: str = ""
     email: str = ""
     password: str = ""
+    consent: bool = False
 
 
 class LoginBody(Body):

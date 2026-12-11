@@ -20,6 +20,14 @@ function field({ name, label, type = 'text', value = '', error = '', hint = '', 
       autocomplete="${autocomplete}" ${note ? `aria-describedby="auth-${name}-note"` : ''} ${error ? 'aria-invalid="true"' : ''}>${note}</div>`;
 }
 
+// NFR11: the player must agree before an account is made; the error shows under the box
+function consentBox({ checked, error }) {
+  const note = error ? `<span class="ferr" id="auth-consent-note" role="alert">${esc(error)}</span>` : '';
+  return `<div class="field consent"><label class="consent-label">
+    <input type="checkbox" name="consent" ${checked ? 'checked' : ''} ${note ? 'aria-describedby="auth-consent-note" aria-invalid="true"' : ''}>
+    <span>I agree that my game activity is used to adapt my learning.</span></label>${note}</div>`;
+}
+
 const tabs = (active) => `<div class="tabs" role="tablist">
   <button type="button" role="tab" aria-selected="${active === 'login'}" data-go="login">Log in</button>
   <button type="button" role="tab" aria-selected="${active === 'register'}" data-go="register">Create account</button></div>`;
@@ -51,6 +59,7 @@ const VIEWS = {
     ${field({ name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
     ${field({ name: 'password', label: 'Password', type: 'password', value: values.password, error: errors.password, hint: 'At least 8 characters.', autocomplete: 'new-password' })}
     ${errors.email?.includes('already registered') ? '<div class="card hl auth-note">Already have an account? <button type="button" class="link" data-go="login">Log in instead</button></div>' : ''}
+    ${consentBox({ checked: values.consent, error: errors.consent })}
     <button class="btn gold" type="submit" data-wait="Creating your account…">Create account</button>
     <p class="small muted">This makes a player-learner account. Admin and Instructor accounts are created by an Admin.</p>
   </form>`,
@@ -166,7 +175,8 @@ export function openAuthScreen({ onDone, studio, resetToken = null }) {
 
   function readFields() {
     for (const input of panel.querySelectorAll('input[name]')) {
-      values[input.name] = input.type === 'password' ? input.value : input.value.trim();
+      if (input.type === 'checkbox') values[input.name] = input.checked;
+      else values[input.name] = input.type === 'password' ? input.value : input.value.trim();
     }
   }
 

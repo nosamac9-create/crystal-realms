@@ -23,10 +23,10 @@ function startSession(answer) {
   return { user: answer.user };
 }
 
-/** FR1.1: a player-learner makes their own account and is logged in straight away. */
-export async function register({ name, email, password }) {
-  if (USE_MOCK) return mock.register({ name, email, password });
-  return startSession(await api.post('/accounts/register', { name, email, password }));
+/** FR1.1: a player-learner makes their own account and is logged in straight away. NFR11: consent must be true. */
+export async function register({ name, email, password, consent = false }) {
+  if (USE_MOCK) return mock.register({ name, email, password, consent });
+  return startSession(await api.post('/accounts/register', { name, email, password, consent }));
 }
 
 /** FR1.2: after a wrong password the answer also has offerPasswordReset. */

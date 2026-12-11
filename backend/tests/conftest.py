@@ -103,7 +103,7 @@ def instructor(client):
 
 @pytest.fixture
 def player(client):
-    answer = client.post("/accounts/register", json={"name": "Sam Alharbi", "email": "sam@uj.edu.sa", "password": PASSWORD})
+    answer = client.post("/accounts/register", json={"name": "Sam Alharbi", "email": "sam@uj.edu.sa", "password": PASSWORD, "consent": True})
     return {"Authorization": f"Bearer {answer.json()['token']}"}
 
 

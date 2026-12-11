@@ -21,12 +21,13 @@ function startSession(user) {
   saveTables();
 }
 
-/** FR1.1: a player-learner makes their own account and is logged in straight away. */
-export async function register({ name, email, password }) {
+/** FR1.1: a player-learner makes their own account and is logged in straight away. NFR11: consent must be true. */
+export async function register({ name, email, password, consent }) {
   const errors = onlyProblems({
     name: name?.trim() ? '' : 'Enter your name.',
     email: emailProblem(email) || (findByEmail(email) ? 'This email is already registered. Log in instead.' : ''),
     password: passwordProblem(password),
+    consent: consent ? '' : 'Tick the box to agree before you create an account.',
   });
   if (hasProblems(errors)) return { errors };
   const user = { userId: newId('user'), name: name.trim(), email: cleanEmail(email), password, role: 'player', active: true };

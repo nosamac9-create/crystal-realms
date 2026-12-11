@@ -8,7 +8,7 @@ from app.database import SessionLocal
 from app.models import PasswordResetToken, PlayerLearner, User
 from tests.conftest import PASSWORD, add_user, login
 
-SAM = {"name": "Sam Alharbi", "email": "sam@uj.edu.sa", "password": PASSWORD}
+SAM = {"name": "Sam Alharbi", "email": "sam@uj.edu.sa", "password": PASSWORD, "consent": True}
 
 
 def test_register_creates_a_player_and_logs_in(client):
@@ -30,7 +30,22 @@ def test_register_refuses_a_used_email(client, player):
 
 def test_register_checks_every_field(client):
     errors = client.post("/accounts/register", json={"name": " ", "email": "not-an-email", "password": "short"}).json()["errors"]
-    assert set(errors) == {"name", "email", "password"}
+    assert set(errors) == {"name", "email", "password", "consent"}
+
+
+def test_register_with_consent_ticked_is_accepted(client):
+    assert client.post("/accounts/register", json=SAM).status_code == 200
+
+
+def test_register_without_consent_is_refused(client):
+    not_ticked = {**SAM, "consent": False}
+    left_out = {"name": SAM["name"], "email": SAM["email"], "password": SAM["password"]}
+    for body in (not_ticked, left_out):
+        answer = client.post("/accounts/register", json=body)
+        assert answer.status_code == 400
+        assert answer.json()["errors"] == {"consent": "Tick the box to agree before you create an account."}
+    with SessionLocal() as db:
+        assert db.scalar(select(User)) is None
 
 
 def test_login_gives_a_token(client, player):
