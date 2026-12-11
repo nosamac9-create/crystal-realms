@@ -11,3 +11,5 @@ __pycache__/
 !.env.example
 .venv/
 .pytest_cache/
+.coverage
+coverage/
