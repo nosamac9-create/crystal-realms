@@ -91,9 +91,14 @@ def was_replaced(db, material):
     return db.scalar(select(CourseMaterial).where(CourseMaterial.replaces_material_id == material.material_id)) is not None
 
 
+def isolated(text):
+    """Wraps a name in Unicode isolate marks so an Arabic name keeps its order inside an English sentence."""
+    return f"⁨{text}⁩"
+
+
 def notify_admins(db, material, verb):
     """Every active Admin gets a notice, for example 'Dr. Omar rejected Stacks.pdf.'"""
-    message = f"{material.reviewer.name} {verb} {material.file_name}."
+    message = f"{isolated(material.reviewer.name)} {verb} {isolated(material.file_name)}."
     for admin in db.scalars(select(User).where(User.role == "admin", User.is_active)):
         db.add(Notification(user_id=admin.user_id, material_id=material.material_id, message=message))
 

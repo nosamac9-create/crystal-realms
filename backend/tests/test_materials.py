@@ -54,7 +54,7 @@ def test_approve_notifies_the_admin(client, admin, instructor, course):
     material = client.post(f"/instructor/materials/{material_id}/approve", headers=instructor).json()["material"]
     assert material["status"] == "approved" and material["reviewedBy"]["name"] == "Dr. Omar"
     assert client.get("/instructor/materials/pending", headers=instructor).json() == []
-    assert [notice["text"] for notice in client.get("/admin/notifications", headers=admin).json()] == ["Dr. Omar approved Stacks.pdf."]
+    assert [notice["text"] for notice in client.get("/admin/notifications", headers=admin).json()] == ["\u2068Dr. Omar\u2069 approved \u2068Stacks.pdf\u2069."]
 
 
 def test_reject_needs_a_comment_and_notifies_the_admin(client, admin, instructor, course):
@@ -63,9 +63,16 @@ def test_reject_needs_a_comment_and_notifies_the_admin(client, admin, instructor
     assert "comment" in client.post(reject, json={"comment": "  "}, headers=instructor).json()["errors"]
     material = client.post(reject, json={"comment": "Page 4 is out of date."}, headers=instructor).json()["material"]
     assert material["status"] == "rejected" and material["comment"] == "Page 4 is out of date."
-    assert client.get("/admin/notifications", headers=admin).json()[0]["text"] == "Dr. Omar rejected Stacks.pdf."
+    assert client.get("/admin/notifications", headers=admin).json()[0]["text"] == "\u2068Dr. Omar\u2069 rejected \u2068Stacks.pdf\u2069."
     client.post("/admin/notifications/read", headers=admin)
     assert client.get("/admin/notifications", headers=admin).json() == []
+
+
+def test_notice_keeps_an_arabic_file_name_in_order(client, admin, instructor, course):
+    material_id = upload(client, admin, name="محاضرة 3.pdf").json()["material"]["materialId"]
+    client.post(f"/instructor/materials/{material_id}/approve", headers=instructor)
+    text = client.get("/admin/notifications", headers=admin).json()[0]["text"]
+    assert text == "\u2068Dr. Omar\u2069 approved \u2068محاضرة 3.pdf\u2069."
 
 
 def test_a_file_is_reviewed_only_once(client, admin, instructor, course):

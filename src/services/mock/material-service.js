@@ -30,8 +30,11 @@ function keepFile(materialId, file) {
   filesInThisVisit.set(materialId, URL.createObjectURL(file));
 }
 
+// the isolate marks keep an Arabic name in order inside the English sentence
+const isolated = (text) => `⁨${text}⁩`;
+
 function notifyAdmins(row, verb) {
-  table('notices').unshift({ noticeId: newId('notice'), materialId: row.materialId, text: `${row.reviewedBy.name} ${verb} ${row.fileName}.`, read: false });
+  table('notices').unshift({ noticeId: newId('notice'), materialId: row.materialId, text: `${isolated(row.reviewedBy.name)} ${verb} ${isolated(row.fileName)}.`, read: false });
 }
 
 /** Every file, newest first. */
