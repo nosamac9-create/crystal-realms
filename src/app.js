@@ -373,7 +373,10 @@ export function escapeRoom(opts) {
     Panels.escapeUI(stage, { ...opts, onLeave: () => district(G.course || 'ds201', G.ch || 'c2') });
   }, '', { place: opts.mode === 'versus' ? 'Versus room' : 'Co-op room', region: 'Escape room', color: '#7fd8e8' });
 }
-export function portal(role) {
+export async function portal(role) {
+  // a player (or the other staff role) stays where they are; the API refuses them as well
+  const user = await authService.currentUser();
+  if (user?.role !== role) return toast(`This page is only for ${role === 'admin' ? 'Admins' : 'Instructors'}.`);
   return fade(async () => {
     clearUI(); G.mode = 'portal'; G.stage && (G.engine.stage = null);
     openPortal(role, { onSignOut: logout });
