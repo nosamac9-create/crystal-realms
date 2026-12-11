@@ -54,7 +54,7 @@ Each file is one area of the class diagram. Screens import a service as a whole,
 | `progress-service.js` | The player's game progress (mastery, XP, level, districts, house, friends): `loadProgress` and `saveProgress`. Progress is not in the database this sprint, so it is kept in the browser. |
 | `account-service.js` | Admin: `listStaffAccounts`, `createAccount` for Admin and Instructor accounts, and `setAccountActive` to switch one off or on. |
 | `course-service.js` | Major, Course, Chapter and Concept: `getCurriculum` (everything at once), list, add, edit and delete for courses, chapters and concepts, `editMajor` (the six majors are the realms, so they are only renamed), `addPrerequisite` and `confirmConceptMap`. The game world and the portal both read this one curriculum. |
-| `material-service.js` | CourseMaterial: `uploadMaterial` (waits for review), `addMaterial` (the Instructor's own, approved at once), `uploadCorrectedFile`, `listForReview`, `openMaterial` (two short-lived links to the PDF: one to show it, one to save it under its original name), `approveMaterial`, `rejectMaterial(comment)` and the Admin's notices. |
+| `material-service.js` | CourseMaterial: `uploadMaterial` (waits for review), `addMaterial` (the Instructor's own, approved at once), `uploadCorrectedFile`, `listForReview`, `openMaterial` (two short-lived links to the PDF: one to show it, one to save it under its original name), `approveMaterial`, `rejectMaterial(comment)`, `deleteMaterial` and the Admin's notices. |
 | `browser-store.js` | Small helpers for the few things that stay in the browser: game progress, the voice chat switch and the last character. `clearStored()` wipes them for `?reset`. |
 | `report-service.js`, `monitoring-service.js` | Reports from players and the Admin's AI usage limit. Not Sprint 1 requirements, so they still use the mock data. |
 
@@ -177,10 +177,11 @@ The Admin and Instructor pages. They look like a normal website. Every page load
 | `curriculum-page.js` | Admin: the curriculum tree on the left and the chosen entry on the right, where it can be renamed, deleted or given a new child. Majors can only be renamed. Picking an entry redraws the page from the data already loaded; each save calls the matching `courseService` function and loads the page again. A delete first says what goes with it. |
 | `concept-map.js` | Admin: a chapter's concept map (boxes and prerequisite arrows), the form that links two concepts, and the item bank. |
 | `material-upload.js` | The upload form (course, chapter, use, PDF file) that the two material pages share. The backend checks the file and the form shows its answer. |
-| `material-page.js` | Admin: upload material for review, see every file's status, read the reason for a rejection and answer it with a corrected file. A file name opens the preview panel. |
+| `material-page.js` | Admin: upload material for review, see every file's status, read the reason for a rejection and answer it with a corrected file. A file name opens the preview panel. Every file has a Delete button. |
 | `review-page.js` | Instructor: the files waiting for review and the ones reviewed lately. Each one opens in the preview panel. |
-| `add-material-page.js` | Instructor: add their own material, which is saved as approved. A file name opens the preview panel. |
-| `material-preview.js` | The preview panel that opens over the portal: the PDF in the browser's own viewer, its details (course, chapter, use, uploaded by and when, status) and a Download button that saves it under its original name. For a waiting file the Instructor approves or rejects it here (the comment box opens in the panel). For a rejected file the Admin sees the reason and uploads a corrected file. Closes with ✕, Esc or a click outside. |
+| `add-material-page.js` | Instructor: add their own material, which is saved as approved. A file name opens the preview panel, and each file can be deleted. |
+| `material-delete.js` | The Delete button for a file: who may use it (an Admin on any file, an Instructor on their own), the confirm dialog with the file name and status, and the call to `materialService.deleteMaterial`. The list pages and the preview panel use it. |
+| `material-preview.js` | The preview panel that opens over the portal: the PDF in the browser's own viewer, its details (course, chapter, use, uploaded by and when, status) and a Download button that saves it under its original name. For a waiting file the Instructor approves or rejects it here (the comment box opens in the panel). For a rejected file the Admin sees the reason and uploads a corrected file. Whoever may delete the file sees a Delete button. Closes with ✕, Esc or a click outside. |
 | `staff-page.js` | Admin: create Admin and Instructor accounts and switch an account off or on. |
 | `staff-profile-page.js` | Admin and Instructor: change their own name and password. |
 | `reports-page.js`, `monitoring-page.js` | Admin: reported items and players, and the system health numbers. |
@@ -208,13 +209,13 @@ A FastAPI server. Run it from the `backend/` folder with `uv run uvicorn app.mai
 | `app/storage.py` | The only file that talks to file storage (boto3, S3): save a PDF, make a short-lived link that shows or saves the file under its original name, delete a file. |
 | `app/pdf_check.py` | Checks an upload is a real PDF under 50 MB. |
 | `app/curriculum.py` | Helpers for the curriculum routes: find a major, course, chapter or concept by its code and make new codes. |
-| `app/materials.py` | Helpers for the material routes: save an upload (stored as `course/material id/file name.pdf`, so a PDF viewer shows a readable title), list material, notify the Admins, delete files. |
+| `app/materials.py` | Helpers for the material routes: save an upload (stored as `course/material id/file name.pdf`, so a PDF viewer shows a readable title), list material, notify the Admins, delete files, and `delete_material`, which removes one file from storage and the database. A corrected file takes the older rejected files it replaced with it, since they are hidden behind it. |
 | `app/routers/accounts.py` | User: register, log in, log out, forgot and reset password, get and update the profile (FR1.1 to FR1.5). |
 | `app/routers/player.py` | PlayerLearner: the first-login setup, the language switch (FR2.1, FR2.2) and a change of major. |
 | `app/routers/admin.py` | Admin: staff accounts (FR15.10), upload material and corrected files (FR15.2) and the notices from the Instructors. |
 | `app/routers/admin_courses.py` | Admin: rename majors; add, edit and delete courses, chapters and concepts; prerequisites and the concept map (FR15.1). |
 | `app/routers/instructor.py` | Instructor: list material waiting for review, approve, reject with a comment, and add their own material (FR15.4 to FR15.7). |
-| `app/routers/course_content.py` | For every logged-in user: the whole curriculum in one answer. For both staff roles: the list of material and the short-lived links to one PDF (FR15.4). |
+| `app/routers/course_content.py` | For every logged-in user: the whole curriculum in one answer. For both staff roles: the list of material, the short-lived links to one PDF (FR15.4) and deleting a file (an Admin any file, an Instructor only their own). |
 | `seed.py`, `seed_curriculum.py` | Add the starting data: the first Admin from `.env` and the sample courses, chapters and concepts. Data only, safe to run twice. |
 | `tests/` | The pytest tests. `conftest.py` gives them a temporary SQLite database and a pretend file storage, so they never touch the real ones. |
 
