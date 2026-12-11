@@ -7,7 +7,11 @@ export const cleanEmail = (email) => (email || '').trim().toLowerCase();
 
 export const emailProblem = (email) => (EMAIL_SHAPE.test((email || '').trim()) ? '' : 'Enter a valid email address, like name@uj.edu.sa.');
 
-export const passwordProblem = (password) => ((password || '').length < 8 ? 'Use at least 8 characters.' : '');
+export function passwordProblem(password) {
+  if ((password || '').length < 8) return 'Use at least 8 characters.';
+  // the backend hashes with bcrypt, which takes 72 bytes at most
+  return new TextEncoder().encode(password).length > 72 ? 'Use a shorter password (72 characters at most).' : '';
+}
 
 /** A new password and its repeat. */
 export const newPasswordProblems = (password, repeat) => ({

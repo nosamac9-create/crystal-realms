@@ -1,8 +1,8 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { buildTree, findNode, parentOf, majorNodeId, courseNodeId } from '../src/portal/curriculum-tree.js';
 
-// The portal tree, checked with Node's own test runner: npm test
+// The portal tree, checked with Vitest: npm test
 
 // The server sends majors sorted by name. One extra major has the same code as a course ("test").
 const curriculum = {

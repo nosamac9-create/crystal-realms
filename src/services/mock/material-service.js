@@ -1,10 +1,9 @@
 import { table, saveTables, newId, copyOf } from './mock-database.js';
 import { sessionUserId } from './records.js';
+import { pdfProblem } from './pdf-check.js';
 
 /* The mock version of material-service.js, used with VITE_USE_MOCK=true: the
    same functions and answers, with the files kept in the browser. */
-
-const MAX_BYTES = 50 * 1024 * 1024;
 
 // PDFs chosen in this visit, so "Open the PDF" works. The sample files have no PDF behind them.
 const filesInThisVisit = new Map();
@@ -15,16 +14,6 @@ const signedInStaff = () => {
   return { userId, name };
 };
 const materialRecord = (row) => ({ ...copyOf(row), fileUrl: filesInThisVisit.get(row.materialId) || null });
-
-/** What is wrong with the file, or '' when it is a PDF that can be read. */
-async function readProblem(file) {
-  if (!file?.name) return 'Choose a PDF file.';
-  if (!/\.pdf$/i.test(file.name)) return 'This is not a PDF. Save the material as a PDF and upload it again.';
-  if (file.size === 0) return 'This file is empty, so it cannot be read.';
-  if (file.size > MAX_BYTES) return 'This file is larger than 50 MB. Upload a smaller PDF.';
-  const firstBytes = await file.slice(0, 5).text().catch(() => '');
-  return firstBytes === '%PDF-' ? '' : 'This file cannot be read as a PDF. It may be damaged. Export it again and upload the new copy.';
-}
 
 function keepFile(materialId, file) {
   filesInThisVisit.set(materialId, URL.createObjectURL(file));
@@ -54,7 +43,7 @@ export async function openMaterial(materialId) {
 }
 
 async function saveNewFile({ file, courseId, chapterId, use }, status) {
-  const problem = await readProblem(file);
+  const problem = await pdfProblem(file);
   if (problem) return { errors: { file: problem } };
   const staff = signedInStaff();
   const row = {
@@ -79,7 +68,7 @@ export async function addMaterial(upload) {
 
 /** FR15.2: the Admin answers a rejection with a corrected file, which waits for review again. */
 export async function uploadCorrectedFile(materialId, file) {
-  const problem = await readProblem(file);
+  const problem = await pdfProblem(file);
   if (problem) return { errors: { file: problem } };
   const row = materialRow(materialId);
   Object.assign(row, { fileName: file.name, sizeBytes: file.size, status: 'pending', previousComment: row.comment, comment: null, reviewedBy: null, uploadedAt: new Date().toISOString() });
