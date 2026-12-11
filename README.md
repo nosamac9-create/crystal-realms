@@ -101,14 +101,16 @@ Add `?reset` to the address to clear everything the game saved in the browser.
 ```bash
 cd backend
 uv run pytest
+uv run pytest --cov=app   # with the coverage
 ```
 
 The tests use a temporary SQLite file and a pretend file storage, so they never touch the real database or bucket.
 
-The frontend has a few tests too, run by Node itself (no browser needed):
+The frontend has a few tests too, run by Vitest (no browser needed):
 
 ```bash
 npm test
+npm run coverage   # with the coverage
 ```
 
 To make a production build of the game and view it:

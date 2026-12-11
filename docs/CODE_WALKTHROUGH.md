@@ -25,7 +25,7 @@ One file, `src/app.js`, sits in the middle. It decides which scene and which UI 
 | `index.html` | The page. It has a canvas for 3D, a layer for labels and a layer for the UI. |
 | `src/` | All the game code. |
 | `backend/` | The FastAPI server and its tests. |
-| `tests/` | Frontend tests that run in Node with no browser (`npm test`). `curriculum-tree.test.js` checks that the portal tree keeps every course under its own major. |
+| `tests/` | Frontend tests run by Vitest with no browser (`npm test`, and `npm run coverage` for the coverage). `curriculum-tree.test.js` checks that the portal tree keeps every course under its own major. `form-checks.test.js` checks the email format, the password rules, the matching passwords on reset and the PDF check before upload. |
 | `database/` | `schema.sql`, the database tables. The team writes it and runs it in Supabase. The backend never creates or changes a table. |
 | `.env.example` | The two game settings (`VITE_API_URL`, `VITE_USE_MOCK`). `backend/.env.example` lists the server's settings. |
 | `public/assets/` | Models and textures the game loads while it runs. |
@@ -39,7 +39,7 @@ One file, `src/app.js`, sits in the middle. It decides which scene and which UI 
 | File | What it does |
 |---|---|
 | `main.js` | The first file that runs. It loads the fonts and styles, then calls `boot()`. It also handles the `?reset` and `?lineup` address options. |
-| `app.js` | The game controller. It creates the 3D engine and has one function per mode: `title`, `setup`, `worldMap`, `realmMap`, `district`, `house`, `escapeRoom`, `portal`. After a log-in, `routeAfterLogin()` loads the player and the curriculum and picks the first screen. It also starts missions and updates the world after one ends. |
+| `app.js` | The game controller. It creates the 3D engine and has one function per mode: `title`, `setup`, `worldMap`, `realmMap`, `district`, `house`, `escapeRoom`, `portal`. `portal(role)` opens only for a logged-in account with that role; anyone else gets a short message. After a log-in, `routeAfterLogin()` loads the player and the curriculum and picks the first screen. It also starts missions and updates the world after one ends. |
 | `state.js` | The logged-in player's game data and the simulated agents: mastery of each concept, which mission to recommend next, and how a finished mission changes mastery and XP. `loadPlayer()` fills it from the services after a log-in, `save()` sends the progress back, and `usePlayer()` takes in a player that a service has just answered with. |
 
 ### `src/services/` (the data)
@@ -70,6 +70,7 @@ The answers use the class diagram's names: `userId`, `displayName`, `characterTy
 | `mock-database.js` | The pretend database: tables kept in `localStorage`, `saveTables()` and `resetDatabase()` for `?reset`. |
 | `mock-seed.js`, `mock-seed-curriculum.js` | The sample data the pretend database starts with: the demo accounts, Sam's progress, the material files, the reports and the sample curriculum. |
 | `validation.js`, `records.js` | The field checks and the User and PlayerLearner shapes for the mock services. The real checks are made by the backend. |
+| `pdf-check.js` | The check on an uploaded file for the mock services: a PDF, not empty, 50 MB at most. The backend makes the same check in `app/pdf_check.py`. |
 
 ### `src/data/` (the content)
 
@@ -142,8 +143,8 @@ Each scene file has one `create...` function that builds the place and returns i
 
 | File | What it does |
 |---|---|
-| `dom.js` | Small helpers: make an element, open a window, show a short message, draw icons. |
-| `auth-screen.js` | The account panel on the title screen: a start view, log in, create an account, and the three steps of resetting a forgotten password. Each form has labels and shows its errors under the fields. Every view after the start has a Back button (and Esc) that returns to the view the player came from. |
+| `dom.js` | Small helpers: make an element, open a window, show a short message (laid out right to left when it is Arabic), draw icons. |
+| `auth-screen.js` | The account panel on the title screen: a start view, log in, create an account (with the required consent box, NFR11), and the three steps of resetting a forgotten password. Each form has labels and shows its errors under the fields. Every view after the start has a Back button (and Esc) that returns to the view the player came from. |
 | `setup-screen.js` | The first-login setup: male or female character, display name, hint language and realm. It saves through `playerService.chooseCharacter()`. |
 | `settings-panel.js` | The Settings window: hint language, voice chat with non-friends, credits, Edit profile and Log out. It opens from the HUD and from both maps. |
 | `screens.js` | Full screens: the College map, the realm map and the course introduction. Both maps have a Settings button. |
@@ -209,15 +210,15 @@ A FastAPI server. Run it from the `backend/` folder with `uv run uvicorn app.mai
 | `app/storage.py` | The only file that talks to file storage (boto3, S3): save a PDF, make a short-lived link that shows or saves the file under its original name, delete a file. |
 | `app/pdf_check.py` | Checks an upload is a real PDF under 50 MB. |
 | `app/curriculum.py` | Helpers for the curriculum routes: find a major, course, chapter or concept by its code and make new codes. |
-| `app/materials.py` | Helpers for the material routes: save an upload (stored as `course/material id/file name.pdf`, so a PDF viewer shows a readable title), list material, notify the Admins, delete files, and `delete_material`, which removes one file from storage and the database. A corrected file takes the older rejected files it replaced with it, since they are hidden behind it. |
-| `app/routers/accounts.py` | User: register, log in, log out, forgot and reset password, get and update the profile (FR1.1 to FR1.5). |
+| `app/materials.py` | Helpers for the material routes: save an upload (stored as `course/material id/file name.pdf`, so a PDF viewer shows a readable title), list material, notify the Admins (names in a notice are wrapped in Unicode isolate marks so an Arabic name keeps its order), delete files, and `delete_material`, which removes one file from storage and the database. A corrected file takes the older rejected files it replaced with it, since they are hidden behind it. |
+| `app/routers/accounts.py` | User: register (refused without consent, NFR11), log in, log out, forgot and reset password, get and update the profile (FR1.1 to FR1.5). |
 | `app/routers/player.py` | PlayerLearner: the first-login setup, the language switch (FR2.1, FR2.2) and a change of major. |
 | `app/routers/admin.py` | Admin: staff accounts (FR15.10), upload material and corrected files (FR15.2) and the notices from the Instructors. |
 | `app/routers/admin_courses.py` | Admin: rename majors; add, edit and delete courses, chapters and concepts; prerequisites and the concept map (FR15.1). |
 | `app/routers/instructor.py` | Instructor: list material waiting for review, approve, reject with a comment, and add their own material (FR15.4 to FR15.7). |
 | `app/routers/course_content.py` | For every logged-in user: the whole curriculum in one answer. For both staff roles: the list of material, the short-lived links to one PDF (FR15.4) and deleting a file (an Admin any file, an Instructor only their own). |
 | `seed.py`, `seed_curriculum.py` | Add the starting data: the first Admin from `.env` and the sample courses, chapters and concepts. Data only, safe to run twice. |
-| `tests/` | The pytest tests. `conftest.py` gives them a temporary SQLite database and a pretend file storage, so they never touch the real ones. |
+| `tests/` | The pytest tests (`uv run pytest --cov=app` adds the coverage). `test_boundaries.py` checks the password length limits and the 50 MB PDF limit. `conftest.py` gives them a temporary SQLite database and a pretend file storage, so they never touch the real ones. |
 
 Every staff route checks the role first. The backend never creates, drops or alters a table: if it needs a new column, `database/schema.sql` is changed by the team and run in Supabase, then the model is updated to match.
 
@@ -241,7 +242,7 @@ The realm emblems, small marks and pillar icons as SVG files.
 ### 2. Login
 
 1. `title()` builds the glade scene with `createStudio()`, with the last player's saved look, and shows the account panel with `openAuthScreen()` from `ui/auth-screen.js`. It opens on a start view with Log in and Create account.
-2. The player types an email and password. The panel calls `authService.login()`, which posts them to `/accounts/login`. The backend checks the password hash and answers with the user and a login token, and `api-client.js` keeps the token for the next requests. A wrong password shows an error and offers the password reset. Creating an account calls `authService.register()`, which logs the new player in straight away.
+2. The player types an email and password. The panel calls `authService.login()`, which posts them to `/accounts/login`. The backend checks the password hash and answers with the user and a login token, and `api-client.js` keeps the token for the next requests. A wrong password shows an error and offers the password reset. Creating an account calls `authService.register()` with the consent box; without it the backend refuses. A new account is logged in straight away.
 3. A forgotten password: `authService.requestPasswordReset()` makes the backend email a link to the game with `?reset-token=...` in the address. When the page opens with that link, `boot()` takes the token with `authService.takeResetToken()` and the account panel opens on "Choose a new password".
 4. `routeAfterLogin()` in `app.js` decides where to go:
    - an admin or instructor goes to the portal,
