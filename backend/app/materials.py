@@ -1,5 +1,5 @@
 """Course material (class CourseMaterial): saving an uploaded PDF, listing the
-files and telling the Admins about a review. Used by the Admin and Instructor routes."""
+files, telling the Admins about a review and deleting a file. Used by the staff routes."""
 
 import logging
 import re
@@ -96,6 +96,25 @@ def notify_admins(db, material, verb):
     message = f"{material.reviewer.name} {verb} {material.file_name}."
     for admin in db.scalars(select(User).where(User.role == "admin", User.is_active)):
         db.add(Notification(user_id=admin.user_id, material_id=material.material_id, message=message))
+
+
+def replaced_files(material):
+    """The file and the older rejected files it answered as a corrected upload, newest first."""
+    files = []
+    while material:
+        files.append(material)
+        material = material.replaces
+    return files
+
+
+def delete_material(db, material):
+    """Deletes the file from storage and its row. A corrected file takes the older rejected
+    files it replaced with it: they are hidden behind it and would come back on their own."""
+    files = replaced_files(material)
+    delete_files(db, CourseMaterial.material_id.in_([file.material_id for file in files]))
+    for file in files:
+        db.delete(file)
+    db.commit()
 
 
 def delete_files(db, *conditions):

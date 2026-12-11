@@ -104,6 +104,19 @@ export async function rejectMaterial(materialId, comment) {
   return { material: materialRecord(row) };
 }
 
+/** Deletes the file and its notices. An Instructor may delete only their own files. */
+export async function deleteMaterial(materialId) {
+  const row = materialRow(materialId);
+  if (!row) return { errors: { materialId: 'This file does not exist any more.' } };
+  const user = table('users').find((each) => each.userId === sessionUserId());
+  if (user.role === 'instructor' && row.uploadedBy.userId !== user.userId) return { errors: { materialId: 'You can delete only files you uploaded yourself.' } };
+  table('materials').splice(table('materials').indexOf(row), 1);
+  table('notices').splice(0, Infinity, ...table('notices').filter((notice) => notice.materialId !== materialId));
+  filesInThisVisit.delete(materialId);
+  saveTables();
+  return { deleted: true };
+}
+
 /** The Instructors' decisions the Admins have not read yet. */
 export async function listUnreadNotices() {
   return copyOf(table('notices').filter((notice) => !notice.read));

@@ -1,7 +1,7 @@
-"""FR15.2 and FR15.4 to FR15.7: upload, review, approve, reject and add course material."""
+"""FR15.2 and FR15.4 to FR15.7: upload, review, approve, reject, add and delete course material."""
 
 from app.materials import storage_name
-from tests.conftest import SMALL_PDF
+from tests.conftest import SMALL_PDF, add_user, login
 
 
 def upload(client, headers, area="admin", name="Stacks.pdf", content=SMALL_PDF, **place):
@@ -101,3 +101,46 @@ def test_role_checks_on_material_routes(client, admin, instructor, player, cours
     assert client.get("/materials", headers=player).status_code == 403
     assert client.get("/instructor/materials/pending", headers=player).status_code == 403
     assert client.get("/materials").status_code == 401
+
+
+def file_names(client, headers):
+    return [material["fileName"] for material in client.get("/materials", headers=headers).json()]
+
+
+def test_admin_deletes_any_file_and_it_leaves_storage(client, admin, instructor, course, stored_files):
+    own = upload(client, admin).json()["material"]["materialId"]
+    theirs = upload(client, instructor, area="instructor", name="Extra.pdf").json()["material"]["materialId"]
+    client.post(f"/instructor/materials/{own}/reject", json={"comment": "Old slides."}, headers=instructor)
+    assert client.delete(f"/materials/{own}", headers=admin).json() == {"deleted": True}
+    assert client.delete(f"/materials/{theirs}", headers=admin).json() == {"deleted": True}
+    assert file_names(client, admin) == [] and stored_files == {}
+    assert client.get("/admin/notifications", headers=admin).json() == []
+    assert client.delete(f"/materials/{own}", headers=admin).status_code == 404
+
+
+def test_instructor_deletes_only_own_files(client, admin, instructor, course, stored_files):
+    admins_file = upload(client, admin).json()["material"]["materialId"]
+    own = upload(client, instructor, area="instructor", name="Extra.pdf").json()["material"]["materialId"]
+    assert client.delete(f"/materials/{admins_file}", headers=instructor).status_code == 403
+    add_user("instructor", "second@uj.edu.sa", "Dr. Sara")
+    assert client.delete(f"/materials/{own}", headers=login(client, "second@uj.edu.sa")).status_code == 403
+    assert client.delete(f"/materials/{own}", headers=instructor).json() == {"deleted": True}
+    assert file_names(client, admin) == ["Stacks.pdf"] and len(stored_files) == 1
+
+
+def test_player_cannot_delete_material(client, admin, player, course, stored_files):
+    material_id = upload(client, admin).json()["material"]["materialId"]
+    assert client.delete(f"/materials/{material_id}", headers=player).status_code == 403
+    assert client.delete(f"/materials/{material_id}").status_code == 401
+    assert len(stored_files) == 1
+
+
+def test_deleting_a_corrected_file_also_removes_the_rejected_one(client, admin, instructor, course, stored_files):
+    rejected = upload(client, admin).json()["material"]["materialId"]
+    client.post(f"/instructor/materials/{rejected}/reject", json={"comment": "Page 4 is out of date."}, headers=instructor)
+    corrected = client.post(f"/admin/materials/{rejected}/corrected", files={"file": ("Stacks_v2.pdf", SMALL_PDF)}, headers=admin).json()["material"]
+    assert len(stored_files) == 2
+    assert client.delete(f"/materials/{corrected['materialId']}", headers=admin).json() == {"deleted": True}
+    # the old rejected file does not come back in the list, and both PDFs are gone
+    assert file_names(client, admin) == [] and stored_files == {}
+    assert client.delete(f"/materials/{rejected}", headers=admin).status_code == 404

@@ -3,10 +3,12 @@ import * as materialService from '../services/material-service.js';
 import { placeLines } from './curriculum-tree.js';
 import { statusChip, formatSize, formField, showErrors, readForm, whileBusy, isolated } from './portal-ui.js';
 import { USE_NAME, PDF_ONLY } from './material-upload.js';
+import { canDelete, askToDelete } from './material-delete.js';
 
 /* The preview panel for one material file (FR15.4): the PDF itself, its details and a Download button.
    An Instructor approves or rejects a waiting file here (FR15.5, FR15.6). An Admin sees the
-   Instructor's reason for a rejection and can answer it with a corrected file (FR15.2). */
+   Instructor's reason for a rejection and can answer it with a corrected file (FR15.2).
+   Whoever may delete the file (material-delete.js) also gets a Delete button. */
 
 const dateText = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Not known');
 
@@ -36,7 +38,7 @@ const rejectForm = () => `<form class="p-form p-reject" data-form="reject" noval
   <div class="p-row end"><button class="pb sec" type="button" data-cancel-reject>Cancel</button>
     <button class="pb bad" type="submit" data-wait="Rejecting…">Reject file</button></div></form>`;
 
-function panelHtml(tree, material, actions) {
+function panelHtml(tree, material, actions, deletable) {
   return `<dialog class="p-preview" aria-labelledby="preview-title">
     <header class="p-preview-head">
       <div class="p-preview-title"><h2 id="preview-title"><bdi>${esc(material.fileName)}</bdi></h2>${statusChip(material.status)}
@@ -44,7 +46,8 @@ function panelHtml(tree, material, actions) {
       ${factsHtml(tree, material)}${reasonHtml(material)}</header>
     <div class="p-pdf" data-pdf><p class="p-empty">Loading the PDF…</p></div>
     <footer class="p-preview-foot">
-      <div class="p-row"><button class="pb sec" type="button" data-download disabled>Download</button><span class="p-err" role="alert" data-panel-error></span></div>
+      <div class="p-row"><button class="pb sec" type="button" data-download disabled>Download</button>
+        ${deletable ? '<button class="pb bad" type="button" data-delete-file data-wait="Deleting…">Delete</button>' : ''}<span class="p-err" role="alert" data-panel-error></span></div>
       ${actions === 'review' ? reviewButtons() + rejectForm() : ''}${actions === 'correct' ? correctButton() : ''}</footer></dialog>`;
 }
 
@@ -105,14 +108,15 @@ function bindCorrection(panel, material, finish) {
 }
 
 /**
- * Opens the panel over the portal. role is 'admin' or 'instructor'. After a decision or a
- * corrected upload the panel closes and onDone gets the message to show above the page.
+ * Opens the panel over the portal for the logged-in staff user. After a decision, a corrected
+ * upload or a delete the panel closes and onDone gets the message to show above the page.
  */
-export function openMaterialPreview({ tree, material, role, onDone }) {
+export function openMaterialPreview({ tree, material, user, onDone }) {
   let actions = '';
-  if (role === 'instructor' && material.status === 'pending') actions = 'review';
-  if (role === 'admin' && material.status === 'rejected') actions = 'correct';
-  const panel = el(panelHtml(tree, material, actions));
+  if (user.role === 'instructor' && material.status === 'pending') actions = 'review';
+  if (user.role === 'admin' && material.status === 'rejected') actions = 'correct';
+  const deletable = canDelete(material, user);
+  const panel = el(panelHtml(tree, material, actions, deletable));
   document.querySelector('.portal').appendChild(panel);
   panel.addEventListener('close', () => panel.remove());
   // a click on the dark backdrop closes it too; Esc is built into <dialog>
@@ -123,14 +127,20 @@ export function openMaterialPreview({ tree, material, role, onDone }) {
   const finish = (message) => { panel.close(); onDone(message); };
   if (actions === 'review') bindReview(panel, material, finish);
   if (actions === 'correct') bindCorrection(panel, material, finish);
+  if (deletable) {
+    panel.querySelector('[data-delete-file]').onclick = async () => {
+      const message = await askToDelete(material);
+      if (message) finish(message);
+    };
+  }
   panel.showModal();
   showPdf(panel, material);
 }
 
 /** Every [data-preview="materialId"] button on the page opens that file in the panel. */
-export function bindPreviewButtons(page, { tree, materials, role, onDone }) {
+export function bindPreviewButtons(page, { tree, materials, user, onDone }) {
   page.querySelectorAll('[data-preview]').forEach((button) => {
     const material = materials.find((file) => file.materialId === button.dataset.preview);
-    button.onclick = () => openMaterialPreview({ tree, material, role, onDone });
+    button.onclick = () => openMaterialPreview({ tree, material, user, onDone });
   });
 }

@@ -3,7 +3,8 @@ import { api, USE_MOCK } from './api-client.js';
 
 /* Course material (class CourseMaterial): the Admin uploads PDFs (FR15.2),
    the Instructor reviews them (FR15.4) and approves (FR15.5) or rejects them
-   with a comment (FR15.6), and adds their own (FR15.7). Every decision sends
+   with a comment (FR15.6), and adds their own (FR15.7). An Admin can delete
+   any file and an Instructor only their own. Every decision sends
    the Admins a notice. Status is 'pending', 'approved' or 'rejected'. The
    server checks each file and keeps it in storage. Each function asks the
    backend, or the mock data with VITE_USE_MOCK=true. */
@@ -57,6 +58,12 @@ export async function approveMaterial(materialId) {
 export async function rejectMaterial(materialId, comment) {
   if (USE_MOCK) return mock.rejectMaterial(materialId, comment);
   return api.post(`/instructor/materials/${materialId}/reject`, { comment });
+}
+
+/** Deletes the file from storage and the database. An Instructor may delete only their own files. */
+export async function deleteMaterial(materialId) {
+  if (USE_MOCK) return mock.deleteMaterial(materialId);
+  return api.delete(`/materials/${materialId}`);
 }
 
 /** The Instructors' decisions the Admin has not read yet. */

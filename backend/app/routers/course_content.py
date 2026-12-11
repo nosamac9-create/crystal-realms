@@ -1,5 +1,6 @@
 """What more than one role reads: the curriculum (every logged-in user, the
-game world is built from it), and the course material and its files (both staff roles)."""
+game world is built from it), and the course material and its files (both staff roles).
+Both staff roles can also delete material: an Admin any file, an Instructor only their own."""
 
 import uuid
 
@@ -9,10 +10,11 @@ from sqlalchemy.orm import Session, selectinload
 
 from app import storage
 from app.auth import current_staff, current_user
+from app.errors import Refused
 from app.curriculum import depth
 from app.database import get_db
-from app.materials import find_material, list_materials
-from app.models import Chapter, Concept, Course, Major
+from app.materials import delete_material, find_material, list_materials
+from app.models import Chapter, Concept, Course, Major, User
 from app.records import chapter_record, concept_record, course_record, major_record, material_record
 
 router = APIRouter(tags=["Course content"])
@@ -49,3 +51,13 @@ def open_material(material_id: uuid.UUID, db: Session = Depends(get_db)):
         "fileUrl": storage.file_link(material.file_url, material.file_name),
         "downloadUrl": storage.file_link(material.file_url, material.file_name, download=True),
     }
+
+
+@router.delete("/materials/{material_id}")
+def delete_one_material(material_id: uuid.UUID, user: User = Depends(current_staff), db: Session = Depends(get_db)):
+    """Removes the file from storage and from the database."""
+    material = find_material(db, material_id)
+    if user.role == "instructor" and material.uploaded_by != user.user_id:
+        raise Refused({"materialId": "You can delete only files you uploaded yourself."}, status=403)
+    delete_material(db, material)
+    return {"deleted": True}

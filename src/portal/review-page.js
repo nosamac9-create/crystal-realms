@@ -30,12 +30,12 @@ function reviewedCard(reviewed) {
     ${reviewed.length ? `<ul class="p-list">${reviewed.map(reviewedItem).join('')}</ul>` : emptyState('No reviews yet.')}</div>`;
 }
 
-export async function reviewPage(main, { refresh }) {
+export async function reviewPage(main, { user, refresh }) {
   const [curriculum, waiting, materials] = await Promise.all([courseService.getCurriculum(), materialService.listForReview(), materialService.listMaterial()]);
   const tree = buildTree(curriculum);
   const reviewed = materials.filter((material) => material.status !== 'pending' && material.reviewedBy).slice(0, 4);
   const page = el(`<div>${pageHeader('Review material', 'Open a file to read it, then approve it or reject it with a comment for the Admin. Missions are generated from approved material only.')}
     <div class="pg2">${waitingCard(tree, waiting)}${reviewedCard(reviewed)}</div></div>`);
   main.replaceChildren(page);
-  bindPreviewButtons(page, { tree, materials: [...waiting, ...reviewed], role: 'instructor', onDone: refresh });
+  bindPreviewButtons(page, { tree, materials: [...waiting, ...reviewed], user, onDone: refresh });
 }
