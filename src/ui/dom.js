@@ -29,7 +29,8 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && openModals.length
 export function toast(msg, { icon = 'spark', ms = 3600, color } = {}) {
   let wrap = document.querySelector('.toast-wrap');
   if (!wrap) { wrap = el('<div class="toast-wrap" aria-live="polite"></div>'); document.body.appendChild(wrap); }
-  const t = el(`<div class="toast"><span class="ico">${icons[icon] ? icons[icon](color) : ''}</span><span>${msg}</span></div>`);
+  // dir="auto" lays an Arabic message out right to left
+  const t = el(`<div class="toast"><span class="ico">${icons[icon] ? icons[icon](color) : ''}</span><span dir="auto">${msg}</span></div>`);
   wrap.appendChild(t);
   setTimeout(() => { t.style.transition = 'opacity .4s, transform .4s'; t.style.opacity = '0'; t.style.transform = 'translateY(-10px)'; setTimeout(() => t.remove(), 450); }, ms);
 }
