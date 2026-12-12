@@ -3,13 +3,12 @@
 This folder holds design work for Crystal Realms. Nothing in it is loaded by the game and none of it goes into the build.
 
 - `blender/` has the Blender files for the six realm landmarks, the course library interior, the house interior and one showcase scene.
-- `references/` has the boards and notes we used for ideas.
 
 ## How each kind of asset was made
 
 | Asset | How it was made | Where the source is |
 |---|---|---|
-| Realm landmarks (six buildings) | Built in Blender by a Python script that places simple shapes. No sculpting and no AI model generator. | `tools/blender/` (one script per landmark), converted for the game by `tools/build_realm_assets.py` |
+| Realm landmarks (six buildings) | Built in Blender by a Python script that places simple shapes. No sculpting. | `tools/blender/` (one script per landmark), converted for the game by `tools/build_realm_assets.py` |
 | Library furniture (shelves, tables, lamps, lectern, door) | Built in Blender by a Python script that places simple shapes, the same way as the landmarks. The room itself (walls, floor, windows) is built in code. | `tools/blender/library_interior.py`, `src/art/blender-props.js`, `src/scenes/library-room.js` |
 | House wardrobe (with the mirror door) | Built in Blender by a Python script, the same way as the library furniture. The house room is built in code. | `tools/blender/house_props.py`, `src/art/blender-props.js`, `src/scenes/house-profile.js` |
 | Characters: bodies, outfits, hair | Quaternius CC0 packs. We cut, mixed and recoloured them. | `tools/build_chars.py`, `src/art/human.js` |
@@ -53,17 +52,3 @@ Things to know when you open them:
 - The library interior is a copy of the room taken from the running game, so the layout is exactly what the player walks in. The furniture in it comes from `tools/blender/library_interior.py`. The ceiling is in its own collection and is hidden in renders so the cameras can see in. The wood shows as a plain colour here; the game adds the wood texture.
 - The house interior is also a copy of the room taken from the running game, without the player and companion. Only the wardrobe is a Blender model (`tools/blender/house_props.py`); it sits in its own collection. The cameras are `Camera_Room` and `Camera_Wardrobe`. The floor shows as a plain colour here; the game adds the plank texture.
 - The showcase has three cameras: `Camera_Hero` (everything), `Camera_Characters` (students, guides and companions) and `Camera_Landmarks` (the six buildings from above).
-- No AI generator was used for any of these files.
-
-## Reference boards
-
-**Used as reference only, not in the game.**
-
-| File | What it is |
-|---|---|
-| `references/character-vision-board.png` | Character vision board: the student uniform and how each realm colours it |
-| `references/realm-logos-board.png` | Realm logos board: the six realm emblems, names, mottos and colour swatches |
-
-These two pictures were made to agree on a direction. We looked at them for ideas and for the colour swatches. They are not loaded by the game and are not in the build. Everything the game shows was rebuilt by the methods in the table above.
-
-`references/INSPIRATION.md` lists the games whose art style inspired us.

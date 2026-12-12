@@ -1,4 +1,4 @@
-"""Procedurally generates the project's own textures (no photos, no AI image generation):
+"""Procedurally generates the project's own textures (no photos):
 snow, plaster, palm frond, the 4-cell flower atlas, and the painterly terrain ground
 set (grass, lush grass, soil, rock, cobble, sand, cracked earth + matching normals).
 Everything is tileable and written straight into public/assets/env/.

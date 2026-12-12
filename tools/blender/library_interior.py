@@ -2,7 +2,7 @@
 
 Every prop is its own object in one file, built from boxes, tubes and prisms.
 The game loads the file, gives each material its realm colour and places the
-props in the room (src/scenes/library.js). No AI model generation.
+props in the room (src/scenes/library.js).
 
 Each prop stands on the floor at the origin. Its front faces -Y in Blender,
 which is +Z in the game. Wall props (bookshelf, door, window, banner) have

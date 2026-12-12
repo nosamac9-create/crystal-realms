@@ -2,8 +2,7 @@
 
 Five models are by Quaternius, CC0 1.0. The owl is "Flying Owl" by Google Data Arts
 Team, CC-BY 3.0, so it must stay credited. All six were downloaded from Poly Pizza and
-every model page was checked: licence, "Animated: true", creator, and no mention of AI
-generation anywhere on the page. See docs/THIRD_PARTY.md for the per-model links.
+every model page was checked: licence, "Animated: true" and creator. See docs/THIRD_PARTY.md for the per-model links.
 
 Three jobs:
 

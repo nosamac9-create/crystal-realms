@@ -38,7 +38,7 @@ One file, `src/app.js`, sits in the middle. It decides which scene and which UI 
 
 | File | What it does |
 |---|---|
-| `main.js` | The first file that runs. It loads the fonts and styles, then calls `boot()`. It also handles the `?reset` and `?lineup` address options. |
+| `main.js` | The first file that runs. It loads the fonts and styles, then calls `boot()`. It also handles the `?reset` address option. |
 | `app.js` | The game controller. It creates the 3D engine and has one function per mode: `title`, `setup`, `worldMap`, `realmMap`, `district`, `house`, `escapeRoom`, `portal`. `portal(role)` opens only for a logged-in account with that role; anyone else gets a short message. After a log-in, `routeAfterLogin()` loads the player and the curriculum and picks the first screen. It also starts missions and updates the world after one ends. |
 | `state.js` | The logged-in player's game data and the simulated agents: mastery of each concept, which mission to recommend next, and how a finished mission changes mastery and XP. `loadPlayer()` fills it from the services after a log-in, `save()` sends the progress back, and `usePlayer()` takes in a player that a service has just answered with. |
 
@@ -222,10 +222,6 @@ A FastAPI server. Run it from the `backend/` folder with `uv run uvicorn app.mai
 
 Every staff route checks the role first. The backend never creates, drops or alters a table: if it needs a new column, `database/schema.sql` is changed by the team and run in Supabase, then the model is updated to match.
 
-### `src/dev/`
-
-`lineup.js` and `clip-test.js` are developer pages for checking characters. They only open with `?lineup` in the address.
-
 ### `src/assets/realms/`
 
 The realm emblems, small marks and pillar icons as SVG files.
@@ -344,6 +340,6 @@ The report describes several AI agents. In this prototype they are simple rules 
 - Accounts, the curriculum and course material are saved in the database by the backend. Game progress is still saved in the browser. Adding `?reset` to the address clears what the browser saved, and in mock mode puts the sample data back.
 - If the backend is not running, the game shows a message that the server cannot be reached. Start it, or use mock mode (`VITE_USE_MOCK=true` in `.env.local`).
 - Logging out from the HUD, either map or the portal goes through `logout()` in `app.js`, which calls `authService.logout()` and returns to the title screen.
-- The guides' portraits are not image files. `portrait.js` renders them from the 3D characters when the game runs. `?lineup=guides` shows both guides, and `?lineup=guides-realms` shows the Hint Guide in all six realms.
+- The guides' portraits are not image files. `portrait.js` renders them from the 3D characters when the game runs.
 - The guide dialogue follows the system's reduced-motion setting: no typewriter and no shimmer.
 - In the browser console, `GX.title()`, `GX.setup()`, `GX.worldMap()` and `GX.district('ds201','c1')` jump straight to a mode. `GX.enterLibrary()` and `GX.leaveLibrary()` go through the library door from a district. `GX.house()` opens the house and `GX.editProfile()` opens it with the profile editor. This is handy for demos.

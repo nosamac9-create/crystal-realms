@@ -2,7 +2,6 @@
 
 Built the same way as the library props and with the same materials, so the
 game colours them with the same table (src/art/blender-props.js).
-No AI model generation.
 
 The wardrobe is where the player edits their profile. Its back is on the
 Y = 0 plane and its doors face -Y in Blender, which is +Z in the game.

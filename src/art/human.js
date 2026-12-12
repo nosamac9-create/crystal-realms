@@ -37,7 +37,7 @@ function part(name) { if (!cache.glb.has(name)) cache.glb.set(name, fetchGlb(BAS
 /* ------------------------------------------------------------------ */
 // Each design picks garment parts, outfit palettes, a skin tone, a hairstyle + colour and accessories.
 export const DESIGNS = {
-  // Kept for the dev lineup (?lineup) and as the pre-uniform reference. The game
+  // Kept as the pre-uniform reference. The game
   // dresses players and students through academyDesign() in art/uniform.js.
   wayfarer_m: { sex: 'm', parts: ['Male_Ranger_Body', 'Male_Ranger_Arms', 'Male_Peasant_Legs', 'Male_Ranger_Feet_Boots', 'Male_Ranger_Acc_Pauldron'], pal: { Ranger: 'ranger_wayfarer', Peasant: 'peasant_indigo' }, skin: 'warm', hair: 'Hair_SimpleParted', hairColor: '#3a2418', scarf: '#c2512f', pendant: true, satchel: true },
   // Player — "Wayfarer" (female): teal corset and warm linen blouse, rust-red ranger trousers, tall boots, copper hair, teal scarf, crystal pendant.

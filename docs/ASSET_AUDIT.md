@@ -8,9 +8,8 @@ This is every asset file the game ships, with what it is, where it came from, it
 
 ## Result
 
-- **No AI-generated assets.** By this we mean no file was made by an AI image, texture or 3D model generator. Every file is one of: a free third-party asset with a known licence, a file made by one of our scripts, a model built in Blender by script, or an SVG written as code.
-- For third-party files this rests on the source: the Quaternius packs are hand-made low-poly art released as CC0, and each companion page on Poly Pizza was read before download and says nothing about AI generation. The owl comes from the web project "3 Dreams of Black" by Google Data Arts Team.
-- **The two reference boards are not in the build.** `design/references/character-vision-board.png` and `design/references/realm-logos-board.png` are reference images. The game does not import them. After `npm run build` there is no copy of them in `dist/`: the build has 17 PNG files and they are the same 17 that are in `public/assets/`.
+- **Every file has a known source.** Every file is one of: a free third-party asset with a known licence, a file made by one of our scripts, a model built in Blender by script, or an SVG written as code.
+- For third-party files this rests on the source: the Quaternius packs are hand-made low-poly art released as CC0, and each companion page on Poly Pizza was read before download. The owl comes from the web project "3 Dreams of Black" by Google Data Arts Team.
 - **Nothing has an unknown source.** Every texture that was renamed or resized has now been matched to its exact upstream file by comparing the pixels. A few details are still missing. They are listed under "Things to check" below. None of the files was replaced.
 
 ## Things to check
@@ -505,6 +504,5 @@ The build also contains code libraries (three.js, Rapier, GSAP). They are code, 
 - The library furniture rebuilds from `tools/blender/library_interior.py` and the house wardrobe from `tools/blender/house_props.py`. The shipped files are the ones they build.
 - `cloud.png` and `waternormals.jpg` were compared with the upstream repositories and are the same files.
 - Every other third-party texture was downloaded again from upstream, resized to our size and compared pixel by pixel. All of them match their upstream file closely (correlation 0.94 to 1.0). This is how `wood.jpg` was traced to `woodAlbedo.png` and the bark to `bark_willow_02`, which were recorded wrongly before.
-- The owl model page was read before download: licence CC-BY 3.0, creator Google Data Arts Team, animated, no mention of AI generation. The file has no textures and no outside links.
+- The owl model page was read before download: licence CC-BY 3.0, creator Google Data Arts Team and animated. The file has no textures and no outside links.
 - All 36 SVG files were searched for embedded pictures. There are none.
-- `dist/` was searched for the reference boards after a fresh build. They are not there.

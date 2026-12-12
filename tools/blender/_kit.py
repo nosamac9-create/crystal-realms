@@ -5,8 +5,7 @@ this one. Everything is built from plain vertex/face lists rather than bpy.ops,
 so nothing depends on the operator context of whatever Blender the artist has
 open, and the result is byte-for-byte reproducible.
 
-No AI model or texture generation is involved: these are primitives placed by
-hand in code, with flat colour materials that the game replaces at runtime.
+These are primitives placed by hand in code, with flat colour materials that the game replaces at runtime.
 
     from _kit import Build
     b = Build()

@@ -1,6 +1,6 @@
 # Third-party resources and attribution — Crystal Realms (G13), stylized edition
 
-Every asset and library that ships in this build is listed here with its licence and what we did with it. Code licences and asset licences were checked separately. Nothing was taken from a commercial game, and no AI-generated images or textures are used as final assets.
+Every asset and library that ships in this build is listed here with its licence and what we did with it. Code licences and asset licences were checked separately. Nothing was taken from a commercial game.
 
 ## How to read this document
 
@@ -23,7 +23,7 @@ Every asset and library that ships in this build is listed here with its licence
 | **Companion owl** — "Flying Owl" | Google Data Arts Team (from the web project "3 Dreams of Black") | Poly Pizza [`/m/LxDvGVarJ2`](https://poly.pizza/m/LxDvGVarJ2) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | An animated low-poly owl (626 tris, one wing-beat clip made of 20 morph targets, vertex colours, no textures) for Cognara's companion | **Modified.** `tools/build_pets.py` splits the one mesh into five named parts by vertex colour (body, markings, claws, beak, eyes) and re-embeds it as `.gltf.json`; the shape and animation are unchanged. At runtime it gets the same crystal-spirit shading, crystal crest, rune ring, glow trail and motes as the other five | **Yes** — "Flying Owl by Google Data Arts Team, CC BY 3.0, via Poly Pizza; modified" (shown in the in-game credits and here) |
 | Grass clump, rock meshes and textures (`grass.gltf.json`, `rock1–3`, `rockA_*`, `grass_blade.png`) | Daniel Greenheck (ez-tree demo assets) | github.com/dgreenheck/ez-tree, folder `src/app/public/models/`: `grass.glb`, `rock1.glb`, `rock2.glb`, `rock3.glb` | MIT | Ground grass and two boulder sets | Models re-encoded only. `rockA_0/1/2.jpg` are the normal, colour and roughness images inside `rock1.glb` (`Stones_1001_*`), resized to 512; `grass_blade.png` is the image inside `grass.glb` | Keep MIT notice (in `public/assets/env/`) |
 
-**Companion model checks.** Each of the six pages was opened and read before download: licence ("CC0 1.0" for the five Quaternius animals, "CC-BY 3.0" for the owl), creator, `Animated: true`. The downloaded GLBs were then checked to carry no external image references (they are vertex-coloured only), which is also what lets them load under the strict CSP.
+**Companion model checks.** Each of the six pages was opened and read before download: licence ("CC0 1.0" for the five Quaternius animals, "CC-BY 3.0" for the owl), creator and `Animated: true`. The downloaded GLBs were then checked to carry no external image references (they are vertex-coloured only), which is also what lets them load under the strict CSP.
 
 **Why the owl is CC-BY.** Cognara's companion is an owl and there is no animated CC0 owl: Poly Pizza has eight owls, all CC-BY 3.0; OpenGameArt's owls are 2D sprites or CC-BY-SA; Quaternius has no bird pack. We chose "Flying Owl" by Google Data Arts Team. CC-BY allows use and changes as long as the author is credited and the changes are stated, which is done in the table above, in `public/assets/CREDITS.md`, in the file itself (`asset.extras.source`) and in the in-game Credits. The source GLB is kept in `source-packs/pets/owl.glb`.
 
@@ -75,7 +75,7 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 ## Original work (G13)
 
-- Character designs: the pre-uniform Wayfarers kept for the dev lineup, and the part mixes,
+- Character designs: the pre-uniform Wayfarers kept as a reference, and the part mixes,
   palettes, skin tones and hair colours throughout — `src/art/human.js`.
 - **The two guides** (`src/art/guides.js`): the Tutor Guide and the Hint
   Guide. Their bodies, heads, hair and animations are the CC0 Quaternius parts listed
@@ -83,7 +83,7 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
   long robe skirt, bell sleeves, six-colour stole, mantle and crystal staff
   (`src/art/tutor-outfit.js`), and the Hint Guide's capelet and lantern
   (`src/art/prefect-outfit.js`). Their portraits are rendered in the game from the same 3D
-  models (`src/art/portrait.js`). No AI models or textures.
+  models (`src/art/portrait.js`).
 - **The realm companions** (`src/art/companion.js`): the five CC0 Quaternius animals and
   the CC-BY owl above, re-shaded as realm spirits — crystal materials mixed from the realm
   palette with glowing eyes and horns, a crystal gorget and back crest hung off the
@@ -106,7 +106,7 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 - Head-onto-outfit assembly, animation state machine (locomotion blend with shared phase, one-shot gestures), scarf/cape secondary motion.
 - Procedural house assembler on the 2 m kit grid, country themes, snow-cover and window-glow shading, instanced scattering (`src/engine/kit.js`).
 - Realm landmarks in `public/assets/realms/*.gltf.json` — modelled by us in Blender from
-  primitives with a Python script (no AI model generation), exported as GLB and converted by
+  primitives with a Python script, exported as GLB and converted by
   `tools/build_realm_assets.py`. Untextured: all colour comes from flat materials, which
   the realm shading in `src/scenes/realm-world.js` replaces at runtime. Authoring scripts
   live in `tools/blender/` (`_kit.py` plus one script per landmark), so every model can be
@@ -116,11 +116,9 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
   Gardens' great hive), `voltreach-relay` (the Network Citadel's relay tower).
 - Course library furniture in `public/assets/realms/library-props.gltf.json` — bookshelf,
   ladder, tables, lamps, lectern, study desk, chandelier, banner, globe, window, door and
-  porch, modelled by us the same way (`tools/blender/library_interior.py`, no AI model
-  generation). The room around them is built in code (`src/scenes/library-room.js`).
+  porch, modelled by us the same way (`tools/blender/library_interior.py`). The room around them is built in code (`src/scenes/library-room.js`).
 - House wardrobe in `public/assets/realms/house-props.gltf.json` — the mirror wardrobe the
-  player edits their profile at, modelled by us the same way (`tools/blender/house_props.py`,
-  no AI model generation).
+  player edits their profile at, modelled by us the same way (`tools/blender/house_props.py`).
 - Realm worlds and architecture (`src/scenes/realm-world.js`) — the Cognitive Citadel's
   neural orb, floating platforms, waterfalls of light, data pylons and crystal halls; the
   Secure Fortress's rampart walls, firewall checkpoints, sentry beacons, ward dome and
@@ -135,4 +133,4 @@ The procedural-tree library ez-tree is **no longer used** in this edition (repla
 
 ## Attribution text shown in the game
 
-"3D characters, animations, village and nature kits by Quaternius (CC0). Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Companion animals by Quaternius (CC0), via Poly Pizza. Cognara's owl: "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified. Realm landmarks, the library furniture and the house wardrobe modelled by us in Blender — no AI-generated models or textures."
+"3D characters, animations, village and nature kits by Quaternius (CC0). Textures from BabylonJS Assets (CC BY 4.0), three.js examples (MIT) and Poly Haven (CC0). ez-tree demo assets by Daniel Greenheck (MIT). Fonts under the SIL Open Font License. Companion animals by Quaternius (CC0), via Poly Pizza. Cognara's owl: "Flying Owl" by Google Data Arts Team (CC BY 3.0), via Poly Pizza, modified. Realm landmarks, the library furniture and the house wardrobe modelled by us in Blender."

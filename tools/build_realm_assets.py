@@ -10,8 +10,7 @@ a base64 data URI on the buffer, and write <name>.gltf.json.
   Source models:  /tmp/realm-src/*.glb   (or $CR_REALM_SRC)
   Output:         public/assets/realms/*.gltf.json
 
-Every model here is original geometry authored by the team in Blender via script — no AI
-model generation was used.
+Every model here is original geometry authored by the team in Blender via script.
 Run: python3 tools/build_realm_assets.py
 """
 import base64, glob, json, os, struct, sys

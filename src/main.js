@@ -24,5 +24,4 @@ import { clearStored } from './services/browser-store.js';
 
 const q = new URLSearchParams(location.search);
 if (q.has('reset')) { clearStored(); resetDatabase(); history.replaceState(null, '', location.pathname); }
-if (q.has('lineup')) import('./dev/lineup.js').then((m) => m.lineup(q.get('lineup')));
-else document.fonts?.ready.then(() => boot());
+document.fonts?.ready.then(() => boot());

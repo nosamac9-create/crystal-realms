@@ -15,8 +15,8 @@ import { realmByKey, realmById, realmByBiome } from '../data/realms.js';
    All six are real animated models from Poly Pizza. Five are by
    Quaternius (CC0 1.0). The owl is "Flying Owl" by Google Data Arts
    Team (CC-BY 3.0), so it is credited in docs/THIRD_PARTY.md and in
-   the in-game Credits. Every model page was checked for the licence,
-   the animated flag and any mention of AI generation.
+   the in-game Credits. Every model page was checked for the licence
+   and the animated flag.
    tools/build_pets.py trims each one to the clips a companion needs
    and re-embeds the buffer as the .gltf.json form fetchGlb() rebuilds,
    because the strict CSP forbids fetching data: URLs.
@@ -24,7 +24,6 @@ import { realmByKey, realmById, realmByBiome } from '../data/realms.js';
    Our own work on top: the spirit treatment (crystal materials in the
    realm palette, glowing eyes and horns, crystal gorget and crest, a
    rune ring, rim light, glow trail and motes) and the clip blending.
-   No AI generation anywhere in this file.
 
    makeCompanion(realmKey) returns a group with:
      userData.tick(t, dt, { speed })  drive the animation

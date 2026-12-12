@@ -332,5 +332,5 @@ export function dressUniform(realmKey, { attach, bone, sex, host }) {
   return { rigs };
 }
 
-/** Every realm key, for the lineup tooling. */
+/** Every realm key. */
 export const REALM_KEYS = REALMS.map((r) => r.key);

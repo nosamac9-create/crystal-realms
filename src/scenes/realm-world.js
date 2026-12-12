@@ -15,8 +15,7 @@ import { rng } from '../engine/noise.js';
    in district.js / biomes.js.
 
    Two sources of geometry:
-   - Landmarks authored in Blender by script (original work, no AI model
-     generation) and exported through tools/build_realm_assets.py into
+   - Landmarks authored in Blender by script (original work) and exported through tools/build_realm_assets.py into
      public/assets/realms/*.gltf.json, loaded with fetchGlb() so nothing
      is fetched from a data: URL.
    - Procedural three.js geometry for everything repeated or varied per
